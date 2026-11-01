@@ -276,8 +276,8 @@
     appendPlace({ name: first.name, lat: first.lat, lon: first.lon });
   }
 
-  async function insertStop(legIndex: number, lat: number, lon: number, kind: "stage" | "poi") {
-    const name = await reverseName(lat, lon, kind === "poi" ? "Zwischenziel" : "Etappenziel");
+  async function insertStop(legIndex: number, lat: number, lon: number, kind: "stage" | "poi", knownName?: string) {
+    const name = knownName ?? (await reverseName(lat, lon, kind === "poi" ? "Zwischenziel" : "Etappenziel"));
     const list = currentDrafts();
     list.splice(legIndex + 1, 0, draft({ name, lat, lon, kind }));
     saveStops(list, legIndex + 1);

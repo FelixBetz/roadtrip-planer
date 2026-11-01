@@ -1,7 +1,7 @@
 <script lang="ts">
   import BetaBadge from "./BetaBadge.svelte";
   import { onMount, onDestroy } from "svelte";
-  import type { RouteData, Stop } from "$lib/types.js";
+  import type { Charger, RouteData, Stop } from "$lib/types.js";
   import { SESSION_COLORS } from "$lib/colors.js";
   import { fmtKm, fmtDuration } from "$lib/plan.js";
 
@@ -17,8 +17,8 @@
     onMoveStop: (index: number, lat: number, lon: number) => void;
     /** Strecke per Drag & Drop über einen neuen Punkt gezogen */
     onInsertVia: (legIndex: number, lat: number, lon: number) => void;
-    /** Klick auf die Strecke → neuen Stopp an dieser Stelle einfügen */
-    onInsertStop: (legIndex: number, lat: number, lon: number, kind: "stage" | "poi") => void;
+    /** Klick auf die Strecke → neuen Stopp an dieser Stelle einfügen (name: sonst per Ortssuche) */
+    onInsertStop: (legIndex: number, lat: number, lon: number, kind: "stage" | "poi", name?: string) => void;
     /** Klick in die Karte (nicht auf die Strecke) → Ort am Ende anhängen */
     onAppendStop: (lat: number, lon: number) => void;
     onRemoveVia: (index: number) => void;
@@ -43,6 +43,21 @@
     try { localStorage.setItem(TOLL_PREF, v ? "1" : "0"); } catch { /* egal */ }
   }
 
+  // Ladestationen entlang der Route (Open Charge Map), Auswahl bleibt im Browser gespeichert
+  type ChargerMode = "off" | "fast" | "all";
+  const CHARGER_PREF = "roadtrip.chargers";
+  const CHARGER_MIN_KW: Record<ChargerMode, number> = { off: 0, fast: 50, all: 0 };
+  let chargerMode = $state<ChargerMode>("off");
+  let chargers = $state<Charger[]>([]);
+  let chargerStatus = $state<string | null>(null);
+  let chargerError = $state(false);
+  let chargerLayer: any = null;
+  let chargerRequest = 0;
+  function setChargerMode(v: ChargerMode) {
+    chargerMode = v;
+    try { localStorage.setItem(CHARGER_PREF, v); } catch { /* egal */ }
+  }
+
   // Drag-auf-der-Strecke-Zustand
   let pending: { legIndex: number; start: any } | null = null;
   let ghost: any = null;
@@ -50,7 +65,11 @@
   let suppressClick = false;
 
   onMount(async () => {
-    try { showTolls = localStorage.getItem(TOLL_PREF) !== "0"; } catch { /* z.B. privater Modus */ }
+    try {
+      showTolls = localStorage.getItem(TOLL_PREF) !== "0";
+      const c = localStorage.getItem(CHARGER_PREF);
+      if (c === "fast" || c === "all") chargerMode = c;
+    } catch { /* z.B. privater Modus */ }
     L = (await import("leaflet")).default;
     map = L.map(mapEl, { doubleClickZoom: false }).setView([46.5, 11], 6);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -58,6 +77,7 @@
       maxZoom: 19,
     }).addTo(map);
     layer = L.layerGroup().addTo(map);
+    chargerLayer = L.layerGroup().addTo(map);
 
     map.on("mousemove", onMouseMove);
     map.on("mouseup", onMouseUp);
@@ -84,6 +104,104 @@
     void stops; void route; void legColor; void selectedId; void busy; void showTolls;
     render();
   });
+
+  // Ladestationen neu laden, wenn sich Route oder Auswahl ändern
+  $effect(() => {
+    const mode = chargerMode;
+    const key = route?.key;
+    void key;
+    loadChargers(mode);
+  });
+
+  // … und neu zeichnen, wenn sie da sind
+  $effect(() => {
+    void chargers; void busy;
+    renderChargers();
+  });
+
+  async function loadChargers(mode: ChargerMode) {
+    const req = ++chargerRequest;
+    chargerError = false;
+    if (mode === "off" || !route?.legs.length) {
+      chargers = [];
+      chargerStatus = null;
+      return;
+    }
+    chargerStatus = "lädt …";
+    try {
+      const res = await fetch("/api/chargers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ points: route.legs.flatMap((l) => l.coords), distanceKm: 2, minKw: CHARGER_MIN_KW[mode] }),
+      });
+      if (req !== chargerRequest) return; // inzwischen neue Abfrage
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.message ?? res.statusText);
+      const list = (await res.json()) as Charger[];
+      if (req !== chargerRequest) return;
+      chargers = list;
+      chargerStatus = list.length >= 1000 ? "über 1000, nur die ersten" : `${list.length}`;
+    } catch (e) {
+      if (req !== chargerRequest) return;
+      chargers = [];
+      chargerError = true;
+      chargerStatus = (e as Error).message;
+    }
+  }
+
+  /** route.legs-Index, dessen Strecke dem Punkt am nächsten liegt */
+  function nearestLeg(lat: number, lon: number): number {
+    let best = 0, bestD = Infinity;
+    route?.legs.forEach((l, i) => {
+      for (const [a, b] of l.coords) {
+        const d = (a - lat) ** 2 + (b - lon) ** 2;
+        if (d < bestD) { bestD = d; best = i; }
+      }
+    });
+    return best;
+  }
+
+  function chargerColor(c: Charger): string {
+    if (c.operational === false) return "#94a3b8";
+    if ((c.maxKw ?? 0) >= 150) return "#15803d";
+    if ((c.maxKw ?? 0) >= 50) return "#22c55e";
+    return "#3b82f6";
+  }
+
+  function renderChargers() {
+    if (!map || !L || !chargerLayer) return;
+    chargerLayer.clearLayers();
+    for (const c of chargers) {
+      const m = L.circleMarker([c.lat, c.lon], {
+        radius: (c.maxKw ?? 0) >= 50 ? 7 : 5,
+        color: "#fff",
+        weight: 2,
+        fillColor: chargerColor(c),
+        fillOpacity: 0.95,
+        bubblingMouseEvents: false, // Klick soll kein „Ort anhängen“-Popup der Karte öffnen
+      }).addTo(chargerLayer);
+      m.bindTooltip(`⚡ ${escapeHtml(c.name)}${c.maxKw ? ` · ${c.maxKw} kW` : ""}`);
+      m.bindPopup(chargerPopup(c), { maxWidth: 260 });
+      m.on("popupopen", () =>
+        bindPopupButtons((action) => {
+          if (action === "add") onInsertStop(nearestLeg(c.lat, c.lon), c.lat, c.lon, "poi", `⚡ ${c.name}`);
+        }),
+      );
+    }
+  }
+
+  function chargerPopup(c: Charger): string {
+    const rows = [
+      c.maxKw ? `<b>bis ${c.maxKw} kW</b>${c.points ? ` · ${c.points} Ladepunkte` : ""}` : c.points ? `${c.points} Ladepunkte` : "",
+      c.connectors.length ? escapeHtml(c.connectors.join(", ")) : "",
+      c.operator ? `Betreiber: ${escapeHtml(c.operator)}` : "",
+      c.cost ? `Preis: ${escapeHtml(c.cost)}` : "",
+      c.operational === false ? `<span class="charger-off">laut Datenbank außer Betrieb</span>` : "",
+      c.address ? `<span class="charger-addr">${escapeHtml(c.address)}</span>` : "",
+    ].filter(Boolean);
+    return `<div class="charger-pop"><strong>⚡ ${escapeHtml(c.name)}</strong>${rows.map((r) => `<div>${r}</div>`).join("")}
+      <div class="map-popup">${busy ? "" : `<button type="button" data-action="add">📍 Als Zwischenziel einfügen</button>`}</div>
+      <a href="https://openchargemap.org/site/poi/details/${c.id}" target="_blank" rel="noopener">Details bei Open Charge Map ↗</a></div>`;
+  }
 
   export function fitAll() {
     if (!map || !L || !stops.length) return;
@@ -259,12 +377,25 @@
   {#if busy}
     <div class="busy-badge">Route wird berechnet…</div>
   {/if}
-  {#if route?.tolls?.lines.length}
-    <label class="legend" title="Mautstrecken auf der Karte ein-/ausblenden">
-      <input type="checkbox" checked={showTolls} onchange={(e) => setShowTolls(e.currentTarget.checked)} />
-      <span class="toll-swatch"></span> Mautstrecke · {fmtKm(route.tolls.distance)} <BetaBadge />
-    </label>
-  {/if}
+  <div class="legends">
+    {#if route?.legs.length}
+      <label class="legend" title="Ladestationen für E-Autos bis 2 km neben der Route (Daten: Open Charge Map)">
+        ⚡
+        <select value={chargerMode} onchange={(e) => setChargerMode(e.currentTarget.value as ChargerMode)}>
+          <option value="off">Ladestationen aus</option>
+          <option value="fast">Schnelllader ab 50 kW</option>
+          <option value="all">Alle Ladestationen</option>
+        </select>
+        {#if chargerStatus}<span class="charger-status" class:error={chargerError} title={chargerStatus}>{chargerStatus}</span>{/if}
+      </label>
+    {/if}
+    {#if route?.tolls?.lines.length}
+      <label class="legend" title="Mautstrecken auf der Karte ein-/ausblenden">
+        <input type="checkbox" checked={showTolls} onchange={(e) => setShowTolls(e.currentTarget.checked)} />
+        <span class="toll-swatch"></span> Mautstrecke · {fmtKm(route.tolls.distance)} <BetaBadge />
+      </label>
+    {/if}
+  </div>
 </div>
 
 <style>
@@ -293,11 +424,18 @@
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
   }
 
-  .legend {
+  .legends {
     position: absolute;
     left: 10px;
     bottom: 22px;
     z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.3rem;
+    max-width: calc(100% - 20px);
+  }
+  .legend {
     display: flex;
     align-items: center;
     gap: 0.4rem;
@@ -311,6 +449,38 @@
   }
   .legend input {
     margin: 0;
+  }
+  .legend select {
+    font: inherit;
+    border: none;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+  }
+  .charger-status {
+    color: #64748b;
+    max-width: 16rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .charger-status.error {
+    color: #b91c1c;
+  }
+  :global(.charger-pop) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    font-size: 0.82rem;
+  }
+  :global(.charger-pop .map-popup) {
+    margin: 0.3rem 0 0.1rem;
+  }
+  :global(.charger-addr) {
+    color: #64748b;
+  }
+  :global(.charger-off) {
+    color: #b91c1c;
   }
   .toll-swatch {
     width: 22px;

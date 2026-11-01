@@ -49,10 +49,16 @@ Kostenlosen API-Key holen: <https://openrouteservice.org/dev/#/signup> (2.000 Ro
 Ortssuche. Das reicht zum Ausprobieren, aber „Autobahn/Maut meiden“ wird dort nicht zuverlässig
 unterstützt.
 
+### Ladestationen (Open Charge Map)
+
+Optional: kostenlosen Key auf <https://openchargemap.org> holen (Konto anlegen → My Apps) und als
+`OCM_API_KEY` eintragen. Dann kann man auf der Karte Ladestationen für E-Autos entlang der Route
+einblenden (bis 2 km neben der Strecke, wahlweise nur Schnelllader ab 50 kW).
+
 ## Deployment (Vercel)
 
 Wie beim Routenplaner: Repo in Vercel importieren und die Umgebungsvariablen `DATABASE_URL` und
-`ORS_API_KEY` setzen. `@sveltejs/adapter-vercel` ist bereits konfiguriert.
+`ORS_API_KEY` setzen (optional `OCM_API_KEY`). `@sveltejs/adapter-vercel` ist bereits konfiguriert.
 
 ## Projektstruktur
 

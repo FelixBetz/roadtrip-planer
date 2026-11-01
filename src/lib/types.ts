@@ -109,3 +109,22 @@ export interface GeocodeResult {
     lat: number;
     lon: number;
 }
+
+/** Ladestation für E-Autos (aus Open Charge Map) */
+export interface Charger {
+    id: number;
+    name: string;
+    lat: number;
+    lon: number;
+    address: string;
+    operator: string | null;
+    /** höchste Ladeleistung in kW (null = unbekannt) */
+    maxKw: number | null;
+    /** Steckertypen, z.B. „CCS (Type 2)“, „Type 2 (Socket Only)“ */
+    connectors: string[];
+    /** Anzahl Ladepunkte */
+    points: number | null;
+    cost: string | null;
+    /** false = laut Datenbank außer Betrieb */
+    operational: boolean | null;
+}

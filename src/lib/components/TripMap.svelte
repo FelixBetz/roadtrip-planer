@@ -200,7 +200,7 @@
     ].filter(Boolean);
     return `<div class="charger-pop"><strong>⚡ ${escapeHtml(c.name)}</strong>${rows.map((r) => `<div>${r}</div>`).join("")}
       <div class="map-popup">${busy ? "" : `<button type="button" data-action="add">📍 Als Zwischenziel einfügen</button>`}</div>
-      <a href="https://openchargemap.org/site/poi/details/${c.id}" target="_blank" rel="noopener">Details bei Open Charge Map ↗</a></div>`;
+      <a href="https://www.google.com/maps/search/?api=1&amp;query=${c.lat},${c.lon}" target="_blank" rel="noopener">In Google Maps öffnen ↗</a></div>`;
   }
 
   export function fitAll() {

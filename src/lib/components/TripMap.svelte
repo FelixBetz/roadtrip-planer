@@ -47,7 +47,7 @@
   type ChargerMode = "off" | "fast" | "all";
   const CHARGER_PREF = "roadtrip.chargers";
   const CHARGER_MIN_KW: Record<ChargerMode, number> = { off: 0, fast: 50, all: 0 };
-  let chargerMode = $state<ChargerMode>("off");
+  let chargerMode = $state<ChargerMode>("fast");
   let chargers = $state<Charger[]>([]);
   let chargerStatus = $state<string | null>(null);
   let chargerError = $state(false);
@@ -68,7 +68,7 @@
     try {
       showTolls = localStorage.getItem(TOLL_PREF) !== "0";
       const c = localStorage.getItem(CHARGER_PREF);
-      if (c === "fast" || c === "all") chargerMode = c;
+      if (c === "off" || c === "fast" || c === "all") chargerMode = c;
     } catch { /* z.B. privater Modus */ }
     L = (await import("leaflet")).default;
     map = L.map(mapEl, { doubleClickZoom: false }).setView([46.5, 11], 6);

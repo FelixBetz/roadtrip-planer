@@ -4,8 +4,11 @@
  * Keine offiziellen Tarife: Die Werte unten sind Durchschnittswerte (Stand 2026) und
  * können hier angepasst werden. Für den genauen Preis die Rechner der Betreiber nutzen,
  * z.B. autostrade.it (Italien) oder asfinag.at (Österreich).
+ *
+ * Woher die Daten kommen: OpenRouteService markiert mautpflichtige Straßen (OSM-Tag toll=yes,
+ * in manchen Ländern zusätzlich alle Autobahnen) und liefert Land und Autobahn-Anteil je Abschnitt.
  */
-import type { TollSection } from './types.js';
+import type { RouteData, TollSection } from './types.js';
 
 /** Streckenmaut pro km (Euro) */
 const PER_KM: Record<string, number> = {
@@ -15,31 +18,53 @@ const PER_KM: Record<string, number> = {
 };
 
 /**
- * Bekannte Sondermautstrecken mit Pauschalpreis je Fahrt. Erkannt werden sie an der Lage
- * (Rechteck [Süd, West, Nord, Ost]). Liegt eine Strecke in mehreren Ländern (Timmelsjoch),
- * zählt sie trotzdem nur einmal.
+ * Länder mit Vignette statt Streckenmaut: Wer dort Autobahn fährt, zahlt einmal pro Reise.
+ * euro: null = Preis nicht hinterlegt.
  */
-const SPECIAL_ROADS: { name: string; box: [number, number, number, number]; euro: number; motorway: boolean }[] = [
-    { name: 'Brennerautobahn A13', box: [46.99, 11.25, 47.28, 11.56], euro: 12.5, motorway: true },
-    { name: 'Timmelsjoch-Hochalpenstraße', box: [46.8, 10.98, 46.96, 11.22], euro: 20, motorway: false },
-];
+const VIGNETTES: Record<string, { label: string; calc: string; euro: number | null }> = {
+    AT: { label: 'Vignette Österreich (10 Tage)', calc: 'einmal pro Reise', euro: 12.8 },
+    CH: { label: 'Vignette Schweiz (Jahresvignette)', calc: '40 CHF, einmal pro Jahr', euro: 43 },
+    SI: { label: 'Vignette Slowenien', calc: 'kein Preis hinterlegt', euro: null },
+    CZ: { label: 'Vignette Tschechien', calc: 'kein Preis hinterlegt', euro: null },
+    SK: { label: 'Vignette Slowakei', calc: 'kein Preis hinterlegt', euro: null },
+    HU: { label: 'Vignette Ungarn', calc: 'kein Preis hinterlegt', euro: null },
+    RO: { label: 'Vignette Rumänien', calc: 'kein Preis hinterlegt', euro: null },
+    BG: { label: 'Vignette Bulgarien', calc: 'kein Preis hinterlegt', euro: null },
+};
 
-/** Österreich: Wer dort Autobahn fährt, braucht die Vignette (10 Tage) */
-const AT_VIGNETTE = 12.8;
+/** Ab so vielen Autobahn-Metern in einem Vignettenland wird die Vignette fällig */
+const VIGNETTE_MIN_M = 1000;
+
+/**
+ * Bekannte Sondermautstrecken mit Pauschalpreis je Fahrt. Erkannt werden sie an der Lage
+ * (Rechteck [Süd, West, Nord, Ost]) und am Land. Auf ihnen gilt keine Vignettenpflicht.
+ */
+export const SPECIAL_ROADS: {
+    name: string;
+    box: [number, number, number, number];
+    countries: string[];
+    euro: number;
+}[] = [
+    { name: 'Brennerautobahn A13', box: [46.99, 11.25, 47.28, 11.56], countries: ['AT'], euro: 12.5 },
+    { name: 'Timmelsjoch-Hochalpenstraße', box: [46.8, 10.98, 46.96, 11.22], countries: ['AT', 'IT'], euro: 20 },
+];
 
 export const COUNTRY_NAME: Record<string, string> = {
     DE: 'Deutschland', AT: 'Österreich', IT: 'Italien', CH: 'Schweiz', FR: 'Frankreich',
-    ES: 'Spanien', PT: 'Portugal', SI: 'Slowenien', HR: 'Kroatien', '?': 'unbekannt',
+    ES: 'Spanien', PT: 'Portugal', SI: 'Slowenien', HR: 'Kroatien', CZ: 'Tschechien',
+    SK: 'Slowakei', HU: 'Ungarn', RO: 'Rumänien', BG: 'Bulgarien', SM: 'San Marino',
+    '?': 'unbekannt',
 };
 
 /** Wie die Preise zustande kommen (für die Anzeige) */
 export const TOLL_RULES: { country: string; rule: string }[] = [
     { country: 'Italien', rule: `ca. ${fmtRate(PER_KM.IT)} auf Mautstrecken (Durchschnitt; z.B. Mailand–Rom 44,40 € auf ca. 563 km)` },
-    { country: 'Österreich', rule: `Brennerautobahn A13 ${fmtEuro(12.5, true)} je Fahrt, dazu einmal die 10-Tages-Vignette für ${fmtEuro(AT_VIGNETTE, true)}. Andere Sondermautstrecken in Österreich: kein Preis hinterlegt` },
+    { country: 'Österreich', rule: `Vignette (10 Tage, ${fmtEuro(VIGNETTES.AT.euro!, true)}) einmal pro Reise, sobald die Route eine Autobahn nutzt. Brennerautobahn A13: ${fmtEuro(12.5, true)} je Fahrt. Andere Sondermautstrecken: kein Preis hinterlegt` },
     { country: 'Timmelsjoch', rule: `${fmtEuro(20, true)} je Fahrt für die ganze Passstraße (Österreich und Italien), keine Vignette nötig` },
+    { country: 'Schweiz', rule: `Jahresvignette 40 CHF (ca. ${fmtEuro(VIGNETTES.CH.euro!)}), sobald die Route eine Autobahn nutzt` },
     { country: 'Frankreich', rule: `ca. ${fmtRate(PER_KM.FR)} auf Mautstrecken (Durchschnitt, je nach Betreiber deutlich anders)` },
     { country: 'Deutschland', rule: 'keine Maut für Pkw' },
-    { country: 'Andere Länder', rule: 'kein Preis hinterlegt („Preis unbekannt“)' },
+    { country: 'Andere Länder', rule: 'Vignettenländer (z.B. Slowenien, Tschechien) werden erkannt, aber ohne Preis; sonst kein Preis hinterlegt („Preis unbekannt“)' },
 ];
 
 export const TOLL_SOURCES = [
@@ -66,48 +91,70 @@ export interface TollEstimate {
     incomplete: boolean; // es gibt Posten ohne bekannten Preis
 }
 
-export function estimateTolls(sections: TollSection[] | undefined): TollEstimate | null {
-    if (!sections?.length) return null;
+export function estimateTolls(tolls: RouteData['tolls'] | undefined): TollEstimate | null {
+    if (!tolls) return null;
+    const sections = tolls.sections ?? [];
+    // Neuere Routen bringen Autobahn-km und erkannte Sondermautstrecken vom Server mit;
+    // bei älteren gespeicherten Routen wird wie früher aus den Mautabschnitten geschätzt.
+    const hasServerInfo = Array.isArray(tolls.motorways);
     const items: TollItem[] = [];
 
-    let vignetteLeg: number | null | undefined; // undefined = keine Vignette nötig
-    const needVignette = (leg: number | null) => { if (vignetteLeg === undefined) vignetteLeg = leg; };
+    // Vignette je Land: Etappe, auf der sie zum ersten Mal gebraucht wird
+    const vignetteLeg = new Map<string, number | null>();
+    const needVignette = (country: string, leg: number | null) => {
+        if (VIGNETTES[country] && !vignetteLeg.has(country)) vignetteLeg.set(country, leg);
+    };
+    for (const m of tolls.motorways ?? []) {
+        if (m.distance >= VIGNETTE_MIN_M) needVignette(m.country, m.leg);
+    }
 
     // 1. Bekannte Sondermautstrecken: einmal je Etappe, egal in wie vielen Stücken/Ländern
     const rest: TollSection[] = [];
     const charged = new Set<string>();
     for (const s of sections) {
-        const road = s.at && SPECIAL_ROADS.find((r) => inBox(s.at!, r.box));
+        const road = hasServerInfo
+            ? SPECIAL_ROADS.find((r) => r.name === s.road)
+            : s.at && SPECIAL_ROADS.find((r) => r.countries.includes(s.country) && inBox(s.at!, r.box));
         if (!road) { rest.push(s); continue; }
         const id = `${road.name}|${s.leg}`;
         if (charged.has(id)) continue;
         charged.add(id);
         items.push({ leg: s.leg ?? null, country: s.country, label: road.name, calc: 'pauschal je Fahrt', euro: road.euro });
-        if (road.motorway && s.country === 'AT') needVignette(s.leg ?? null);
     }
 
-    // 2. Übrige Mautstrecken in Österreich: Sondermautstrecke ohne hinterlegten Preis.
-    //    (Ältere gespeicherte Routen ohne Position: wie bisher als Brenner zählen.)
+    // 2. Mautabschnitte in Vignettenländern sind Autobahnen mit Vignettenpflicht, keine Streckenmaut.
+    //    Ausnahme Österreich: Dort sind es Sondermautstrecken (Tunnel, Passstraßen) ohne hinterlegten Preis.
     const seen = new Set<number | string>();
-    rest.filter((s) => s.country === 'AT').forEach((s, i) => {
-        const id = s.part ?? `i${i}`;
-        if (seen.has(id)) return;
-        seen.add(id);
-        if (!s.at) {
-            items.push({ leg: s.leg ?? null, country: 'AT', label: 'Sondermaut (vermutlich Brenner)', calc: 'pauschal je Fahrt', euro: 12.5 });
+    const perKm: TollSection[] = [];
+    rest.forEach((s, i) => {
+        if (s.country === 'AT') {
+            needVignette('AT', s.leg ?? null); // ältere Routen: Vignette aus den Mautabschnitten ableiten
+            const id = s.part ?? `i${i}`;
+            if (seen.has(id)) return;
+            seen.add(id);
+            items.push(
+                s.at || hasServerInfo
+                    ? { leg: s.leg ?? null, country: 'AT', label: `Sondermautstrecke (${Math.round(s.distance / 1000)} km)`, calc: 'kein Preis hinterlegt', euro: null }
+                    : { leg: s.leg ?? null, country: 'AT', label: 'Sondermaut (vermutlich Brenner)', calc: 'pauschal je Fahrt', euro: 12.5 },
+            );
+        } else if (VIGNETTES[s.country]) {
+            if (s.distance >= VIGNETTE_MIN_M) needVignette(s.country, s.leg ?? null);
         } else {
-            items.push({ leg: s.leg ?? null, country: 'AT', label: `Sondermautstrecke (${Math.round(s.distance / 1000)} km)`, calc: 'kein Preis hinterlegt', euro: null });
+            perKm.push(s);
         }
-        needVignette(s.leg ?? null);
     });
-    if (vignetteLeg !== undefined) {
-        items.push({ leg: vignetteLeg, country: 'AT', label: 'Vignette (10 Tage)', calc: 'einmal pro Reise', euro: AT_VIGNETTE });
+    // Mit Server-Infos gilt in Österreich nur die echte Autobahnnutzung (Sondermautstrecken brauchen keine Vignette)
+    if (hasServerInfo && !(tolls.motorways ?? []).some((m) => m.country === 'AT' && m.distance >= VIGNETTE_MIN_M)) {
+        vignetteLeg.delete('AT');
+    }
+    for (const [country, leg] of vignetteLeg) {
+        const v = VIGNETTES[country];
+        items.push({ leg, country, label: v.label, calc: v.calc, euro: v.euro });
     }
 
     // 3. Streckenmaut: km je Etappe und Land
     const km = new Map<string, { leg: number | null; country: string; km: number }>();
-    for (const s of rest) {
-        if (s.country === 'AT') continue;
+    for (const s of perKm) {
         const k = `${s.leg ?? ''}|${s.country}`;
         const e = km.get(k) ?? { leg: s.leg ?? null, country: s.country, km: 0 };
         e.km += s.distance / 1000;
@@ -125,6 +172,7 @@ export function estimateTolls(sections: TollSection[] | undefined): TollEstimate
             euro: rate === undefined ? null : Math.round(e.km * rate * 100) / 100,
         });
     }
+    if (!items.length) return null;
     items.sort((a, b) => (a.leg ?? -1) - (b.leg ?? -1));
     return sumUp(items);
 }
@@ -136,7 +184,7 @@ export function tollsForLegs(est: TollEstimate | null, legs: number[]): TollEsti
     return items.length ? sumUp(items) : null;
 }
 
-function inBox([lat, lon]: [number, number], [s, w, n, e]: [number, number, number, number]): boolean {
+export function inBox([lat, lon]: [number, number], [s, w, n, e]: [number, number, number, number]): boolean {
     return lat >= s && lat <= n && lon >= w && lon <= e;
 }
 

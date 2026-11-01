@@ -27,7 +27,7 @@
   let mapRef: TripMap | undefined = $state();
 
   const plan = $derived(buildPlan(stops, route, trip.start_date));
-  const tollCost = $derived(estimateTolls(route?.tolls?.sections));
+  const tollCost = $derived(estimateTolls(route?.tolls));
   const tollTitle = $derived(
     tollCost
       ? [
@@ -463,9 +463,9 @@
       {#if route}
         <span><strong>{fmtKm(plan.distance)}</strong></span>
         <span><strong>{fmtDuration(plan.duration)}</strong> Fahrzeit</span>
-        {#if route.tolls?.distance}
+        {#if route.tolls?.distance || tollCost}
           <span class="toll-stat" title={tollTitle}>
-            <strong>{fmtKm(route.tolls.distance)}</strong> Maut{#if tollCost}{" · "}<a href="/trip/{trip.id}/summary#maut">ca. <strong>{fmtEuro(tollCost.total)}</strong>{tollCost.incomplete ? "+" : ""}</a>{/if}<BetaBadge />
+            {#if route.tolls?.distance}<strong>{fmtKm(route.tolls.distance)}</strong> {/if}Maut{#if tollCost}{" · "}<a href="/trip/{trip.id}/summary#maut">ca. <strong>{fmtEuro(tollCost.total)}</strong>{tollCost.incomplete ? "+" : ""}</a>{/if}<BetaBadge />
           </span>
         {/if}
       {/if}

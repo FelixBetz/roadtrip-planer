@@ -5,7 +5,8 @@
  * Ohne Key         → öffentlicher OSRM-Demo-Server + Photon (nur zum Ausprobieren)
  */
 import { env } from '$env/dynamic/private';
-import type { GeocodeResult, RouteData, RouteLeg, TollSection } from '$lib/types.js';
+import type { GeocodeResult, MotorwayUse, RouteData, RouteLeg, TollSection } from '$lib/types.js';
+import { SPECIAL_ROADS, inBox } from '$lib/tolls.js';
 
 export interface RoutePoint { lat: number; lon: number }
 export interface RouteOptions { avoidHighways: boolean; avoidTolls: boolean }
@@ -25,8 +26,8 @@ function orsKey(): string | null {
 /** Fingerabdruck, um zu erkennen, ob die gespeicherte Route noch zu den Stopps passt. */
 export function routeKey(points: RoutePoint[], opts: RouteOptions): string {
     const p = points.map((s) => `${s.lat.toFixed(5)},${s.lon.toFixed(5)}`).join(';');
-    // „v5“: seit Mautabschnitte mit Land und Etappe mitgespeichert werden (v7: mit Position je Abschnitt) – ältere Routen neu berechnen
-    return `${p}|h${opts.avoidHighways ? 1 : 0}t${opts.avoidTolls ? 1 : 0}|${orsKey() ? 'ors' : 'osrm'}|v7`;
+    // „v5“: seit Mautabschnitte mit Land und Etappe mitgespeichert werden (v7: mit Position je Abschnitt, v8: Land direkt von ORS, v9: Autobahn-km und Sondermautstrecken) – ältere Routen neu berechnen
+    return `${p}|h${opts.avoidHighways ? 1 : 0}t${opts.avoidTolls ? 1 : 0}|${orsKey() ? 'ors' : 'osrm'}|v9`;
 }
 
 // -- Routing -------------------------------------------------------
@@ -48,8 +49,9 @@ async function routeOrs(points: RoutePoint[], opts: RouteOptions, key: string): 
         coordinates: points.map((p) => [p.lon, p.lat]),
         // Ohne Anweisungen liefert ORS keine „segments“ (km/Zeit pro Abschnitt) – daher an lassen
         instructions: true,
-        // Liefert, welche Teile der Strecke mautpflichtig sind
-        extra_info: ['tollways'],
+        // Liefert, welche Teile der Strecke mautpflichtig sind, in welchem Land sie liegen
+        // und wo Autobahn ist (für die Vignettenpflicht)
+        extra_info: ['tollways', 'countryinfo', 'waycategory'],
         // -1 = Punkt beliebig weit zur nächsten Straße snappen (Default 350 m schlägt bei Orten oft fehl)
         radiuses: points.map(() => -1),
     };
@@ -103,7 +105,13 @@ async function routeOrs(points: RoutePoint[], opts: RouteOptions, key: string): 
             duration: (lengths[i] / total) * totalDuration,
         }));
     }
-    return { ...finish('ors', legs), tolls: await tollSections(coords, feature?.properties?.extras?.tollways?.values, wayPoints, key) };
+    const extras = feature?.properties?.extras;
+    return {
+        ...finish('ors', legs),
+        tolls: await tollSections(
+            coords, extras?.tollways?.values, extras?.countryinfo?.values, extras?.waycategory?.values, wayPoints, key,
+        ),
+    };
 }
 
 async function routeOsrm(points: RoutePoint[], opts: RouteOptions): Promise<Omit<RouteData, 'key'>> {
@@ -172,34 +180,173 @@ function finish(provider: 'ors' | 'osrm', legs: RouteLeg[]): Omit<RouteData, 'ke
     };
 }
 
-/** Lücken bis zu dieser Länge (Mautstation, Brücke …) zählen noch zum selben Mautabschnitt */
+/** Lücken bis zu dieser Länge (Mautstation, Brücke …) zählen noch zur selben Mautstrecke */
 const TOLL_GAP_M = 5000;
 
+/** ORS-Wegkategorie „Autobahn“ (motorway und motorway_link), Bit 1 in extra_info waycategory */
+const WAYCATEGORY_MOTORWAY = 1;
+
+type IndexRange = { a: number; b: number };
+type CountryRange = IndexRange & { country: string };
+
 /**
- * ORS liefert Maut als [vonIndex, bisIndex, wert] über die Gesamtgeometrie (wert 1 = mautpflichtig).
- * Daraus werden Linienzüge zum Einzeichnen, die Maut-km und – für die Kostenschätzung –
- * zusammenhängende Abschnitte mit ihrem Land.
+ * ORS liefert Maut, Land und Wegkategorie jeweils als [vonIndex, bisIndex, wert] über die
+ * Gesamtgeometrie. Daraus werden Linienzüge zum Einzeichnen, die Maut-km, Mautabschnitte je Land
+ * und Etappe (mit erkannter Sondermautstrecke) und die Autobahn-km je Land und Etappe.
  */
 async function tollSections(
-    coords: [number, number][], values: unknown, wayPoints: number[], key: string,
+    coords: [number, number][], values: unknown, countryValues: unknown, categoryValues: unknown,
+    wayPoints: number[], key: string,
 ): Promise<RouteData['tolls']> {
-    if (!Array.isArray(values)) return undefined;
-    const lines: [number, number][][] = [];
-    const ranges: [number, number][] = [];
-    for (const v of values) {
-        if (!Array.isArray(v) || v[2] !== 1) continue;
-        const a = Number(v[0]), b = Number(v[1]);
-        const line = coords.slice(a, b + 1);
-        if (line.length < 2) continue;
-        lines.push(simplify(line));
-        const prev = ranges[ranges.length - 1];
-        if (prev && pathLength(coords.slice(prev[1], a + 1)) <= TOLL_GAP_M) prev[1] = b;
-        else ranges.push([a, b]);
-    }
-    const distance = lines.length ? ranges.reduce((m, [a, b]) => m + pathLength(coords.slice(a, b + 1)), 0) : 0;
+    const tollRanges = parseRanges(values, (v) => v === 1);
+    const lines = tollRanges.map(({ a, b }) => simplify(coords.slice(a, b + 1))).filter((l) => l.length >= 2);
+    const distance = tollRanges.reduce((m, { a, b }) => m + pathLength(coords.slice(a, b + 1)), 0);
 
-    // Land je Abschnitt. Geht ein Abschnitt über eine Grenze (z.B. Brenner: A13 → A22),
-    // wird die Grenze per Intervallhalbierung gesucht und der Abschnitt dort geteilt.
+    // Zusammenhängende Mautstrecke (kurze Lücken wie Mautstationen überbrückt) = gleiche „part“-Nummer
+    const partOf: number[] = [];
+    tollRanges.forEach((r, i) => {
+        const prev = tollRanges[i - 1];
+        const joined = prev && pathLength(coords.slice(prev.b, r.a + 1)) <= TOLL_GAP_M;
+        partOf.push(i === 0 ? 0 : joined ? partOf[i - 1] : partOf[i - 1] + 1);
+    });
+
+    const countries = parseCountryInfo(countryValues, coords.length);
+    const byCountry: CountryRange[][] = countries
+        ? tollRanges.map((r) => intersect(r, countries))
+        : await partsByGeocoding(coords, tollRanges, key);
+
+    // Zusätzlich an den Orten teilen, damit jeder Abschnitt genau einer Etappe zugeordnet ist
+    const sections: TollSection[] = [];
+    byCountry.forEach((pieces, i) => {
+        for (const p of pieces) {
+            for (const { a, b, leg } of splitByLeg(p, wayPoints)) {
+                const line = coords.slice(a, b + 1);
+                const len = pathLength(line);
+                if (len < 1) continue;
+                const section: TollSection = {
+                    country: p.country, distance: len, leg, part: partOf[i], at: line[Math.floor(line.length / 2)],
+                };
+                const road = SPECIAL_ROADS.find(
+                    (r) => r.countries.includes(p.country) && lengthInBox(line, r.box) >= len / 2,
+                );
+                if (road) section.road = road.name;
+                sections.push(section);
+            }
+        }
+    });
+
+    // Autobahn-km je Land und Etappe (ohne Sondermautstrecken) – nur wenn das Land bekannt ist
+    let motorways: MotorwayUse[] | undefined;
+    const motorwayRanges = parseRanges(categoryValues, (v) => (v & WAYCATEGORY_MOTORWAY) !== 0);
+    if (countries && Array.isArray(categoryValues)) {
+        const sum = new Map<string, MotorwayUse>();
+        for (const r of motorwayRanges) {
+            for (const p of intersect(r, countries)) {
+                for (const { a, b, leg } of splitByLeg(p, wayPoints)) {
+                    const line = coords.slice(a, b + 1);
+                    let len = pathLength(line);
+                    for (const road of SPECIAL_ROADS) {
+                        if (road.countries.includes(p.country)) len -= lengthInBox(line, road.box);
+                    }
+                    if (len < 1) continue;
+                    const k = `${leg}|${p.country}`;
+                    const m = sum.get(k) ?? { country: p.country, leg, distance: 0 };
+                    m.distance += len;
+                    sum.set(k, m);
+                }
+            }
+        }
+        motorways = [...sum.values()];
+    }
+
+    if (!lines.length && !motorways?.length) return undefined;
+    return { lines, distance, sections, motorways };
+}
+
+/** [vonIndex, bisIndex, wert]-Liste von ORS → Bereiche, deren Wert passt (aneinanderstoßende zusammengefasst) */
+function parseRanges(values: unknown, match: (v: number) => boolean): IndexRange[] {
+    if (!Array.isArray(values)) return [];
+    const out: IndexRange[] = [];
+    for (const v of values) {
+        if (!Array.isArray(v) || !match(Number(v[2]))) continue;
+        const a = Number(v[0]), b = Number(v[1]);
+        if (!(b > a)) continue;
+        const prev = out[out.length - 1];
+        if (prev && prev.b === a) prev.b = b;
+        else out.push({ a, b });
+    }
+    return out;
+}
+
+/** Bereich an den Ländergrenzen teilen; Stücke ohne Länderinfo bekommen „?“ */
+function intersect(r: IndexRange, countries: CountryRange[]): CountryRange[] {
+    const out: CountryRange[] = [];
+    let pos = r.a;
+    for (const c of countries) {
+        const x = Math.max(r.a, c.a), y = Math.min(r.b, c.b);
+        if (y <= x) continue;
+        if (x > pos) out.push({ a: pos, b: x, country: '?' });
+        out.push({ a: x, b: y, country: c.country });
+        pos = Math.max(pos, y);
+    }
+    if (pos < r.b) out.push({ a: pos, b: r.b, country: '?' });
+    return out;
+}
+
+/** Bereich an den Orten (way_points) teilen, damit jedes Stück genau einer Etappe gehört */
+function splitByLeg(r: IndexRange, wayPoints: number[]): (IndexRange & { leg: number })[] {
+    const out: (IndexRange & { leg: number })[] = [];
+    for (let leg = 0; leg < wayPoints.length - 1; leg++) {
+        const a = Math.max(r.a, wayPoints[leg]), b = Math.min(r.b, wayPoints[leg + 1]);
+        if (b > a) out.push({ a, b, leg });
+    }
+    return out;
+}
+
+/** Länge des Linienzugs, die im Rechteck [Süd, West, Nord, Ost] liegt (je Teilstück nach dessen Mittelpunkt) */
+function lengthInBox(line: [number, number][], box: [number, number, number, number]): number {
+    let m = 0;
+    for (let i = 1; i < line.length; i++) {
+        const mid: [number, number] = [(line[i - 1][0] + line[i][0]) / 2, (line[i - 1][1] + line[i][1]) / 2];
+        if (inBox(mid, box)) m += pathLength([line[i - 1], line[i]]);
+    }
+    return m;
+}
+
+/** ORS-Länderinfos [vonIndex, bisIndex, ORS-Länder-ID] → Abschnitte mit ISO-Code; null, wenn nicht geliefert */
+function parseCountryInfo(values: unknown, n: number): CountryRange[] | null {
+    if (!Array.isArray(values) || !values.length) return null;
+    const out: CountryRange[] = [];
+    for (const v of values) {
+        if (!Array.isArray(v)) continue;
+        const a = Number(v[0]), b = Number(v[1]);
+        if (!(b > a) || a < 0 || b >= n) continue;
+        out.push({ a, b, country: ORS_COUNTRY[Number(v[2])] ?? '?' });
+    }
+    out.sort((x, y) => x.a - y.a);
+    return out.length ? out : null;
+}
+
+/**
+ * Länder-IDs von ORS (Europa und Nachbarn), siehe
+ * https://giscience.github.io/openrouteservice/technical-details/country-list
+ */
+const ORS_COUNTRY: Record<number, string> = {
+    2: 'AL', 4: 'AD', 11: 'AT', 16: 'BY', 17: 'BE', 23: 'BA', 30: 'BG', 49: 'HR', 51: 'CY', 52: 'CZ',
+    53: 'DK', 63: 'EE', 69: 'FI', 70: 'FR', 74: 'DE', 75: 'DE', 77: 'GI', 78: 'GR', 88: 'HU', 89: 'IS',
+    94: 'IE', 97: 'IT', 106: 'XK', 110: 'LV', 115: 'LI', 116: 'LT', 117: 'LU', 118: 'MK', 124: 'MT',
+    129: 'MD', 130: 'MC', 132: 'ME', 134: 'MA', 141: 'NL', 148: 'NO', 159: 'PL', 160: 'PT', 162: 'RO',
+    163: 'RU', 171: 'SM', 175: 'RS', 179: 'SK', 180: 'SI', 187: 'ES', 192: 'SE', 193: 'CH', 200: 'NL',
+    206: 'TR', 211: 'UA', 213: 'GB', 218: 'VA',
+};
+
+/**
+ * Ersatzweg ohne ORS-Länderinfos: Land per Ortssuche. Geht ein Abschnitt über eine Grenze
+ * (z.B. Brenner: A13 → A22), wird die Grenze per Intervallhalbierung gesucht und dort geteilt.
+ */
+async function partsByGeocoding(
+    coords: [number, number][], ranges: IndexRange[], key: string,
+): Promise<CountryRange[][]> {
     const cache = new Map<number, Promise<string>>();
     const country = (i: number) => {
         let c = cache.get(i);
@@ -221,20 +368,9 @@ async function tollSections(
         return [{ country: ca, a, b: hi }, ...(await split(hi, b, depth + 1))];
     }
     // Nacheinander statt parallel, damit das Minutenlimit der Geocodierung nicht greift
-    const parts: Part[] = [];
-    for (const [a, b] of ranges) parts.push(...(await split(a, b)));
-
-    // Zusätzlich an den Orten teilen, damit jeder Abschnitt genau einer Etappe zugeordnet ist
-    const sections: TollSection[] = [];
-    parts.forEach((p, part) => {
-        for (let leg = 0; leg < wayPoints.length - 1; leg++) {
-            const a = Math.max(p.a, wayPoints[leg]), b = Math.min(p.b, wayPoints[leg + 1]);
-            if (b <= a) continue;
-            const mid = coords[Math.floor((a + b) / 2)];
-            sections.push({ country: p.country, distance: pathLength(coords.slice(a, b + 1)), leg, part, at: mid });
-        }
-    });
-    return { lines, distance, sections };
+    const parts: Part[][] = [];
+    for (const { a, b } of ranges) parts.push(await split(a, b));
+    return parts;
 }
 
 /** Land (ISO-3166 Alpha-2) an einem Punkt über das ORS-Reverse-Geocoding */
@@ -249,15 +385,28 @@ async function orsGeocode(path: string, params: Record<string, string>, key: str
     });
     if (!res.ok && res.status !== 429) {
         const body = await res.clone().text().catch(() => '');
-        console.warn(`ORS-Geocoding ${path}: ${res.status} ${body.slice(0, 200)}`);
+        if (res.status === 403 && /quota/i.test(body)) {
+            // Tageskontingent aufgebraucht: bis zum Reset (Mitternacht UTC) gar nicht mehr fragen
+            if (!orsGeocodingBlocked()) console.info('ORS-Geocoding: Tageskontingent aufgebraucht – bis morgen wird Photon verwendet.');
+            const midnight = new Date();
+            midnight.setUTCHours(24, 0, 0, 0);
+            orsGeocodingBlockedUntil = midnight.getTime();
+        } else {
+            console.warn(`ORS-Geocoding ${path}: ${res.status} ${body.slice(0, 200)}`);
+        }
     }
     return res;
 }
 
-/** Lehnt ORS das Geocoding ab (z.B. 403), wird 10 Minuten lang direkt Photon gefragt. */
+/**
+ * Lehnt ORS das Geocoding ab (z.B. 403), wird 10 Minuten lang direkt Photon gefragt,
+ * bei aufgebrauchtem Tageskontingent bis Mitternacht UTC.
+ */
 let orsGeocodingBlockedUntil = 0;
 const orsGeocodingBlocked = () => Date.now() < orsGeocodingBlockedUntil;
-const blockOrsGeocoding = () => { orsGeocodingBlockedUntil = Date.now() + 10 * 60_000; };
+const blockOrsGeocoding = () => {
+    orsGeocodingBlockedUntil = Math.max(orsGeocodingBlockedUntil, Date.now() + 10 * 60_000);
+};
 
 async function countryOrs(lat: number, lon: number, key: string): Promise<string | null> {
     if (orsGeocodingBlocked()) return null;

@@ -78,6 +78,8 @@ export interface RouteData {
         distance: number;            // Meter
         /** zusammenhängende Mautabschnitte mit Land (ISO-Code, z.B. „IT“, „?“ = unbekannt) */
         sections?: TollSection[];
+        /** Autobahn-km je Etappe und Land (für Vignettenpflicht, z.B. Österreich) */
+        motorways?: MotorwayUse[];
     };
 }
 
@@ -90,6 +92,15 @@ export interface TollSection {
     part?: number;
     /** Mittelpunkt [lat, lon] – um bekannte Sondermautstrecken (Brenner, Timmelsjoch …) zu erkennen */
     at?: [number, number];
+    /** Bekannte Sondermautstrecke (Name aus SPECIAL_ROADS), auf der der Abschnitt überwiegend liegt */
+    road?: string;
+}
+
+/** Autobahn-km je Etappe und Land – außerhalb bekannter Sondermautstrecken (dort gilt keine Vignettenpflicht) */
+export interface MotorwayUse {
+    country: string;
+    leg: number;
+    distance: number; // Meter
 }
 
 export interface GeocodeResult {

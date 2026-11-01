@@ -5,7 +5,7 @@
   import { SESSION_COLORS } from "$lib/colors.js";
   import { estimateTolls, tollsForLegs, fmtEuro, COUNTRY_NAME, TOLL_RULES, TOLL_SOURCES } from "$lib/tolls.js";
   import RouteStrip from "$lib/components/RouteStrip.svelte";
-  import { googleMapsUrl } from "$lib/gmaps.js";
+  import { googleMapsUrl, adacUrl } from "$lib/gmaps.js";
 
   let { data }: { data: PageData } = $props();
 
@@ -15,7 +15,7 @@
   const startDate = $derived(trip.start_date ? new Date(trip.start_date + "T00:00:00") : null);
   const endDate = $derived(plan.days.length ? plan.days[plan.days.length - 1].date : null);
 
-  const tollCost = $derived(estimateTolls(data.route?.tolls?.sections));
+  const tollCost = $derived(estimateTolls(data.route?.tolls));
   /** Maut je Fahrtag (nur Tage mit Maut) */
   const tollDays = $derived(
     plan.days.flatMap((d) => {
@@ -94,7 +94,14 @@
           rel="noopener"
           title="Die ganze Reise in Google Maps öffnen">🧭 Gesamtstrecke in Google Maps</a
         >
-        {#if stops.length > 11}<span class="gmaps-hint">mit den wichtigsten 9 Stopps, Google erlaubt nicht mehr</span>{/if}
+        <a
+          class="gmaps adac-btn"
+          href={adacUrl(stops)}
+          target="_blank"
+          rel="noopener"
+          title="Die ganze Reise im ADAC-Routenplaner öffnen (mit Mautkosten)">🟡 Gesamtstrecke beim ADAC (Mautrechner)</a
+        >
+        {#if stops.length > 11}<span class="gmaps-hint">mit den wichtigsten 9 Zwischenstopps, mehr nehmen die Links nicht an</span>{/if}
       </p>
     {/if}
     {#if trip.avoid_highways || trip.avoid_tolls}
@@ -138,6 +145,13 @@
               target="_blank"
               rel="noopener"
               title="Diesen Tag in Google Maps öffnen (mit allen Zwischenzielen)">🧭 Google Maps</a
+            >
+            <a
+              class="gmaps adac-btn"
+              href={adacUrl(dayStops(day.legIndices))}
+              target="_blank"
+              rel="noopener"
+              title="Diesen Tag im ADAC-Routenplaner öffnen (mit Mautkosten)">🟡 ADAC</a
             >
           </div>
 
@@ -187,6 +201,10 @@
   {#if tollCost}
     <section class="toll-card" id="maut">
       <h2>💶 Maut nach Etappen <BetaBadge /></h2>
+      <p class="adac">
+        <a href={adacUrl(stops)} target="_blank" rel="noopener">Genauen Preis beim ADAC-Routenplaner prüfen ↗</a>
+        <span>öffnet die ganze Reise, je Tag über den ADAC-Link in der Tabelle</span>
+      </p>
       <table>
         <thead>
           <tr><th>Etappe</th><th class="land">Land</th><th>Posten</th><th class="calc">Rechnung</th><th class="num">Betrag</th></tr>
@@ -198,6 +216,7 @@
                 {#if k === 0}
                   <td rowspan={toll.items.length} class="stage">
                     <strong>Tag {day.dayNumber}</strong><br />{day.from.name} → {day.to.name}
+                    <br /><a class="adac-day" href={adacUrl(dayStops(day.legIndices))} target="_blank" rel="noopener" title="Diesen Tag im ADAC-Routenplaner öffnen">ADAC ↗</a>
                   </td>
                 {/if}
                 <td class="land">{COUNTRY_NAME[item.country] ?? item.country}</td>
@@ -355,6 +374,24 @@
     margin: 0 0 0.75rem;
     font-size: 1.1rem;
   }
+  .adac {
+    margin: -0.4rem 0 0.75rem;
+    font-size: 0.85rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.5rem;
+  }
+  .adac a {
+    font-weight: 600;
+    color: #1d4ed8;
+  }
+  .adac span {
+    color: #64748b;
+  }
+  .adac-day {
+    font-size: 0.8rem;
+    color: #1d4ed8;
+  }
   .toll-card h3 {
     margin: 1.25rem 0 0.4rem;
     font-size: 0.95rem;
@@ -500,6 +537,14 @@
   }
   .gmaps:hover {
     background: #dbeafe;
+  }
+  .adac-btn {
+    color: #713f12;
+    background: #fefce8;
+    border-color: #fde047;
+  }
+  .adac-btn:hover {
+    background: #fef9c3;
   }
   .gmaps-all {
     margin: 0.6rem 0 0;

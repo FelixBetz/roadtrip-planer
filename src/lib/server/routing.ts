@@ -26,8 +26,8 @@ function orsKey(): string | null {
 /** Fingerabdruck, um zu erkennen, ob die gespeicherte Route noch zu den Stopps passt. */
 export function routeKey(points: RoutePoint[], opts: RouteOptions): string {
     const p = points.map((s) => `${s.lat.toFixed(5)},${s.lon.toFixed(5)}`).join(';');
-    // „v5“: seit Mautabschnitte mit Land und Etappe mitgespeichert werden (v7: mit Position je Abschnitt, v8: Land direkt von ORS, v9: Autobahn-km und Sondermautstrecken) – ältere Routen neu berechnen
-    return `${p}|h${opts.avoidHighways ? 1 : 0}t${opts.avoidTolls ? 1 : 0}|${orsKey() ? 'ors' : 'osrm'}|v9`;
+    // „v5“: seit Mautabschnitte mit Land und Etappe mitgespeichert werden (v7: mit Position je Abschnitt, v8: Land direkt von ORS, v9: Autobahn-km und Sondermautstrecken, v10: Alpentunnel) – ältere Routen neu berechnen
+    return `${p}|h${opts.avoidHighways ? 1 : 0}t${opts.avoidTolls ? 1 : 0}|${orsKey() ? 'ors' : 'osrm'}|v10`;
 }
 
 // -- Routing -------------------------------------------------------

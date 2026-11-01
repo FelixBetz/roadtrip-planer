@@ -5,6 +5,7 @@
   import { SESSION_COLORS } from "$lib/colors.js";
   import { estimateTolls, tollsForLegs, fmtEuro, COUNTRY_NAME, TOLL_RULES, TOLL_SOURCES } from "$lib/tolls.js";
   import RouteStrip from "$lib/components/RouteStrip.svelte";
+  import { googleMapsUrl } from "$lib/gmaps.js";
 
   let { data }: { data: PageData } = $props();
 
@@ -24,6 +25,9 @@
     }),
   );
   const tollFor = (legs: number[]) => tollsForLegs(tollCost, legs);
+
+  /** Alle Stopps eines Fahrtags (Start, Zwischenziele, Wegpunkte, Etappenziel) */
+  const dayStops = (legs: number[]) => stops.slice(legs[0], legs[legs.length - 1] + 2);
 
   const color = (i: number) => SESSION_COLORS[i % SESSION_COLORS.length];
 </script>
@@ -81,6 +85,18 @@
         · <a href="#maut">Aufteilung und Rechenweg</a> <BetaBadge />
       </p>
     {/if}
+    {#if stops.length > 1}
+      <p class="gmaps-all">
+        <a
+          class="gmaps"
+          href={googleMapsUrl(stops)}
+          target="_blank"
+          rel="noopener"
+          title="Die ganze Reise in Google Maps öffnen">🧭 Gesamtstrecke in Google Maps</a
+        >
+        {#if stops.length > 11}<span class="gmaps-hint">mit den wichtigsten 9 Stopps, Google erlaubt nicht mehr</span>{/if}
+      </p>
+    {/if}
     {#if trip.avoid_highways || trip.avoid_tolls}
       <p class="route-opts">
         Route {[trip.avoid_highways ? "ohne Autobahn" : "", trip.avoid_tolls ? "ohne Maut" : ""].filter(Boolean).join(", ")}
@@ -116,6 +132,13 @@
                 {/if}
               </span>
             {/if}
+            <a
+              class="gmaps"
+              href={googleMapsUrl(dayStops(day.legIndices))}
+              target="_blank"
+              rel="noopener"
+              title="Diesen Tag in Google Maps öffnen (mit allen Zwischenzielen)">🧭 Google Maps</a
+            >
           </div>
 
           {#if startNotes || day.pois.length || day.to.notes}
@@ -464,6 +487,36 @@
     color: #475569;
     white-space: nowrap;
   }
+  .gmaps {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #1d4ed8;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 999px;
+    padding: 0.05rem 0.55rem;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .gmaps:hover {
+    background: #dbeafe;
+  }
+  .gmaps-all {
+    margin: 0.6rem 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem 0.6rem;
+  }
+  .gmaps-all .gmaps {
+    font-size: 0.9rem;
+    padding: 0.2rem 0.8rem;
+  }
+  .gmaps-hint {
+    font-size: 0.8rem;
+    color: #64748b;
+  }
   .visit {
     margin-left: 0.4rem;
     color: #9d174d;
@@ -517,7 +570,9 @@
     :global(body) {
       background: white;
     }
-    .top-bar {
+    .top-bar,
+    .gmaps,
+    .gmaps-all {
       display: none;
     }
     .day,

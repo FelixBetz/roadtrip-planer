@@ -303,12 +303,93 @@
     saveStops(list, null);
   }
 
+  /** Indizes der sichtbaren Orte (alles außer gezogenen Wegpunkten zwischen Start und Ziel) */
+  const visibleIdx = $derived(
+    stops.flatMap((s, i) => (s.kind === "via" && i !== 0 && i !== stops.length - 1 ? [] : [i])),
+  );
+
+  /**
+   * Sichtbaren Ort von Position `from` an Position `to` (beide in visibleIdx) verschieben.
+   * Gezogene Wegpunkte auf den Strecken, die sich dadurch ändern, fallen weg – sie würden
+   * sonst die neue Route über die alte Straße zwingen.
+   */
+  function moveVisible(from: number, to: number) {
+    if (to === from || to < 0 || to >= visibleIdx.length) return;
+    // Jeder sichtbare Ort mit den Wegpunkten der Strecke zum nächsten Ort
+    const all = currentDrafts();
+    const groups = visibleIdx.map((start, k) => ({
+      stop: all[start],
+      vias: all.slice(start + 1, visibleIdx[k + 1] ?? all.length),
+    }));
+    const [moved] = groups.splice(from, 1);
+    moved.vias = [];
+    if (from > 0) groups[from - 1].vias = []; // Strecke zum verschobenen Ort gibt es nicht mehr
+    if (to > 0) groups[to - 1].vias = [];     // Strecke, in die er eingefügt wird, ändert sich
+    groups.splice(to, 0, moved);
+    const list = groups.flatMap((g) => [g.stop, ...g.vias]);
+    saveStops(list, moved.stop.id === selectedId ? list.indexOf(moved.stop) : null);
+  }
+
   function moveStop(index: number, dir: -1 | 1) {
-    const j = index + dir;
-    if (j < 0 || j >= stops.length) return;
-    const list = currentDrafts();
-    [list[index], list[j]] = [list[j], list[index]];
-    saveStops(list, j);
+    const k = visibleIdx.indexOf(index);
+    if (k >= 0) moveVisible(k, k + dir);
+  }
+
+  // ── Orte per Ziehen umsortieren (Maus und Finger) ──────────
+  let drag = $state<{ from: number; to: number; pointerId: number } | null>(null);
+  let dragScroller: HTMLElement | null = null;
+  let dragY = 0;
+  let dragFrame = 0;
+
+  function startDrag(e: PointerEvent, from: number) {
+    if (busy || e.button > 0) return;
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    drag = { from, to: from, pointerId: e.pointerId };
+    dragScroller = (e.currentTarget as HTMLElement).closest(".sidebar");
+    dragY = e.clientY;
+    dragFrame = requestAnimationFrame(autoScroll);
+  }
+
+  function onDragMove(e: PointerEvent) {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    dragY = e.clientY;
+    updateDropTarget();
+  }
+
+  /** Zielposition = Anzahl der (anderen) Orte, deren Mitte über dem Finger/Mauszeiger liegt */
+  function updateDropTarget() {
+    if (!drag) return;
+    const items = [...document.querySelectorAll<HTMLElement>("ol.stops > li.stop")];
+    let to = 0;
+    items.forEach((el, k) => {
+      if (k === drag!.from) return;
+      const r = el.getBoundingClientRect();
+      if (r.top + r.height / 2 < dragY) to++;
+    });
+    drag.to = to;
+  }
+
+  /** Am Rand der Liste mitscrollen, damit man auch weit entfernte Positionen erreicht */
+  function autoScroll() {
+    if (!drag) return;
+    const el = dragScroller;
+    if (el) {
+      const r = el.getBoundingClientRect();
+      const edge = 48;
+      if (dragY < r.top + edge) el.scrollTop -= 10;
+      else if (dragY > r.bottom - edge) el.scrollTop += 10;
+      updateDropTarget();
+    }
+    dragFrame = requestAnimationFrame(autoScroll);
+  }
+
+  function endDrag(e: PointerEvent, cancel = false) {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    cancelAnimationFrame(dragFrame);
+    const { from, to } = drag;
+    drag = null;
+    if (!cancel) moveVisible(from, to);
   }
 
   function removeAllVias() {
@@ -522,13 +603,30 @@
               <button class="icon" title="Entfernen" onclick={() => removeStop(i)} disabled={busy}>✕</button>
             </li>
           {:else}
+            {@const vk = visibleIdx.indexOf(i)}
             <li
               id="stop-{s.id}"
               class="stop"
               class:poi={s.kind === "poi" && !isFirst && !isLast}
               class:selected={s.id === selectedId}
+              class:dragging={drag?.from === vk}
+              class:drop-above={drag && drag.to !== drag.from && drag.to === vk - (vk > drag.from ? 1 : 0) && vk <= drag.from}
+              class:drop-below={drag && drag.to !== drag.from && drag.to === vk && vk > drag.from}
             >
               <div class="stop-head">
+                <span
+                  class="drag-handle"
+                  class:disabled={busy || visibleIdx.length < 2}
+                  title="Ziehen, um die Reihenfolge zu ändern"
+                  role="button"
+                  tabindex="-1"
+                  aria-label="Verschieben"
+                  onpointerdown={(e) => visibleIdx.length > 1 && startDrag(e, vk)}
+                  onpointermove={onDragMove}
+                  onpointerup={(e) => endDrag(e)}
+                  onpointercancel={(e) => endDrag(e, true)}
+                  >⠿</span
+                >
                 <button class="stop-title" onclick={() => select(s.id)}>
                   <span class="stop-icon">{isFirst ? "🚩" : isLast ? "🏁" : s.kind === "poi" ? "📍" : "🏨"}</span>
                   <span class="stop-name">{s.name || "Ort"}</span>
@@ -540,8 +638,8 @@
                   </span>
                 </button>
                 <div class="stop-actions">
-                  <button class="icon" title="Nach oben" disabled={busy || i === 0} onclick={() => moveStop(i, -1)}>↑</button>
-                  <button class="icon" title="Nach unten" disabled={busy || i === stops.length - 1} onclick={() => moveStop(i, 1)}>↓</button>
+                  <button class="icon" title="Nach oben" disabled={busy || vk === 0} onclick={() => moveStop(i, -1)}>↑</button>
+                  <button class="icon" title="Nach unten" disabled={busy || vk === visibleIdx.length - 1} onclick={() => moveStop(i, 1)}>↓</button>
                   <button class="icon" title="Löschen" disabled={busy} onclick={() => removeStop(i)}>✕</button>
                 </div>
               </div>
@@ -968,6 +1066,38 @@
   .stop-head {
     display: flex;
     align-items: center;
+  }
+  .drag-handle {
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    padding: 0 0.15rem 0 0.4rem;
+    color: #94a3b8;
+    font-size: 1.1rem;
+    cursor: grab;
+    touch-action: none; /* sonst scrollt der Finger die Seite statt zu ziehen */
+    user-select: none;
+  }
+  .drag-handle:hover {
+    color: #475569;
+  }
+  .drag-handle.disabled {
+    opacity: 0.35;
+    cursor: default;
+    pointer-events: none;
+  }
+  .stop.dragging {
+    opacity: 0.5;
+    border-style: dashed;
+  }
+  .stop.dragging .drag-handle {
+    cursor: grabbing;
+  }
+  .stop.drop-above {
+    box-shadow: 0 -3px 0 0 #2563eb;
+  }
+  .stop.drop-below {
+    box-shadow: 0 3px 0 0 #2563eb;
   }
   .stop-title {
     flex: 1;

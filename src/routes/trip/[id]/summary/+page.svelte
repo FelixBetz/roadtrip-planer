@@ -29,6 +29,9 @@
   /** Alle Stopps eines Fahrtags (Start, Zwischenziele, Wegpunkte, Etappenziel) */
   const dayStops = (legs: number[]) => stops.slice(legs[0], legs[legs.length - 1] + 2);
 
+  /** Nächte am Etappenziel: Ankunftsnacht + eine je Erkundungstag */
+  const nights = (s: { rest_days?: number | null }) => 1 + Math.max(0, s.rest_days || 0);
+
   const color = (i: number) => SESSION_COLORS[i % SESSION_COLORS.length];
 </script>
 
@@ -129,6 +132,10 @@
             <span class="day-no">Tag {day.dayNumber}</span>
             {#if day.date}<span class="day-date">{fmtDate(day.date)}</span>{/if}
             <span class="day-route">{day.from.name} → {isFinal ? "🏁" : "🏨"} {day.to.name}</span>
+            {#if !isFinal}
+              {@const n = nights(day.to)}
+              <span class="nights" title="Übernachtungen in {day.to.name}">🌙 {n} {n === 1 ? "Nacht" : "Nächte"}</span>
+            {/if}
             {#if data.route}
               <span class="day-stats">
                 {fmtKm(day.distance)} · 🚗 {fmtDuration(day.duration)}
@@ -517,6 +524,15 @@
   .day-route {
     font-weight: 600;
     color: #1e3a8a;
+  }
+  .nights {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #4338ca;
+    background: #eef2ff;
+    border-radius: 999px;
+    padding: 0.05rem 0.5rem;
+    white-space: nowrap;
   }
   .day-stats {
     margin-left: auto;

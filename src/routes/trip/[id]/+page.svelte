@@ -126,6 +126,8 @@
       rest_days: s.rest_days ?? 0,
       rest_notes: s.rest_notes ?? "",
       visit_minutes: s.visit_minutes ?? 0,
+      lodging_name: s.lodging_name ?? "",
+      lodging_address: s.lodging_address ?? "",
     };
   }
 
@@ -674,11 +676,29 @@
                     Notizen
                     <textarea
                       rows="4"
-                      placeholder={s.kind === "poi" ? "Was willst du dir anschauen? Parken, Eintritt…" : "Unterkunft, Adresse, Tipps…"}
+                      placeholder={s.kind === "poi" ? "Was willst du dir anschauen? Parken, Eintritt…" : "Check-in, Parken, Tipps…"}
                       value={s.notes}
                       onchange={(e) => patchStop(s, { notes: e.currentTarget.value })}
                     ></textarea>
                   </label>
+                  {#if s.kind === "stage" && !isFirst && !isLast}
+                    <label>
+                      Unterkunft
+                      <input
+                        placeholder="z.B. Hotel Alpenblick"
+                        value={s.lodging_name}
+                        onchange={(e) => patchStop(s, { lodging_name: e.currentTarget.value })}
+                      />
+                    </label>
+                    <label>
+                      Adresse der Unterkunft
+                      <input
+                        placeholder="Straße, PLZ Ort"
+                        value={s.lodging_address}
+                        onchange={(e) => patchStop(s, { lodging_address: e.currentTarget.value })}
+                      />
+                    </label>
+                  {/if}
                   {#if s.kind === "stage" && !isLast}
                     <label>
                       Erkundungstage hier

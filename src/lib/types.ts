@@ -50,6 +50,8 @@ export interface Stop {
     rest_days: number;     // Ruhetage nach Ankunft (nur bei stage)
     rest_notes: string;    // Programm für die Ruhetage
     visit_minutes: number; // geplante Aufenthaltsdauer (nur bei poi)
+    lodging_name: string;    // Unterkunft (nur bei stage)
+    lodging_address: string; // Adresse der Unterkunft
 }
 
 export type NewStop = Omit<Stop, 'id' | 'trip_id' | 'position'>;

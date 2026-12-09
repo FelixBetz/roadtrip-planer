@@ -32,6 +32,9 @@
   /** Nächte am Etappenziel: Ankunftsnacht + eine je Erkundungstag */
   const nights = (s: { rest_days?: number | null }) => 1 + Math.max(0, s.rest_days || 0);
 
+  const hasLodging = (s: { lodging_name?: string; lodging_address?: string }) => !!(s.lodging_name || s.lodging_address);
+  const addressUrl = (a: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a)}`;
+
   const color = (i: number) => SESSION_COLORS[i % SESSION_COLORS.length];
 </script>
 
@@ -162,7 +165,7 @@
             >
           </div>
 
-          {#if startNotes || day.pois.length || day.to.notes}
+          {#if startNotes || day.pois.length || day.to.notes || hasLodging(day.to)}
             <ul class="day-items">
               {#if startNotes}
                 <li>
@@ -179,6 +182,20 @@
                   {#if p.stop.notes}<span class="item-notes">{p.stop.notes}</span>{/if}
                 </li>
               {/each}
+              {#if hasLodging(day.to)}
+                <li>
+                  <span class="item-name">🛏️ {day.to.lodging_name || "Unterkunft"}</span>
+                  {#if day.to.lodging_address}
+                    <a
+                      class="item-meta lodging-addr"
+                      href={addressUrl(day.to.lodging_address)}
+                      target="_blank"
+                      rel="noopener"
+                      title="Adresse in Google Maps öffnen">{day.to.lodging_address}</a
+                    >
+                  {/if}
+                </li>
+              {/if}
               {#if day.to.notes}
                 <li>
                   <span class="item-name">{isFinal ? "🏁" : "🏨"} {day.to.name}</span>
@@ -601,6 +618,12 @@
   }
   .item-meta {
     color: #64748b;
+  }
+  .lodging-addr {
+    text-decoration: none;
+  }
+  .lodging-addr:hover {
+    text-decoration: underline;
   }
   .item-notes {
     color: #334155;

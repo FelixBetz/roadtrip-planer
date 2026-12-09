@@ -82,6 +82,10 @@ await sql`ALTER TABLE trips ADD COLUMN IF NOT EXISTS stops_version INTEGER NOT N
 await sql`ALTER TABLE trips ADD COLUMN IF NOT EXISTS updated_by    INTEGER REFERENCES users(id) ON DELETE SET NULL`;
 await sql`ALTER TABLE trips ADD COLUMN IF NOT EXISTS updated_at    TEXT NOT NULL DEFAULT (NOW()::TEXT)`;
 
+// Unterkunft am Etappenziel
+await sql`ALTER TABLE trip_stops ADD COLUMN IF NOT EXISTS lodging_name    TEXT NOT NULL DEFAULT ''`;
+await sql`ALTER TABLE trip_stops ADD COLUMN IF NOT EXISTS lodging_address TEXT NOT NULL DEFAULT ''`;
+
 // Mit wem eine Reise geteilt ist (der Besitzer steht in trips.user_id)
 await sql`
     CREATE TABLE IF NOT EXISTS trip_members (

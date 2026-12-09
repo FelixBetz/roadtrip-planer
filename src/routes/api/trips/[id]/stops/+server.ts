@@ -47,6 +47,8 @@ export const PUT: RequestHandler = async ({ locals, params, request }) => {
             rest_days: int(s.rest_days, 0, 30),
             rest_notes: str(s.rest_notes, 5000),
             visit_minutes: int(s.visit_minutes, 0, 24 * 60),
+            lodging_name: str(s.lodging_name, 200),
+            lodging_address: str(s.lodging_address, 500),
         };
     });
 

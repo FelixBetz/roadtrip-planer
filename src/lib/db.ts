@@ -207,9 +207,10 @@ export async function replaceStops(tripId: number, baseVersion: number, stops: S
                     WHERE id = ${s.id} AND trip_id = ${tripId}
                 `
                 : sql`
-                    INSERT INTO trip_stops (trip_id, position, kind, name, lat, lon, notes, rest_days, rest_notes, visit_minutes)
+                    INSERT INTO trip_stops (trip_id, position, kind, name, lat, lon, notes, rest_days, rest_notes, visit_minutes,
+                                            lodging_name, lodging_address)
                     VALUES (${tripId}, ${i + 1}, ${s.kind}, ${s.name}, ${s.lat}, ${s.lon}, ${s.notes},
-                            ${s.rest_days}, ${s.rest_notes}, ${s.visit_minutes})
+                            ${s.rest_days}, ${s.rest_notes}, ${s.visit_minutes}, ${s.lodging_name}, ${s.lodging_address})
                 `),
         ]);
     } catch (e) {
@@ -218,7 +219,7 @@ export async function replaceStops(tripId: number, baseVersion: number, stops: S
     }
 }
 
-export type StopUpdate = Partial<Pick<Stop, 'name' | 'notes' | 'kind' | 'rest_days' | 'rest_notes' | 'visit_minutes'>>;
+export type StopUpdate = Partial<Pick<Stop, 'name' | 'notes' | 'kind' | 'rest_days' | 'rest_notes' | 'visit_minutes' | 'lodging_name' | 'lodging_address'>>;
 
 /** Ändert nur die übergebenen Felder eines Orts. null = Ort gibt es nicht (mehr). */
 export async function updateStop(tripId: number, id: number, data: StopUpdate, userId: number): Promise<Stop | null> {
@@ -230,7 +231,9 @@ export async function updateStop(tripId: number, id: number, data: StopUpdate, u
                 kind          = COALESCE(${data.kind ?? null}, kind),
                 rest_days     = COALESCE(${data.rest_days ?? null}::INTEGER, rest_days),
                 rest_notes    = COALESCE(${data.rest_notes ?? null}, rest_notes),
-                visit_minutes = COALESCE(${data.visit_minutes ?? null}::INTEGER, visit_minutes)
+                visit_minutes = COALESCE(${data.visit_minutes ?? null}::INTEGER, visit_minutes),
+                lodging_name    = COALESCE(${data.lodging_name ?? null}, lodging_name),
+                lodging_address = COALESCE(${data.lodging_address ?? null}, lodging_address)
             WHERE id = ${id} AND trip_id = ${tripId}
             RETURNING *
         `,

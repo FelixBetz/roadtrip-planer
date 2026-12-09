@@ -52,6 +52,12 @@ export interface Stop {
     visit_minutes: number; // geplante Aufenthaltsdauer (nur bei poi)
     lodging_name: string;    // Unterkunft (nur bei stage)
     lodging_address: string; // Adresse der Unterkunft
+    lodging_url: string;         // Buchungslink
+    lodging_checkin: string;     // "15:00" oder ''
+    lodging_checkout: string;    // "10:00" oder ''
+    lodging_price: number;       // Gesamtpreis für den Aufenthalt in €, 0 = unbekannt
+    lodging_booking_ref: string; // Buchungsnummer
+    lodging_phone: string;
 }
 
 export type NewStop = Omit<Stop, 'id' | 'trip_id' | 'position'>;

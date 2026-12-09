@@ -174,7 +174,7 @@ export async function getAllStops(tripId: number): Promise<Stop[]> {
         SELECT * FROM trip_stops WHERE trip_id = ${tripId} ORDER BY position ASC
     ` as Stop[];
     // DOUBLE PRECISION kommt als number, INTEGER ebenfalls — nur zur Sicherheit normalisieren
-    return rows.map((s) => ({ ...s, lat: Number(s.lat), lon: Number(s.lon) }));
+    return rows.map(normalizeStop);
 }
 
 /**
@@ -208,9 +208,12 @@ export async function replaceStops(tripId: number, baseVersion: number, stops: S
                 `
                 : sql`
                     INSERT INTO trip_stops (trip_id, position, kind, name, lat, lon, notes, rest_days, rest_notes, visit_minutes,
-                                            lodging_name, lodging_address)
+                                            lodging_name, lodging_address, lodging_url, lodging_checkin, lodging_checkout,
+                                            lodging_price, lodging_booking_ref, lodging_phone)
                     VALUES (${tripId}, ${i + 1}, ${s.kind}, ${s.name}, ${s.lat}, ${s.lon}, ${s.notes},
-                            ${s.rest_days}, ${s.rest_notes}, ${s.visit_minutes}, ${s.lodging_name}, ${s.lodging_address})
+                            ${s.rest_days}, ${s.rest_notes}, ${s.visit_minutes}, ${s.lodging_name}, ${s.lodging_address},
+                            ${s.lodging_url}, ${s.lodging_checkin}, ${s.lodging_checkout}, ${s.lodging_price},
+                            ${s.lodging_booking_ref}, ${s.lodging_phone})
                 `),
         ]);
     } catch (e) {
@@ -219,7 +222,15 @@ export async function replaceStops(tripId: number, baseVersion: number, stops: S
     }
 }
 
-export type StopUpdate = Partial<Pick<Stop, 'name' | 'notes' | 'kind' | 'rest_days' | 'rest_notes' | 'visit_minutes' | 'lodging_name' | 'lodging_address'>>;
+export type StopUpdate = Partial<Pick<Stop, 'name' | 'notes' | 'kind' | 'rest_days' | 'rest_notes' | 'visit_minutes' | LodgingField>>;
+
+export type LodgingField = 'lodging_name' | 'lodging_address' | 'lodging_url' | 'lodging_checkin' | 'lodging_checkout'
+    | 'lodging_price' | 'lodging_booking_ref' | 'lodging_phone';
+
+/** Zahlen aus der DB sicher als number liefern */
+function normalizeStop(s: Stop): Stop {
+    return { ...s, lat: Number(s.lat), lon: Number(s.lon), lodging_price: Number(s.lodging_price) || 0 };
+}
 
 /** Ändert nur die übergebenen Felder eines Orts. null = Ort gibt es nicht (mehr). */
 export async function updateStop(tripId: number, id: number, data: StopUpdate, userId: number): Promise<Stop | null> {
@@ -233,7 +244,13 @@ export async function updateStop(tripId: number, id: number, data: StopUpdate, u
                 rest_notes    = COALESCE(${data.rest_notes ?? null}, rest_notes),
                 visit_minutes = COALESCE(${data.visit_minutes ?? null}::INTEGER, visit_minutes),
                 lodging_name    = COALESCE(${data.lodging_name ?? null}, lodging_name),
-                lodging_address = COALESCE(${data.lodging_address ?? null}, lodging_address)
+                lodging_address = COALESCE(${data.lodging_address ?? null}, lodging_address),
+                lodging_url         = COALESCE(${data.lodging_url ?? null}, lodging_url),
+                lodging_checkin     = COALESCE(${data.lodging_checkin ?? null}, lodging_checkin),
+                lodging_checkout    = COALESCE(${data.lodging_checkout ?? null}, lodging_checkout),
+                lodging_price       = COALESCE(${data.lodging_price ?? null}::DOUBLE PRECISION, lodging_price),
+                lodging_booking_ref = COALESCE(${data.lodging_booking_ref ?? null}, lodging_booking_ref),
+                lodging_phone       = COALESCE(${data.lodging_phone ?? null}, lodging_phone)
             WHERE id = ${id} AND trip_id = ${tripId}
             RETURNING *
         `,
@@ -244,5 +261,5 @@ export async function updateStop(tripId: number, id: number, data: StopUpdate, u
         `,
     ]);
     const s = (rows as Stop[])[0];
-    return s ? { ...s, lat: Number(s.lat), lon: Number(s.lon) } : null;
+    return s ? normalizeStop(s) : null;
 }

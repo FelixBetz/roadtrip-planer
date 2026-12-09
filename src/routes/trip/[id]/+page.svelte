@@ -4,6 +4,7 @@
   import type { PageData } from "./$types.js";
   import type { GeocodeResult, RouteData, Stop, StopKind, Trip, TripMember } from "$lib/types.js";
   import { buildPlan, fmtKm, fmtDuration, KIND_LABEL } from "$lib/plan.js";
+  import { url as normalizeUrl } from "$lib/lodging.js";
   import { SESSION_COLORS } from "$lib/colors.js";
   import { estimateTolls, tollsForLegs, fmtEuro } from "$lib/tolls.js";
   import TripMap from "$lib/components/TripMap.svelte";
@@ -128,6 +129,12 @@
       visit_minutes: s.visit_minutes ?? 0,
       lodging_name: s.lodging_name ?? "",
       lodging_address: s.lodging_address ?? "",
+      lodging_url: s.lodging_url ?? "",
+      lodging_checkin: s.lodging_checkin ?? "",
+      lodging_checkout: s.lodging_checkout ?? "",
+      lodging_price: s.lodging_price ?? 0,
+      lodging_booking_ref: s.lodging_booking_ref ?? "",
+      lodging_phone: s.lodging_phone ?? "",
     };
   }
 
@@ -698,6 +705,43 @@
                         onchange={(e) => patchStop(s, { lodging_address: e.currentTarget.value })}
                       />
                     </label>
+                    <label>
+                      Buchungslink
+                      <input
+                        type="url"
+                        placeholder="https://…"
+                        value={s.lodging_url}
+                        onchange={(e) => patchStop(s, { lodging_url: normalizeUrl(e.currentTarget.value) })}
+                      />
+                    </label>
+                    <div class="field-row">
+                      <label>
+                        Check-in ab
+                        <input type="time" value={s.lodging_checkin} onchange={(e) => patchStop(s, { lodging_checkin: e.currentTarget.value })} />
+                      </label>
+                      <label>
+                        Check-out bis
+                        <input type="time" value={s.lodging_checkout} onchange={(e) => patchStop(s, { lodging_checkout: e.currentTarget.value })} />
+                      </label>
+                    </div>
+                    <label>
+                      Preis gesamt (€) für {s.rest_days + 1} {s.rest_days ? "Nächte" : "Nacht"}
+                      <input
+                        type="number" min="0" step="0.01"
+                        value={s.lodging_price || ""}
+                        onchange={(e) => patchStop(s, { lodging_price: Number(e.currentTarget.value) || 0 })}
+                      />
+                    </label>
+                    <div class="field-row">
+                      <label>
+                        Buchungsnummer
+                        <input value={s.lodging_booking_ref} onchange={(e) => patchStop(s, { lodging_booking_ref: e.currentTarget.value })} />
+                      </label>
+                      <label>
+                        Telefon
+                        <input type="tel" value={s.lodging_phone} onchange={(e) => patchStop(s, { lodging_phone: e.currentTarget.value })} />
+                      </label>
+                    </div>
                   {/if}
                   {#if s.kind === "stage" && !isLast}
                     <label>
@@ -1174,6 +1218,11 @@
     flex-direction: column;
     gap: 0.5rem;
     padding: 0 0.7rem 0.7rem;
+  }
+  .field-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
   }
   .stop-edit label {
     display: flex;

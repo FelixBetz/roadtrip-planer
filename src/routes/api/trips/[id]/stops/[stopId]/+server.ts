@@ -1,6 +1,7 @@
 import { json, error } from '@sveltejs/kit';
 import { updateStop, type StopUpdate } from '$lib/db.js';
 import { requireTrip } from '$lib/server/trip.js';
+import { url, time, price } from '$lib/lodging.js';
 import type { StopKind } from '$lib/types.js';
 import type { RequestHandler } from './$types.js';
 
@@ -19,6 +20,12 @@ export const PATCH: RequestHandler = async ({ locals, params, request }) => {
     if (typeof body.rest_notes === 'string') data.rest_notes = body.rest_notes.slice(0, 5000);
     if (typeof body.lodging_name === 'string') data.lodging_name = body.lodging_name.slice(0, 200);
     if (typeof body.lodging_address === 'string') data.lodging_address = body.lodging_address.slice(0, 500);
+    if (typeof body.lodging_url === 'string') data.lodging_url = url(body.lodging_url);
+    if (typeof body.lodging_checkin === 'string') data.lodging_checkin = time(body.lodging_checkin);
+    if (typeof body.lodging_checkout === 'string') data.lodging_checkout = time(body.lodging_checkout);
+    if (body.lodging_price !== undefined) data.lodging_price = price(body.lodging_price);
+    if (typeof body.lodging_booking_ref === 'string') data.lodging_booking_ref = body.lodging_booking_ref.slice(0, 100);
+    if (typeof body.lodging_phone === 'string') data.lodging_phone = body.lodging_phone.slice(0, 50);
     if (body.rest_days !== undefined) data.rest_days = Math.min(30, Math.max(0, Math.round(Number(body.rest_days)) || 0));
     if (body.visit_minutes !== undefined) data.visit_minutes = Math.min(1440, Math.max(0, Math.round(Number(body.visit_minutes)) || 0));
 

@@ -6,6 +6,8 @@
   import { estimateTolls, tollsForLegs, fmtEuro, COUNTRY_NAME, TOLL_RULES, TOLL_SOURCES } from "$lib/tolls.js";
   import RouteStrip from "$lib/components/RouteStrip.svelte";
   import { googleMapsUrl, adacUrl } from "$lib/gmaps.js";
+  import { nights, addressUrl } from "$lib/lodging.js";
+  import type { Stop } from "$lib/types.js";
 
   let { data }: { data: PageData } = $props();
 
@@ -29,11 +31,14 @@
   /** Alle Stopps eines Fahrtags (Start, Zwischenziele, Wegpunkte, Etappenziel) */
   const dayStops = (legs: number[]) => stops.slice(legs[0], legs[legs.length - 1] + 2);
 
-  /** Nächte am Etappenziel: Ankunftsnacht + eine je Erkundungstag */
-  const nights = (s: { rest_days?: number | null }) => 1 + Math.max(0, s.rest_days || 0);
+  const hasLodging = (s: Stop) =>
+    !!(s.lodging_name || s.lodging_address || s.lodging_url || s.lodging_checkin || s.lodging_checkout
+      || s.lodging_price || s.lodging_booking_ref || s.lodging_phone);
 
-  const hasLodging = (s: { lodging_name?: string; lodging_address?: string }) => !!(s.lodging_name || s.lodging_address);
-  const addressUrl = (a: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a)}`;
+  /** Unterkunftskosten: Summe der eingetragenen Preise (nur Etappenziele, die übernachtet werden) */
+  const lodgingStops = $derived(stops.slice(1, -1).filter((s) => s.kind === "stage"));
+  const lodgingTotal = $derived(lodgingStops.reduce((a, s) => a + (s.lodging_price || 0), 0));
+  const lodgingMissing = $derived(lodgingStops.filter((s) => !s.lodging_price).length);
 
   const color = (i: number) => SESSION_COLORS[i % SESSION_COLORS.length];
 </script>
@@ -89,6 +94,13 @@
       <p class="tolls">
         💶 Maut ca. <strong>{fmtEuro(tollCost.total)}{tollCost.incomplete ? "+" : ""}</strong>
         · <a href="#maut">Aufteilung und Rechenweg</a> <BetaBadge />
+      </p>
+    {/if}
+    {#if lodgingTotal > 0}
+      <p class="tolls">
+        🛏️ Unterkünfte <strong>{fmtEuro(lodgingTotal, true)}{lodgingMissing ? "+" : ""}</strong>
+        {#if lodgingMissing}· bei {lodgingMissing} {lodgingMissing === 1 ? "Unterkunft" : "Unterkünften"} fehlt der Preis{/if}
+        {#if tollCost}· mit Maut ca. <strong>{fmtEuro(lodgingTotal + tollCost.total)}</strong>{/if}
       </p>
     {/if}
     {#if stops.length > 1}
@@ -194,6 +206,17 @@
                       title="Adresse in Google Maps öffnen">{day.to.lodging_address}</a
                     >
                   {/if}
+                  <span class="item-meta lodging-info">
+                    {#if day.to.lodging_checkin}<span>Check-in ab {day.to.lodging_checkin}</span>{/if}
+                    {#if day.to.lodging_checkout}<span>Check-out bis {day.to.lodging_checkout}</span>{/if}
+                    {#if day.to.lodging_price}
+                      {@const n = nights(day.to)}
+                      <span>💶 {fmtEuro(day.to.lodging_price, true)}{#if n > 1} ({fmtEuro(day.to.lodging_price / n, true)}/Nacht){/if}</span>
+                    {/if}
+                    {#if day.to.lodging_booking_ref}<span>Buchung {day.to.lodging_booking_ref}</span>{/if}
+                    {#if day.to.lodging_phone}<a href="tel:{day.to.lodging_phone.replace(/[^\d+]/g, '')}">📞 {day.to.lodging_phone}</a>{/if}
+                    {#if day.to.lodging_url}<a href={day.to.lodging_url} target="_blank" rel="noopener">Buchung öffnen ↗</a>{/if}
+                  </span>
                 </li>
               {/if}
               {#if day.to.notes}
@@ -624,6 +647,18 @@
   }
   .lodging-addr:hover {
     text-decoration: underline;
+  }
+  .lodging-info {
+    flex-basis: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.9rem;
+  }
+  .lodging-info:empty {
+    display: none;
+  }
+  .lodging-info a {
+    color: #1d4ed8;
   }
   .item-notes {
     color: #334155;

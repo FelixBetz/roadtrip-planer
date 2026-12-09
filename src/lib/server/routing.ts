@@ -11,7 +11,9 @@ import { SPECIAL_ROADS, inBox } from '$lib/tolls.js';
 export interface RoutePoint { lat: number; lon: number }
 export interface RouteOptions { avoidHighways: boolean; avoidTolls: boolean }
 
-const ORS = 'https://api.openrouteservice.org';
+// api.openrouteservice.org ist seit 24.11.2026 abgeschaltet (HTTP 410 „Gone“), gleiche Keys gelten hier
+const ORS_DIRECTIONS = 'https://api.heigit.org/openrouteservice/v2/directions';
+const ORS_GEOCODE = 'https://api.heigit.org/pelias/v1';
 const OSRM = 'https://router.project-osrm.org';
 const PHOTON = 'https://photon.komoot.io';
 const USER_AGENT = 'roadtrip-planer (private Reiseplanung)';
@@ -57,7 +59,7 @@ async function routeOrs(points: RoutePoint[], opts: RouteOptions, key: string): 
     };
     if (avoid.length) body.options = { avoid_features: avoid };
 
-    const res = await fetch(`${ORS}/v2/directions/driving-car/geojson`, {
+    const res = await fetch(`${ORS_DIRECTIONS}/driving-car/geojson`, {
         method: 'POST',
         headers: {
             Authorization: key,
@@ -380,7 +382,7 @@ async function countryAt(lat: number, lon: number, key: string): Promise<string 
 
 /** Geocoding-Anfrage an ORS; der Key geht wie beim Routing im Authorization-Header mit. */
 async function orsGeocode(path: string, params: Record<string, string>, key: string): Promise<Response> {
-    const res = await fetch(`${ORS}/geocode/${path}?${new URLSearchParams(params)}`, {
+    const res = await fetch(`${ORS_GEOCODE}/${path}?${new URLSearchParams(params)}`, {
         headers: { Authorization: key, Accept: 'application/json' },
     });
     if (!res.ok && res.status !== 429) {

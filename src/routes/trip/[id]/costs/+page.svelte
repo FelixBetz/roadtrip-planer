@@ -77,9 +77,15 @@
     fixed: Record<number, string>;
   };
 
+  /** heutiges Datum in Ortszeit als "JJJJ-MM-TT" */
+  function today(): string {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
   function emptyDraft(): Draft {
     return {
-      id: null, title: "", amount: "", date: "", split_mode: "equal",
+      id: null, title: "", amount: "", date: today(), split_mode: "equal",
       paid_by: members.some((p) => p.id === data.me) ? data.me : (members[0]?.id ?? 0),
       in: Object.fromEntries(people.map((p) => [p.id, !p.former])),
       weight: Object.fromEntries(people.map((p) => [p.id, 1])),
@@ -165,7 +171,7 @@
   }
 
   function markPaid(t: { from: number; to: number; cents: number }) {
-    if (confirm(`${nameOf(t.from)} hat ${nameOf(t.to)} ${fmtCents(t.cents)} gezahlt?`)) act("settle", t);
+    if (confirm(`${nameOf(t.from)} hat ${nameOf(t.to)} ${fmtCents(t.cents)} gezahlt?`)) act("settle", { ...t, date: today() });
   }
 
   const date = (d: string) => (d ? fmtDate(new Date(d + "T00:00:00")) : "");

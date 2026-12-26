@@ -509,7 +509,7 @@
           </ul>
           {#if isOwner}
             <form class="share-form" onsubmit={addMember}>
-              <input bind:value={shareName} placeholder="Benutzername" aria-label="Benutzername" />
+              <input bind:value={shareName} placeholder="Benutzername" aria-label="Benutzername" autocapitalize="none" autocomplete="off" spellcheck="false" />
               <button type="submit">Hinzufügen</button>
             </form>
             <p class="share-hint">Die Person muss sich vorher selbst registriert haben. Danach sieht sie die Reise in ihrer Liste und kann mitplanen.</p>
@@ -556,7 +556,7 @@
         <span><strong>{fmtDuration(plan.duration)}</strong> Fahrzeit</span>
         {#if route.tolls?.distance || tollCost}
           <span class="toll-stat" title={tollTitle}>
-            {#if route.tolls?.distance}<strong>{fmtKm(route.tolls.distance)}</strong> {/if}Maut{#if tollCost}{" · "}<a href="/trip/{trip.id}/summary#maut">ca. <strong>{fmtEuro(tollCost.total)}</strong>{tollCost.incomplete ? "+" : ""}</a>{/if}<BetaBadge />
+            {#if route.tolls?.distance}<strong>{fmtKm(route.tolls.distance)}</strong>{" "}{/if}Maut{#if tollCost}{" · "}<a href="/trip/{trip.id}/summary#maut">ca. <strong>{fmtEuro(tollCost.total)}</strong>{tollCost.incomplete ? "+" : ""}</a>{/if}<BetaBadge />
           </span>
         {/if}
       {/if}
@@ -599,8 +599,8 @@
         {/if}
       </div>
       <p class="hint">
-        Tipp: Auf die Strecke klicken, um ein Etappen- oder Zwischenziel einzufügen. Strecke
-        ziehen, um die Route über eine andere Straße zu führen.
+        Tipp: Auf die Strecke tippen oder klicken, um ein Etappen- oder Zwischenziel einzufügen.
+        Mit der Maus die Strecke ziehen, um die Route über eine andere Straße zu führen.
       </p>
 
       <ol class="stops">
@@ -674,7 +674,7 @@
                     <label>
                       Aufenthalt (Minuten)
                       <input
-                        type="number" min="0" step="15"
+                        type="number" min="0" step="15" inputmode="numeric"
                         value={s.visit_minutes}
                         onchange={(e) => patchStop(s, { visit_minutes: Number(e.currentTarget.value) })}
                       />
@@ -728,7 +728,7 @@
                     <label>
                       Preis gesamt (€) für {s.rest_days + 1} {s.rest_days ? "Nächte" : "Nacht"}
                       <input
-                        type="number" min="0" step="0.01"
+                        type="number" min="0" step="0.01" inputmode="decimal"
                         value={s.lodging_price || ""}
                         onchange={(e) => patchStop(s, { lodging_price: Number(e.currentTarget.value) || 0 })}
                       />
@@ -748,7 +748,7 @@
                     <label>
                       Erkundungstage hier
                       <input
-                        type="number" min="0" max="30"
+                        type="number" min="0" max="30" inputmode="numeric"
                         value={s.rest_days}
                         onchange={(e) => patchStop(s, { rest_days: Number(e.currentTarget.value) })}
                       />
@@ -1041,8 +1041,10 @@
       grid-template-columns: 1fr;
       height: auto;
     }
+    /* Karte zuerst: sonst liegt sie unter der ganzen Ortsliste */
     .map-col {
-      height: 60vh;
+      order: -1;
+      height: max(55vh, 360px); /* 360px = Mindesthöhe der Karte in TripMap */
     }
   }
 
@@ -1225,6 +1227,13 @@
     grid-template-columns: 1fr 1fr;
     gap: 0.5rem;
   }
+  .field-row > label {
+    min-width: 0;
+  }
+  .field-row input {
+    width: 100%;
+    min-width: 0;
+  }
   .stop-edit label {
     display: flex;
     flex-direction: column;
@@ -1308,5 +1317,100 @@
     margin: 0 0 0.25rem;
     font-size: 1rem;
     color: #1e3a8a;
+  }
+  /* ── Handy: Kopfzeile in drei Reihen, Statistik umbrechen ── */
+  @media (max-width: 700px) {
+    .page {
+      padding: 0.6rem 0.6rem 1.5rem;
+    }
+    .top {
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .share-wrap {
+      order: 1;
+    }
+    .trip-name {
+      order: 2;
+      flex: 1 1 100%;
+      font-size: 1.25rem;
+    }
+    .summary-link,
+    .share-wrap + .summary-link {
+      order: 3;
+      flex: 1;
+      margin-left: 0;
+      text-align: center;
+    }
+    .share-panel {
+      width: min(300px, calc(100vw - 1.5rem));
+    }
+    .options {
+      padding: 0.6rem 0.75rem;
+    }
+    .stats {
+      margin-left: 0;
+      flex-wrap: wrap;
+      gap: 0.25rem 1rem;
+    }
+    .stats > span {
+      white-space: nowrap;
+    }
+  }
+
+  /* ── Touch: größere Tippflächen, 16px in Eingaben (sonst zoomt iOS) ── */
+  @media (pointer: coarse) {
+    .trip-name,
+    .opt input[type="date"],
+    .search input,
+    .share-form input,
+    .stop-edit input,
+    .stop-edit select,
+    .stop-edit textarea {
+      font-size: 16px;
+    }
+    .opt input[type="date"],
+    .share-form input,
+    .share-form button,
+    .stop-edit input,
+    .stop-edit select {
+      min-height: 44px;
+    }
+    .opt.check input {
+      width: 22px;
+      height: 22px;
+    }
+    .opt.check {
+      min-height: 44px;
+    }
+    .back,
+    .summary-link,
+    .share-btn {
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .icon {
+      min-width: 40px;
+      min-height: 44px;
+      font-size: 1rem;
+    }
+    .drag-handle {
+      padding: 0 0.5rem 0 0.6rem;
+      font-size: 1.3rem;
+    }
+    .link {
+      font-size: 0.9rem;
+      padding: 0.6rem 0.25rem;
+    }
+    .results button {
+      padding: 0.75rem 0.6rem;
+      font-size: 1rem;
+    }
+    .list-actions button {
+      min-height: 44px;
+      font-size: 0.95rem;
+    }
   }
 </style>

@@ -550,4 +550,25 @@
     background: #dbeafe;
     border-color: #3b82f6;
   }
+
+  /* Touch: Popup-Knöpfe und Auswahl groß genug zum Tippen, 16px gegen den iOS-Zoom */
+  @media (pointer: coarse) {
+    :global(.map-popup button) {
+      min-height: 44px;
+      font-size: 1rem;
+    }
+    .legend {
+      min-height: 36px;
+    }
+    .legend select {
+      font-size: 16px;
+    }
+    .legend input {
+      width: 20px;
+      height: 20px;
+    }
+    .charger-status {
+      max-width: 8rem;
+    }
+  }
 </style>

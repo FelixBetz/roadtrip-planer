@@ -4,7 +4,8 @@
   import { invalidateAll } from "$app/navigation";
   import type { PageData } from "./$types.js";
   import {
-    balances, settle, shareCents, validateExpense, parseEuro, fmtCents, centsToInput,
+    balances, settle, shareCents, sharePercents, validateExpense, parseEuro, parsePercent, evenPercents,
+    fmtCents, fmtPercent, centsToInput, percentToInput, FULL_PERCENT,
     type Expense, type SplitMode,
   } from "$lib/costs.js";
   import { fmtDate } from "$lib/plan.js";
@@ -73,7 +74,7 @@
     paid_by: number;
     split_mode: SplitMode;
     in: Record<number, boolean>;
-    weight: Record<number, number>;
+    pct: Record<number, string>;
     fixed: Record<number, string>;
   };
 
@@ -88,7 +89,7 @@
       id: null, title: "", amount: "", date: today(), split_mode: "equal",
       paid_by: members.some((p) => p.id === data.me) ? data.me : (members[0]?.id ?? 0),
       in: Object.fromEntries(people.map((p) => [p.id, !p.former])),
-      weight: Object.fromEntries(people.map((p) => [p.id, 1])),
+      pct: {},
       fixed: {},
     };
   }
@@ -99,17 +100,20 @@
   $effect(() => {
     for (const p of people) {
       if (!(p.id in draft.in)) draft.in[p.id] = draft.id === null && !p.former;
-      if (!(p.id in draft.weight)) draft.weight[p.id] = 1;
     }
     if (!people.some((p) => p.id === draft.paid_by) && members.length) draft.paid_by = members[0].id;
   });
 
   function editExpense(e: Expense) {
     const sh = new Map(e.shares.map((s) => [s.person_id, s.value]));
+    // Ältere Ausgaben „nach Anteilen“ erscheinen als Prozent; gespeichert wird erst beim Speichern
+    const pct = sharePercents(e);
+    const asPercent = e.split_mode === "shares" || e.split_mode === "percent";
     draft = {
-      id: e.id, title: e.title, amount: centsToInput(e.amount_cents), date: e.date, paid_by: e.paid_by, split_mode: e.split_mode,
+      id: e.id, title: e.title, amount: centsToInput(e.amount_cents), date: e.date, paid_by: e.paid_by,
+      split_mode: asPercent ? "percent" : e.split_mode,
       in: Object.fromEntries(people.map((p) => [p.id, sh.has(p.id)])),
-      weight: Object.fromEntries(people.map((p) => [p.id, e.split_mode === "shares" ? (sh.get(p.id) ?? 1) : 1])),
+      pct: Object.fromEntries(people.map((p) => [p.id, asPercent && pct.has(p.id) ? percentToInput(pct.get(p.id)!) : ""])),
       fixed: Object.fromEntries(people.map((p) => [p.id, e.split_mode === "amounts" && sh.has(p.id) ? centsToInput(sh.get(p.id)!) : ""])),
     };
     error = null;
@@ -125,6 +129,13 @@
   function toggleAll() {
     const v = !allIn;
     for (const p of members) draft.in[p.id] = v;
+    if (draft.split_mode === "percent") spreadPercents();
+  }
+  /** 100 % gleichmäßig auf die Angehakten verteilen (beim Wechsel auf Prozent und bei neuen Häkchen) */
+  function spreadPercents() {
+    const ids = people.filter((p) => draft.in[p.id]).map((p) => p.id);
+    const even = evenPercents(ids.length);
+    ids.forEach((id, i) => (draft.pct[id] = percentToInput(even[i])));
   }
   /** Wer im Formular steht: alle Mitglieder, ehemalige nur, wenn sie in dieser Ausgabe vorkommen */
   const formPeople = $derived(people.filter((p) => !p.former || draft.in[p.id] || draft.paid_by === p.id));
@@ -138,7 +149,7 @@
       .filter((p) => draft.in[p.id])
       .map((p) => ({
         person_id: p.id,
-        value: draft.split_mode === "shares" ? Math.max(0, Math.round(draft.weight[p.id] || 0))
+        value: draft.split_mode === "percent" ? (parsePercent(draft.pct[p.id] || "0") ?? 0)
           : draft.split_mode === "amounts" ? (parseEuro(draft.fixed[p.id] || "0") ?? 0) : 1,
       }))
       .filter((s) => s.value > 0),
@@ -147,6 +158,13 @@
   const previewProblem = $derived(draft.amount ? validateExpense(preview) : null);
   const fixedRest = $derived(
     draft.split_mode === "amounts" ? preview.amount_cents - preview.shares.reduce((a, s) => a + s.value, 0) : 0,
+  );
+  const pctRest = $derived(
+    draft.split_mode === "percent" ? FULL_PERCENT - preview.shares.reduce((a, s) => a + s.value, 0) : 0,
+  );
+  /** ein Prozentfeld, das sich nicht lesen lässt (z.B. „abc“ oder über 100) */
+  const pctInvalid = $derived(
+    draft.split_mode === "percent" && people.some((p) => draft.in[p.id] && (draft.pct[p.id] ?? "") !== "" && parsePercent(draft.pct[p.id]) === null),
   );
 
   async function saveExpense(e: SubmitEvent) {
@@ -157,7 +175,7 @@
     if (draft.id) fields.id = draft.id;
     for (const p of people) {
       fields[`in_${p.id}`] = !!draft.in[p.id];
-      fields[`w_${p.id}`] = draft.weight[p.id] ?? 0;
+      fields[`p_${p.id}`] = draft.pct[p.id] ?? "";
       fields[`a_${p.id}`] = draft.fixed[p.id] ?? "";
     }
     if (await act("saveExpense", fields)) draft = emptyDraft();
@@ -178,7 +196,10 @@
   const splitLabel = (e: Expense) => {
     const names = e.shares.map((s) => nameOf(s.person_id));
     const forWhom = members.length > 1 && members.every((p) => e.shares.some((s) => s.person_id === p.id)) && e.shares.length === members.length ? "alle" : names.join(", ");
-    if (e.split_mode === "shares") return `${forWhom} nach Anteilen`;
+    if (e.split_mode === "shares" || e.split_mode === "percent") {
+      const pct = sharePercents(e);
+      return e.shares.map((s) => `${nameOf(s.person_id)} ${fmtPercent(pct.get(s.person_id) ?? 0)}`).join(", ");
+    }
     if (e.split_mode === "amounts") return `${forWhom}, feste Beträge`;
     return forWhom;
   };
@@ -275,8 +296,10 @@
           </label>
           <fieldset class="modes">
             <legend>Aufteilung</legend>
-            {#each [["equal", "gleich"], ["shares", "nach Anteilen"], ["amounts", "feste Beträge"]] as [m, label]}
-              <label class="mode"><input type="radio" bind:group={draft.split_mode} value={m} /> {label}</label>
+            {#each [["equal", "gleich"], ["percent", "in Prozent"], ["amounts", "feste Beträge"]] as [m, label]}
+              <label class="mode"
+                ><input type="radio" bind:group={draft.split_mode} value={m} onchange={() => m === "percent" && spreadPercents()} /> {label}</label
+              >
             {/each}
           </fieldset>
         </div>
@@ -288,15 +311,21 @@
           </div>
           {#each formPeople as p (p.id)}
             <div class="who-row" class:off={!draft.in[p.id]}>
-              <label class="who-name"><input type="checkbox" bind:checked={draft.in[p.id]} /> {p.name}</label>
-              {#if draft.in[p.id] && draft.split_mode === "shares"}
-                <input type="number" min="0" max="1000" step="1" bind:value={draft.weight[p.id]} class="small" aria-label="Anteile {p.name}" /> <span class="unit">Anteil{draft.weight[p.id] === 1 ? "" : "e"}</span>
+              <label class="who-name"><input type="checkbox" bind:checked={draft.in[p.id]} onchange={() => draft.split_mode === "percent" && spreadPercents()} /> {p.name}</label>
+              {#if draft.in[p.id] && draft.split_mode === "percent"}
+                <input bind:value={draft.pct[p.id]} inputmode="decimal" placeholder="0" class="small" class:bad-input={(draft.pct[p.id] ?? "") !== "" && parsePercent(draft.pct[p.id]) === null} aria-label="Prozent {p.name}" /> <span class="unit">%</span>
               {:else if draft.in[p.id] && draft.split_mode === "amounts"}
                 <input bind:value={draft.fixed[p.id]} inputmode="decimal" placeholder="0,00" class="small" aria-label="Betrag {p.name}" /> <span class="unit">€</span>
               {/if}
               <span class="share">{previewShares.has(p.id) ? fmtCents(previewShares.get(p.id)!) : ""}</span>
             </div>
           {/each}
+          {#if draft.split_mode === "percent"}
+            <p class="rest" class:bad={pctRest !== 0 || pctInvalid}>
+              {pctInvalid ? "Bitte Prozent mit höchstens zwei Nachkommastellen eingeben, z.B. 33,34"
+                : pctRest === 0 ? "✓ 100 %" : pctRest > 0 ? `Noch ${fmtPercent(pctRest)} übrig` : `${fmtPercent(-pctRest)} zu viel`}
+            </p>
+          {/if}
           {#if draft.split_mode === "amounts" && preview.amount_cents}
             <p class="rest" class:bad={fixedRest !== 0}>
               {fixedRest === 0 ? "✓ Beträge gehen auf" : fixedRest > 0 ? `Noch ${fmtCents(fixedRest)} zu verteilen` : `${fmtCents(-fixedRest)} zu viel verteilt`}
@@ -304,10 +333,10 @@
           {/if}
         </div>
 
-        {#if previewProblem && draft.split_mode !== "amounts"}<p class="rest bad">{previewProblem}</p>{/if}
+        {#if previewProblem && draft.split_mode === "equal"}<p class="rest bad">{previewProblem}</p>{/if}
 
         <div class="actions">
-          <button type="submit" class="primary" disabled={busy || !!previewProblem || !draft.amount}>
+          <button type="submit" class="primary" disabled={busy || !!previewProblem || pctInvalid || !draft.amount}>
             {draft.id ? "Änderung speichern" : "Ausgabe speichern"}
           </button>
           {#if draft.id}<button type="button" onclick={cancelEdit}>Abbrechen</button>{/if}
@@ -598,6 +627,10 @@
   .small {
     width: 5.5rem;
     text-align: right;
+  }
+  .bad-input {
+    border-color: #dc2626;
+    background: #fef2f2;
   }
   .unit {
     font-size: 0.8rem;

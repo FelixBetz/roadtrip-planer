@@ -13,10 +13,14 @@ export interface Person {
 
 /**
  * equal   = gleich auf die Beteiligten
- * shares  = nach Anteilen (value = Gewicht, z.B. 2:1)
+ * percent = in Prozent (value = Hundertstel Prozent, 3334 = 33,34 %; Summe = 10000)
  * amounts = feste Beträge (value = Cent je Person, Summe = Betrag)
+ * shares  = nach Anteilen (value = Gewicht, z.B. 2:1); nur noch für ältere Ausgaben
  */
-export type SplitMode = 'equal' | 'shares' | 'amounts';
+export type SplitMode = 'equal' | 'percent' | 'amounts' | 'shares';
+
+/** 100 % in Hundertstel Prozent */
+export const FULL_PERCENT = 10000;
 
 /** expense = Ausgabe, transfer = Rückzahlung von paid_by an die eine Person in shares */
 export type ExpenseKind = 'expense' | 'transfer';
@@ -62,19 +66,42 @@ export function shareCents(e: Expense): Map<number, number> {
         return out;
     }
     const parts = e.shares.filter((s) => (e.split_mode === 'equal' ? true : s.value > 0));
-    if (!parts.length) return out;
-    const weights = parts.map((s) => (e.split_mode === 'equal' ? 1 : s.value));
-    const total = weights.reduce((a, w) => a + w, 0);
+    const cents = apportion(e.amount_cents, parts.map((s) => (e.split_mode === 'equal' ? 1 : s.value)), Math.abs(e.id));
+    parts.forEach((s, i) => out.set(s.person_id, cents[i]));
+    return out;
+}
 
-    // Abrunden, dann die restlichen Cent nach größtem Rest verteilen (Hamilton-Verfahren).
-    // Bei Gleichstand rotiert der Startpunkt mit der id der Ausgabe, damit nicht immer
-    // dieselbe Person den Extra-Cent zahlt.
-    const exact = weights.map((w) => (e.amount_cents * w) / total);
+/** Anteil je Person in Hundertstel Prozent (Summe 10000), z.B. für die Anzeige */
+export function sharePercents(e: Expense): Map<number, number> {
+    const out = new Map<number, number>();
+    const parts = e.shares.filter((s) => (e.split_mode === 'equal' ? true : s.value > 0));
+    const pct = e.split_mode === 'percent'
+        ? parts.map((s) => s.value)
+        : apportion(FULL_PERCENT, parts.map((s) => (e.split_mode === 'equal' ? 1 : s.value)), 0);
+    parts.forEach((s, i) => out.set(s.person_id, pct[i]));
+    return out;
+}
+
+/** 100 % gleichmäßig auf n Personen, z.B. [3334, 3333, 3333] */
+export function evenPercents(n: number): number[] {
+    return apportion(FULL_PERCENT, new Array(n).fill(1), 0);
+}
+
+/**
+ * total im Verhältnis der Gewichte aufteilen, in ganzen Einheiten mit genauer Summe:
+ * abrunden, dann die restlichen Einheiten nach größtem Rest verteilen (Hamilton-Verfahren).
+ * Bei Gleichstand rotiert der Startpunkt mit rotate (z.B. der id der Ausgabe), damit nicht
+ * immer dieselbe Person den Extra-Cent zahlt.
+ */
+function apportion(total: number, weights: number[], rotate: number): number[] {
+    const n = weights.length;
+    const sum = weights.reduce((a, w) => a + w, 0);
+    if (!n || sum <= 0) return new Array(n).fill(0);
+    const exact = weights.map((w) => (total * w) / sum);
     const base = exact.map(Math.floor);
-    let rest = e.amount_cents - base.reduce((a, c) => a + c, 0);
-    const n = parts.length;
-    const offset = Math.abs(e.id) % n;
-    const order = parts
+    let rest = total - base.reduce((a, c) => a + c, 0);
+    const offset = rotate % n;
+    const order = weights
         .map((_, i) => i)
         .sort((a, b) => (exact[b] - base[b]) - (exact[a] - base[a]) || ((a - offset + n) % n) - ((b - offset + n) % n));
     for (const i of order) {
@@ -82,8 +109,7 @@ export function shareCents(e: Expense): Map<number, number> {
         base[i]++;
         rest--;
     }
-    parts.forEach((s, i) => out.set(s.person_id, base[i]));
-    return out;
+    return base;
 }
 
 /** Fehlertext oder null, wenn die Ausgabe in Ordnung ist. */
@@ -91,6 +117,10 @@ export function validateExpense(e: Expense): string | null {
     if (!Number.isInteger(e.amount_cents) || e.amount_cents <= 0) return 'Der Betrag muss größer als 0 sein.';
     const active = e.shares.filter((s) => (e.split_mode === 'equal' ? true : s.value > 0));
     if (!active.length) return 'Mindestens eine Person muss beteiligt sein.';
+    if (e.split_mode === 'percent') {
+        const sum = active.reduce((a, s) => a + s.value, 0);
+        if (sum !== FULL_PERCENT) return `Die Prozente ergeben ${fmtPercent(sum)} statt 100 %.`;
+    }
     if (e.split_mode === 'amounts') {
         const sum = active.reduce((a, s) => a + s.value, 0);
         if (sum !== e.amount_cents) {
@@ -155,6 +185,24 @@ export function parseEuro(input: string): number | null {
     }
     const cents = Math.round(Number(norm) * 100);
     return Number.isFinite(cents) ? cents : null;
+}
+
+/** "33,34", "70", "12.5" -> Hundertstel Prozent; null bei ungültiger Eingabe oder über 100 % */
+export function parsePercent(input: string): number | null {
+    const s = input.replace(/[%\s]/g, '').replace(',', '.');
+    if (!/^\d{1,3}(\.\d{1,2})?$/.test(s)) return null;
+    const v = Math.round(Number(s) * 100);
+    return v <= FULL_PERCENT ? v : null;
+}
+
+/** 3334 -> "33,34 %" */
+export function fmtPercent(hundredths: number): string {
+    return `${(hundredths / 100).toLocaleString('de-DE', { maximumFractionDigits: 2 })} %`;
+}
+
+/** 3334 -> "33,34", 7000 -> "70" (für Eingabefelder) */
+export function percentToInput(hundredths: number): string {
+    return (hundredths / 100).toLocaleString('de-DE', { maximumFractionDigits: 2, useGrouping: false });
 }
 
 export function fmtCents(cents: number): string {

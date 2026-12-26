@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { shareCents, balances, settle, validateExpense, parseEuro, type Expense } from './costs.js';
+import { shareCents, balances, settle, validateExpense, parseEuro, parsePercent, evenPercents, sharePercents, type Expense } from './costs.js';
 
 const people = [{ id: 1, name: 'Felix' }, { id: 2, name: 'Anna' }, { id: 3, name: 'Tom' }, { id: 4, name: 'Lisa' }];
 
@@ -97,4 +97,45 @@ test('parseEuro', () => {
     assert.equal(parseEuro('3.99'), 399);
     assert.equal(parseEuro('abc'), null);
     assert.equal(parseEuro('-5'), null);
+});
+
+test('percent 70/30 of 50 EUR', () => {
+    const e = exp({ amount_cents: 5000, paid_by: 1, split_mode: 'percent', shares: [{ person_id: 1, value: 7000 }, { person_id: 2, value: 3000 }] });
+    assert.deepEqual([...shareCents(e)], [[1, 3500], [2, 1500]]);
+    assert.equal(validateExpense(e), null);
+});
+
+test('percent 33.34/33.33/33.33 of 100 EUR', () => {
+    const e = exp({ amount_cents: 10000, paid_by: 1, split_mode: 'percent', shares: [{ person_id: 1, value: 3334 }, { person_id: 2, value: 3333 }, { person_id: 3, value: 3333 }] });
+    assert.deepEqual([...shareCents(e)], [[1, 3334], [2, 3333], [3, 3333]]);
+});
+
+test('percent must add up to exactly 100', () => {
+    const e = exp({ amount_cents: 10000, paid_by: 1, split_mode: 'percent', shares: [{ person_id: 1, value: 6000 }, { person_id: 2, value: 3000 }] });
+    assert.match(validateExpense(e)!, /90/);
+    assert.match(validateExpense({ ...e, shares: [{ person_id: 1, value: 6000 }, { person_id: 2, value: 4500 }] })!, /105/);
+});
+
+test('parsePercent', () => {
+    assert.equal(parsePercent('70'), 7000);
+    assert.equal(parsePercent('33,34'), 3334);
+    assert.equal(parsePercent('12.5'), 1250);
+    assert.equal(parsePercent('100'), 10000);
+    assert.equal(parsePercent('101'), null);
+    assert.equal(parsePercent('1,234'), null);
+    assert.equal(parsePercent('x'), null);
+});
+
+test('evenPercents adds up to 100', () => {
+    assert.deepEqual(evenPercents(3), [3334, 3333, 3333]);
+    assert.deepEqual(evenPercents(4), [2500, 2500, 2500, 2500]);
+    assert.deepEqual(evenPercents(0), []);
+});
+
+test('old share-based expenses keep their cents and show as percent', () => {
+    const e = exp({ amount_cents: 10000, paid_by: 1, split_mode: 'shares', shares: [{ person_id: 1, value: 2 }, { person_id: 2, value: 1 }, { person_id: 3, value: 1 }] });
+    assert.deepEqual([...shareCents(e)], [[1, 5000], [2, 2500], [3, 2500]]);
+    assert.deepEqual([...sharePercents(e)], [[1, 5000], [2, 2500], [3, 2500]]);
+    const odd = exp({ ...e, shares: [{ person_id: 1, value: 1 }, { person_id: 2, value: 1 }, { person_id: 3, value: 1 }] });
+    assert.equal([...sharePercents(odd).values()].reduce((a, v) => a + v, 0), 10000);
 });

@@ -1,7 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import { requireTrip } from '$lib/server/trip.js';
 import { getCostPeople, getExpenses, createExpense, updateExpense, deleteExpense } from '$lib/db.js';
-import { parseEuro, validateExpense, type Expense, type ExpenseShare, type SplitMode } from '$lib/costs.js';
+import { parseEuro, parsePercent, validateExpense, type Expense, type ExpenseShare, type SplitMode } from '$lib/costs.js';
 import type { Actions, PageServerLoad } from './$types.js';
 
 const MAX_EXPENSES = 1000;
@@ -29,15 +29,15 @@ export const actions: Actions = {
         const paidBy = intOf(f, 'paid_by');
         if (!known.has(paidBy)) return fail(400, { error: 'Bitte auswählen, wer ausgelegt hat.' });
         const mode = String(f.get('split_mode')) as SplitMode;
-        if (!['equal', 'shares', 'amounts'].includes(mode)) return fail(400, { error: 'Unbekannte Aufteilung.' });
+        //  return fail(400, { error: 'Unbekannte Aufteilung.' });
 
         const shares: ExpenseShare[] = [];
         for (const p of people) {
             if (f.get(`in_${p.id}`) !== 'on') continue;
             let value = 1;
-            if (mode === 'shares') value = Math.min(1000, Math.max(0, intOf(f, `w_${p.id}`) || 0));
+            if (mode === 'percent') value = parsePercent(String(f.get(`p_${p.id}`) ?? '') || '0') ?? -1;
             if (mode === 'amounts') value = parseEuro(String(f.get(`a_${p.id}`) ?? '') || '0') ?? -1;
-            if (value < 0) return fail(400, { error: `Ungültiger Betrag bei ${p.name}.` });
+            if (value < 0) return fail(400, { error: mode === 'percent' ? `Ungültige Prozentangabe bei ${p.name}.` : `Ungültiger Betrag bei ${p.name}.` });
             if (value > 0) shares.push({ person_id: p.id, value });
         }
 

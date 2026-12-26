@@ -25,6 +25,35 @@ export function nights(s: { rest_days?: number | null }): number {
     return 1 + Math.max(0, s.rest_days || 0);
 }
 
+export interface LatLon { lat: number; lon: number }
+
+/** Koordinaten der Unterkunft aus einer Eingabe; null, wenn keine gültigen da sind */
+export function lodgingCoord(lat: unknown, lon: unknown): LatLon | null {
+    if (typeof lat !== 'number' || typeof lon !== 'number') return null;
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+    return { lat, lon };
+}
+
+/**
+ * Punkt, den die Route für einen Ort ansteuert: bei einem Etappenziel mit Unterkunftskoordinaten
+ * die Unterkunft (Ankunft und Abfahrt am nächsten Tag), sonst der Ort selbst.
+ */
+export function routePoint(s: { kind: string; lat: number; lon: number; lodging_lat?: number | null; lodging_lon?: number | null }): LatLon {
+    const c = s.kind === 'stage' ? lodgingCoord(s.lodging_lat, s.lodging_lon) : null;
+    return c ?? { lat: s.lat, lon: s.lon };
+}
+
+/** Luftlinie in km */
+export function distanceKm(a: LatLon, b: LatLon): number {
+    const r = Math.PI / 180;
+    const dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
+    return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+/** Ab dieser Entfernung zum Etappenziel wird vor dem Übernehmen einer Adresse nachgefragt */
+export const LODGING_WARN_KM = 30;
+
 export function addressUrl(a: string): string {
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a)}`;
 }

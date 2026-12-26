@@ -1,7 +1,7 @@
 import { json, error } from '@sveltejs/kit';
 import { replaceStops, getTrip, getAllStops, VersionConflictError } from '$lib/db.js';
 import { requireTrip, ensureRoute, loadTripState } from '$lib/server/trip.js';
-import { url, time, price } from '$lib/lodging.js';
+import { url, time, price, lodgingCoord } from '$lib/lodging.js';
 import type { StopInput, StopKind } from '$lib/types.js';
 import type { RequestHandler } from './$types.js';
 
@@ -56,6 +56,8 @@ export const PUT: RequestHandler = async ({ locals, params, request }) => {
             lodging_price: price(s.lodging_price),
             lodging_booking_ref: str(s.lodging_booking_ref, 100),
             lodging_phone: str(s.lodging_phone, 50),
+            lodging_lat: lodgingCoord(s.lodging_lat, s.lodging_lon)?.lat ?? null,
+            lodging_lon: lodgingCoord(s.lodging_lat, s.lodging_lon)?.lon ?? null,
         };
     });
 

@@ -91,6 +91,9 @@ await sql`ALTER TABLE trip_stops ADD COLUMN IF NOT EXISTS lodging_checkout    TE
 await sql`ALTER TABLE trip_stops ADD COLUMN IF NOT EXISTS lodging_price       DOUBLE PRECISION NOT NULL DEFAULT 0`;
 await sql`ALTER TABLE trip_stops ADD COLUMN IF NOT EXISTS lodging_booking_ref TEXT NOT NULL DEFAULT ''`;
 await sql`ALTER TABLE trip_stops ADD COLUMN IF NOT EXISTS lodging_phone       TEXT NOT NULL DEFAULT ''`;
+// Koordinaten der Unterkunft aus der Adresssuche (leer = Route endet in der Ortsmitte)
+await sql`ALTER TABLE trip_stops ADD COLUMN IF NOT EXISTS lodging_lat         DOUBLE PRECISION`;
+await sql`ALTER TABLE trip_stops ADD COLUMN IF NOT EXISTS lodging_lon         DOUBLE PRECISION`;
 
 // Mit wem eine Reise geteilt ist (der Besitzer steht in trips.user_id)
 await sql`

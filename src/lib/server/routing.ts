@@ -503,15 +503,19 @@ function simplify(pts: [number, number][], tol = 0.0003): [number, number][] {
 
 // -- Geocoding -----------------------------------------------------
 
-export async function geocode(text: string): Promise<GeocodeResult[]> {
+/** near: Treffer in der Nähe dieses Punkts bevorzugen (z.B. Adresse der Unterkunft am Etappenziel) */
+export async function geocode(text: string, near?: RoutePoint): Promise<GeocodeResult[]> {
     const key = orsKey();
     if (key && !orsGeocodingBlocked()) {
-        const res = await orsGeocode('autocomplete', { text, size: '6', lang: 'de' }, key);
+        const params: Record<string, string> = { text, size: '6', lang: 'de' };
+        if (near) { params['focus.point.lat'] = String(near.lat); params['focus.point.lon'] = String(near.lon); }
+        const res = await orsGeocode('autocomplete', params, key);
         if (res.ok) return fromGeoJson(await res.json());
         if (res.status === 401 || res.status === 403) blockOrsGeocoding();
         // sonst weiter mit Photon
     }
     const qs = new URLSearchParams({ q: text, limit: '6', lang: 'de' });
+    if (near) { qs.set('lat', String(near.lat)); qs.set('lon', String(near.lon)); }
     const res = await fetch(`${PHOTON}/api/?${qs}`, { headers: { 'User-Agent': USER_AGENT } });
     if (!res.ok) throw new RoutingError(`Ortssuche fehlgeschlagen (${res.status})`);
     return fromGeoJson(await res.json());

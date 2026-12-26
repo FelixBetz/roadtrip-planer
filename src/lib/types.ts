@@ -58,6 +58,8 @@ export interface Stop {
     lodging_price: number;       // Gesamtpreis für den Aufenthalt in €, 0 = unbekannt
     lodging_booking_ref: string; // Buchungsnummer
     lodging_phone: string;
+    lodging_lat: number | null;  // Unterkunft aus der Adresssuche; null = Route endet in der Ortsmitte
+    lodging_lon: number | null;
 }
 
 export type NewStop = Omit<Stop, 'id' | 'trip_id' | 'position'>;

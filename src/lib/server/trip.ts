@@ -2,6 +2,7 @@ import { error } from '@sveltejs/kit';
 import { getTrip, getTripRoute, setTripRoute, isTripMember, getAllStops } from '$lib/db.js';
 import { computeRoute, routeKey, RoutingError, type RouteOptions } from './routing.js';
 import type { RouteData, Stop, Trip, User } from '$lib/types.js';
+import { routePoint } from '$lib/lodging.js';
 
 /** Lädt die Reise und prüft, dass der eingeloggte Nutzer sie besitzt oder sie mit ihm geteilt ist. */
 export async function requireTrip(user: User | null, idParam: string): Promise<Trip> {
@@ -32,12 +33,14 @@ export async function ensureRoute(trip: Trip, stops: Stop[]): Promise<RouteState
         return { route: null, routeError: null };
     }
     const opts = routeOptions(trip);
+    // Etappenziele mit Unterkunftskoordinaten werden an der Unterkunft angefahren
+    const points = stops.map(routePoint);
     const cached = await getTripRoute(trip.id);
-    if (cached && cached.key === routeKey(stops, opts)) {
+    if (cached && cached.key === routeKey(points, opts)) {
         return { route: cached, routeError: null };
     }
     try {
-        const route = await computeRoute(stops, opts);
+        const route = await computeRoute(points, opts);
         await setTripRoute(trip.id, route);
         return { route, routeError: null };
     } catch (e) {

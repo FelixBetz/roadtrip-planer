@@ -4,6 +4,7 @@
   import type { Charger, RouteData, Stop } from "$lib/types.js";
   import { SESSION_COLORS } from "$lib/colors.js";
   import { fmtKm, fmtDuration } from "$lib/plan.js";
+  import { routePoint } from "$lib/lodging.js";
 
   interface Props {
     stops: Stop[];
@@ -73,8 +74,8 @@
 
   function startReroute(legIndex: number, latlng: any) {
     cancelReroute();
-    const a = stops[legIndex], b = stops[legIndex + 1];
-    if (!a || !b) return;
+    if (!stops[legIndex] || !stops[legIndex + 1]) return;
+    const a = routePoint(stops[legIndex]), b = routePoint(stops[legIndex + 1]);
     reroute = { legIndex };
     rerouteStops = stops;
     reroutePreview = L.polyline([[a.lat, a.lon], latlng, [b.lat, b.lon]], {
@@ -280,7 +281,7 @@
       const color = colorForLeg(i);
       const coords: [number, number][] = legsOk
         ? route!.legs[i].coords
-        : [[stops[i].lat, stops[i].lon], [stops[i + 1].lat, stops[i + 1].lon]];
+        : [routePoint(stops[i]), routePoint(stops[i + 1])].map((p) => [p.lat, p.lon] as [number, number]);
 
       L.polyline(coords, { color: "#1e293b", weight: 8, opacity: 0.35, interactive: false }).addTo(layer);
       L.polyline(coords, {
@@ -368,6 +369,22 @@
       }).addTo(layer);
       m.on("click", (e: any) => { L.DomEvent.stop(e); onSelect(s.id); });
       m.on("dragend", () => { const p = m.getLatLng(); onMoveStop(i, p.lat, p.lng); });
+
+      // Unterkunft mit Koordinaten: eigener Pin, dort endet bzw. beginnt die Route
+      if (s.kind === "stage" && s.lodging_lat !== null && s.lodging_lon !== null) {
+        const lm = L.marker([s.lodging_lat, s.lodging_lon], {
+          zIndexOffset: 800,
+          icon: L.divIcon({ className: "", html: `<div class="lodging-pin">🛏️</div>`, iconSize: [30, 30], iconAnchor: [15, 15] }),
+          title: s.lodging_name || "Unterkunft",
+        }).addTo(layer);
+        lm.bindPopup(
+          `<strong>🛏️ ${escapeHtml(s.lodging_name || "Unterkunft")}</strong>` +
+            (s.lodging_address ? `<br>${escapeHtml(s.lodging_address)}` : "") +
+            `<br><small>${escapeHtml(s.name)}</small>`,
+          { maxWidth: 240 },
+        );
+        lm.on("click", (e: any) => L.DomEvent.stop(e));
+      }
     });
 
     if (!fitted && stops.length) {
@@ -528,6 +545,19 @@
     line-height: 42px;
     text-align: center;
     box-sizing: border-box;
+  }
+  :global(.lodging-pin) {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: white;
+    border: 2px solid #1e3a8a;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    font-size: 16px;
+    line-height: 26px;
+    text-align: center;
+    box-sizing: border-box;
+    cursor: pointer;
   }
   :global(.via-hit) {
     width: 44px;

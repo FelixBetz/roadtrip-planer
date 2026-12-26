@@ -1,11 +1,11 @@
 import { json, error } from '@sveltejs/kit';
 import { updateStop, type StopUpdate } from '$lib/db.js';
 import { requireTrip } from '$lib/server/trip.js';
-import { url, time, price } from '$lib/lodging.js';
+import { url, time, price, lodgingCoord } from '$lib/lodging.js';
 import type { StopKind } from '$lib/types.js';
 import type { RequestHandler } from './$types.js';
 
-/** Texte/Erkundungstage eines Stopps ändern (ohne Neuberechnung der Route). */
+/** Texte/Erkundungstage eines Stopps ändern. Die Route rechnet erst der nächste Abruf neu (bei neuen Unterkunftskoordinaten). */
 export const PATCH: RequestHandler = async ({ locals, params, request }) => {
     const trip = await requireTrip(locals.user, params.id);
     const stopId = parseInt(params.stopId, 10);
@@ -26,6 +26,12 @@ export const PATCH: RequestHandler = async ({ locals, params, request }) => {
     if (body.lodging_price !== undefined) data.lodging_price = price(body.lodging_price);
     if (typeof body.lodging_booking_ref === 'string') data.lodging_booking_ref = body.lodging_booking_ref.slice(0, 100);
     if (typeof body.lodging_phone === 'string') data.lodging_phone = body.lodging_phone.slice(0, 50);
+    // Koordinaten gehören zur Adresse: neue Adresse ohne Koordinaten = Route wieder zur Ortsmitte
+    if ('lodging_lat' in body || typeof body.lodging_address === 'string') {
+        const c = lodgingCoord(body.lodging_lat, body.lodging_lon);
+        data.lodging_lat = c?.lat ?? null;
+        data.lodging_lon = c?.lon ?? null;
+    }
     if (body.rest_days !== undefined) data.rest_days = Math.min(30, Math.max(0, Math.round(Number(body.rest_days)) || 0));
     if (body.visit_minutes !== undefined) data.visit_minutes = Math.min(1440, Math.max(0, Math.round(Number(body.visit_minutes)) || 0));
 

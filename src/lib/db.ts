@@ -210,11 +210,11 @@ export async function replaceStops(tripId: number, baseVersion: number, stops: S
                 : sql`
                     INSERT INTO trip_stops (trip_id, position, kind, name, lat, lon, notes, rest_days, rest_notes, visit_minutes,
                                             lodging_name, lodging_address, lodging_url, lodging_checkin, lodging_checkout,
-                                            lodging_price, lodging_booking_ref, lodging_phone)
+                                            lodging_price, lodging_booking_ref, lodging_phone, lodging_lat, lodging_lon)
                     VALUES (${tripId}, ${i + 1}, ${s.kind}, ${s.name}, ${s.lat}, ${s.lon}, ${s.notes},
                             ${s.rest_days}, ${s.rest_notes}, ${s.visit_minutes}, ${s.lodging_name}, ${s.lodging_address},
                             ${s.lodging_url}, ${s.lodging_checkin}, ${s.lodging_checkout}, ${s.lodging_price},
-                            ${s.lodging_booking_ref}, ${s.lodging_phone})
+                            ${s.lodging_booking_ref}, ${s.lodging_phone}, ${s.lodging_lat}, ${s.lodging_lon})
                 `),
         ]);
     } catch (e) {
@@ -226,15 +226,23 @@ export async function replaceStops(tripId: number, baseVersion: number, stops: S
 export type StopUpdate = Partial<Pick<Stop, 'name' | 'notes' | 'kind' | 'rest_days' | 'rest_notes' | 'visit_minutes' | LodgingField>>;
 
 export type LodgingField = 'lodging_name' | 'lodging_address' | 'lodging_url' | 'lodging_checkin' | 'lodging_checkout'
-    | 'lodging_price' | 'lodging_booking_ref' | 'lodging_phone';
+    | 'lodging_price' | 'lodging_booking_ref' | 'lodging_phone' | 'lodging_lat' | 'lodging_lon';
 
 /** Zahlen aus der DB sicher als number liefern */
 function normalizeStop(s: Stop): Stop {
-    return { ...s, lat: Number(s.lat), lon: Number(s.lon), lodging_price: Number(s.lodging_price) || 0 };
+    const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+    return {
+        ...s, lat: Number(s.lat), lon: Number(s.lon), lodging_price: Number(s.lodging_price) || 0,
+        lodging_lat: num(s.lodging_lat), lodging_lon: num(s.lodging_lon),
+    };
 }
 
-/** Ändert nur die übergebenen Felder eines Orts. null = Ort gibt es nicht (mehr). */
+/**
+ * Ändert nur die übergebenen Felder eines Orts. null = Ort gibt es nicht (mehr).
+ * Die Unterkunftskoordinaten werden gesetzt, sobald lodging_lat übergeben ist, auch auf null.
+ */
 export async function updateStop(tripId: number, id: number, data: StopUpdate, userId: number): Promise<Stop | null> {
+    const setCoords = 'lodging_lat' in data;
     const [rows] = await sql.transaction([
         sql`
             UPDATE trip_stops
@@ -251,7 +259,9 @@ export async function updateStop(tripId: number, id: number, data: StopUpdate, u
                 lodging_checkout    = COALESCE(${data.lodging_checkout ?? null}, lodging_checkout),
                 lodging_price       = COALESCE(${data.lodging_price ?? null}::DOUBLE PRECISION, lodging_price),
                 lodging_booking_ref = COALESCE(${data.lodging_booking_ref ?? null}, lodging_booking_ref),
-                lodging_phone       = COALESCE(${data.lodging_phone ?? null}, lodging_phone)
+                lodging_phone       = COALESCE(${data.lodging_phone ?? null}, lodging_phone),
+                lodging_lat = CASE WHEN ${setCoords} THEN ${data.lodging_lat ?? null}::DOUBLE PRECISION ELSE lodging_lat END,
+                lodging_lon = CASE WHEN ${setCoords} THEN ${data.lodging_lon ?? null}::DOUBLE PRECISION ELSE lodging_lon END
             WHERE id = ${id} AND trip_id = ${tripId}
             RETURNING *
         `,

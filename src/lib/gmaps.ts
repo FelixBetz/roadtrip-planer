@@ -4,6 +4,7 @@
  * https://developers.google.com/maps/documentation/urls/get-started#directions-action
  */
 import type { Stop } from './types.js';
+import { routePoint } from './lodging.js';
 
 /** Mehr Zwischenziele nimmt Google Maps per Link nicht an */
 const MAX_WAYPOINTS = 9;
@@ -11,7 +12,8 @@ const MAX_WAYPOINTS = 9;
 /** Was bei zu vielen Stopps zuerst drin bleibt: Etappenziele, dann Sehenswürdigkeiten, dann Wegpunkte */
 const RANK: Record<Stop['kind'], number> = { stage: 0, poi: 1, via: 2 };
 
-const pos = (s: Stop) => `${s.lat.toFixed(6)},${s.lon.toFixed(6)}`;
+/** Wie die Route: bei einer Unterkunft mit Koordinaten zur Unterkunft statt in die Ortsmitte */
+const pos = (s: Stop) => { const p = routePoint(s); return `${p.lat.toFixed(6)},${p.lon.toFixed(6)}`; };
 
 /** Zwischenziele (ohne Start und Ziel) auf höchstens max Stück ausdünnen, Reihenfolge bleibt */
 function pickWaypoints(stops: Stop[], max: number): Stop[] {
@@ -44,6 +46,6 @@ export function googleMapsUrl(stops: Stop[]): string {
  */
 export function adacUrl(stops: Stop[]): string {
     const all = [stops[0], ...pickWaypoints(stops, MAX_WAYPOINTS), stops[stops.length - 1]];
-    const places = all.map((s) => `${s.lat.toFixed(5)}_${s.lon.toFixed(5)}_2_0`).join(',');
+    const places = all.map((s) => { const p = routePoint(s); return `${p.lat.toFixed(5)}_${p.lon.toFixed(5)}_2_0`; }).join(',');
     return `https://maps.adac.de/route?places=${places}&vehicle-type=car`;
 }

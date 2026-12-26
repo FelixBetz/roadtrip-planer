@@ -1,0 +1,20 @@
+// Run with: npm test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { googleMapsUrl, adacUrl } from './gmaps.js';
+import type { Stop } from './types.js';
+
+const stop = (id: number, lat: number, lon: number, extra: Partial<Stop> = {}) =>
+    ({ id, kind: 'stage', name: `S${id}`, lat, lon, lodging_lat: null, lodging_lon: null, ...extra }) as Stop;
+
+test('links use the lodging instead of the town centre when it has coordinates', () => {
+    const day = [stop(1, 48.4, 9.98), stop(2, 46.5, 11.35, { lodging_lat: 46.51, lodging_lon: 11.33 })];
+    const g = new URL(googleMapsUrl(day));
+    assert.equal(g.searchParams.get('destination'), '46.510000,11.330000');
+    assert.match(adacUrl(day), /46\.51000_11\.33000_2_0/);
+});
+
+test('links stay as before without lodging coordinates', () => {
+    const day = [stop(1, 48.4, 9.98), stop(2, 46.5, 11.35)];
+    assert.equal(new URL(googleMapsUrl(day)).searchParams.get('destination'), '46.500000,11.350000');
+});

@@ -20,7 +20,9 @@
       {/if}
       <label>
         Benutzername
-        <input type="text" name="username" required autocomplete="username" />
+        <input type="text" name="username" required autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false" />
       </label>
       <label>
         Passwort
@@ -103,7 +105,7 @@
     padding: 0.6rem 0.8rem;
     border: 1px solid #d1d5db;
     border-radius: 8px;
-    font-size: 0.95rem;
+    font-size: 1rem;
     outline: none;
     transition: border-color 0.15s;
   }

@@ -233,7 +233,7 @@
     padding: 0.55rem 0.8rem;
     border: 1px solid #d1d5db;
     border-radius: 8px;
-    font-size: 0.95rem;
+    font-size: 1rem;
   }
   .create-form button {
     padding: 0.55rem 1.2rem;
@@ -357,6 +357,19 @@
 
     .create-form button {
       width: 100%;
+    }
+  }
+
+  /* Touch: Knöpfe groß genug zum Tippen */
+  @media (pointer: coarse) {
+    .logout-btn,
+    .create-btn,
+    .create-form button {
+      min-height: 44px;
+    }
+    .delete-btn {
+      min-width: 44px;
+      min-height: 44px;
     }
   }
 </style>

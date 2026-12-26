@@ -27,6 +27,8 @@
           minlength="3"
           maxlength="32"
           autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
         />
       </label>
       <label>
@@ -120,7 +122,7 @@
     padding: 0.6rem 0.8rem;
     border: 1px solid #d1d5db;
     border-radius: 8px;
-    font-size: 0.95rem;
+    font-size: 1rem;
     outline: none;
     transition: border-color 0.15s;
   }

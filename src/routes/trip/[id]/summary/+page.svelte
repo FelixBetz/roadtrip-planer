@@ -669,9 +669,30 @@
     flex-basis: auto;
     flex: 1;
   }
+  /* Touch: Links und Knöpfe groß genug zum Tippen */
+  @media (pointer: coarse) {
+    .back-link,
+    .print {
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+    }
+    .gmaps {
+      display: inline-flex;
+      align-items: center;
+      min-height: 36px;
+      padding: 0.2rem 0.8rem;
+      font-size: 0.9rem;
+    }
+  }
+
   @media (max-width: 600px) {
+    .summary-page {
+      padding: 0.75rem 0.6rem 2rem;
+    }
     .day-stats {
       margin-left: 0;
+      white-space: normal;
     }
     .day-items {
       padding-left: 0;

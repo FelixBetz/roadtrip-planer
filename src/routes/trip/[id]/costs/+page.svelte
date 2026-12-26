@@ -750,4 +750,17 @@
       font-size: 0.8rem;
     }
   }
+  /* Touch: Tippflächen etwas größer, ohne die kompakte Ansicht aufzublähen */
+  @media (pointer: coarse) {
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+    }
+    .icon,
+    .paid {
+      min-width: 40px;
+      min-height: 40px;
+    }
+  }
 </style>

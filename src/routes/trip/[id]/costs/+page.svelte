@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { flushSync, onMount } from "svelte";
   import { deserialize } from "$app/forms";
   import { invalidateAll } from "$app/navigation";
   import type { PageData } from "./$types.js";
@@ -119,8 +119,21 @@
       fixed: Object.fromEntries(people.map((p) => [p.id, e.split_mode === "amounts" && sh.has(p.id) ? centsToInput(sh.get(p.id)!) : ""])),
     };
     error = null;
-    formOpen = true;
-    document.getElementById("expense-form")?.scrollIntoView({ behavior: "smooth" });
+    openForm(false);
+  }
+
+  /**
+   * Formular aufklappen und hinscrollen, wenn es nicht ganz zu sehen ist. focus: erstes Feld
+   * fokussieren; das muss direkt in der Tipp-Aktion passieren, sonst öffnet iOS die Tastatur nicht.
+   */
+  function openForm(focus: boolean) {
+    flushSync(() => (formOpen = true));
+    const form = document.getElementById("expense-form");
+    if (focus) document.getElementById("expense-title")?.focus({ preventScroll: true });
+    const r = form?.getBoundingClientRect();
+    if (!form || !r || (r.top >= 0 && r.bottom <= window.innerHeight)) return;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    form.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
   }
 
   function cancelEdit() {
@@ -271,7 +284,7 @@
 
   <section class="card" id="expense-form">
     {#if !formOpen}
-      <button class="primary add" onclick={() => (formOpen = true)}>➕ Ausgabe</button>
+      <button class="primary add" onclick={() => openForm(true)}>➕ Ausgabe</button>
     {:else}
       <div class="card-head">
         <h2>{draft.id ? "✏️ Ausgabe bearbeiten" : "➕ Neue Ausgabe"}</h2>
@@ -280,7 +293,7 @@
       <form class="expense" onsubmit={saveExpense}>
         <div class="fields">
           <label class="f-title">Wofür
-            <input bind:value={draft.title} placeholder="z.B. Tanken" maxlength="120" />
+            <input id="expense-title" bind:value={draft.title} placeholder="z.B. Tanken" maxlength="120" />
           </label>
           <label class="f-amount">Betrag €
             <input bind:value={draft.amount} inputmode="decimal" placeholder="0,00" required />
@@ -750,6 +763,10 @@
       font-size: 0.8rem;
     }
   }
+  #expense-form {
+    scroll-margin-top: 0.75rem;
+  }
+
   /* Touch: Tippflächen etwas größer, ohne die kompakte Ansicht aufzublähen */
   @media (pointer: coarse) {
     .back-link {

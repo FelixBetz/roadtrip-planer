@@ -95,6 +95,8 @@
   }
 
   let draft = $state<Draft>(emptyDraft());
+  /** Formular „Ausgabe erfassen“ aufgeklappt */
+  let formOpen = $state(false);
 
   // Neue Personen im Entwurf mit aufnehmen (bei neuen Ausgaben angehakt)
   $effect(() => {
@@ -117,11 +119,13 @@
       fixed: Object.fromEntries(people.map((p) => [p.id, e.split_mode === "amounts" && sh.has(p.id) ? centsToInput(sh.get(p.id)!) : ""])),
     };
     error = null;
+    formOpen = true;
     document.getElementById("expense-form")?.scrollIntoView({ behavior: "smooth" });
   }
 
   function cancelEdit() {
     draft = emptyDraft();
+    formOpen = false;
     error = null;
   }
 
@@ -178,7 +182,10 @@
       fields[`p_${p.id}`] = draft.pct[p.id] ?? "";
       fields[`a_${p.id}`] = draft.fixed[p.id] ?? "";
     }
-    if (await act("saveExpense", fields)) draft = emptyDraft();
+    if (await act("saveExpense", fields)) {
+      draft = emptyDraft();
+      formOpen = false;
+    }
   }
 
   function deleteExpense(e: Expense) {
@@ -193,6 +200,8 @@
   }
 
   const date = (d: string) => (d ? fmtDate(new Date(d + "T00:00:00")) : "");
+  /** "2026-07-14" -> "14.07." */
+  const shortDate = (d: string) => (d ? `${d.slice(8, 10)}.${d.slice(5, 7)}.` : "");
   const splitLabel = (e: Expense) => {
     const names = e.shares.map((s) => nameOf(s.person_id));
     const forWhom = members.length > 1 && members.every((p) => e.shares.some((s) => s.person_id === p.id)) && e.shares.length === members.length ? "alle" : names.join(", ");
@@ -209,166 +218,147 @@
   <title>{trip.name} – Kosten</title>
 </svelte:head>
 
+
 <div class="costs-page">
   <div class="top-bar">
-    <a href="/trip/{trip.id}" class="back-link">← Zurück zur Planung</a>
+    <a href="/trip/{trip.id}" class="back-link">← Planung</a>
+    <h1>💶 Kosten · {trip.name}</h1>
     <a href="/trip/{trip.id}/summary" class="back-link">📅 Tagesübersicht</a>
   </div>
-
-  <header class="card head">
-    <h1>💶 Kosten · {trip.name}</h1>
-    {#if expenses.length}
-      <p class="total">Ausgaben gesamt <strong>{fmtCents(totalSpent)}</strong>
-        {#if people.length}· pro Person ⌀ {fmtCents(Math.round(totalSpent / people.length))}{/if}</p>
-    {/if}
-  </header>
 
   {#if error}<p class="alert">⚠️ {error}</p>{/if}
 
   <section class="card">
-    <h2>👥 Wer ist dabei?</h2>
-    <ul class="people">
-      {#each people as p (p.id)}
-        <li class:former={p.former} title={p.former ? "hat die Reise verlassen, steht aber noch in Ausgaben" : ""}>
-          {p.name}{p.id === data.me ? " (du)" : ""}{p.former ? " · nicht mehr dabei" : ""}
-        </li>
-      {/each}
-    </ul>
-    <p class="hint">
-      Abgerechnet wird zwischen allen, die die Reise planen.
-      {#if members.length < 2}Teile die Reise in der <a href="/trip/{trip.id}">Planung</a> über „Teilen“, damit andere mitrechnen können.{:else}Neue Personen kommen über „Teilen“ in der <a href="/trip/{trip.id}">Planung</a> dazu.{/if}
-    </p>
+    <div class="card-head">
+      <h2>⚖️ Abrechnung</h2>
+      {#if expenses.length}
+        <span class="total">gesamt <strong>{fmtCents(totalSpent)}</strong>{#if members.length}{" · ⌀ "}{fmtCents(Math.round(totalSpent / members.length))}{/if}</span>
+      {/if}
+    </div>
+    <table class="bal">
+      <thead><tr><th>Person</th><th class="num">ausgelegt</th><th class="num">Anteil</th><th class="num">Saldo</th></tr></thead>
+      <tbody>
+        {#each bal as b (b.person_id)}
+          {@const p = people.find((x) => x.id === b.person_id)}
+          <tr class:former={p?.former}>
+            <td title={p?.former ? "hat die Reise verlassen, steht aber noch in Ausgaben" : ""}>
+              {b.name}{b.person_id === data.me ? " (du)" : ""}{p?.former ? " · weg" : ""}
+            </td>
+            <td class="num">{fmtCents(b.paid)}</td>
+            <td class="num">{fmtCents(b.owed)}</td>
+            <td class="num" class:plus={b.balance > 0} class:minus={b.balance < 0}>{b.balance > 0 ? "+" : ""}{fmtCents(b.balance)}</td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+    {#if transfers.length}
+      <ul class="transfers">
+        {#each transfers as t}
+          <li>
+            <span class="tx"><strong>{nameOf(t.from)}</strong> → <strong>{nameOf(t.to)}</strong></span>
+            <span class="amt">{fmtCents(t.cents)}</span>
+            <button class="paid" disabled={busy} onclick={() => markPaid(t)}>✓ Bezahlt</button>
+          </li>
+        {/each}
+      </ul>
+    {:else if expenses.length}
+      <p class="even">Alles ausgeglichen 🎉</p>
+    {/if}
+    {#if members.length < 2}
+      <p class="hint">Abgerechnet wird zwischen allen, die die Reise planen. Teile sie in der <a href="/trip/{trip.id}">Planung</a>, damit andere mitrechnen.</p>
+    {/if}
   </section>
 
-  {#if people.length}
-    <section class="card">
-      <h2>⚖️ Abrechnung</h2>
-      <table class="bal">
-        <thead><tr><th>Person</th><th class="num">ausgelegt</th><th class="num">Anteil</th><th class="num">Saldo</th></tr></thead>
-        <tbody>
-          {#each bal as b (b.person_id)}
-            <tr>
-              <td>{b.name}</td>
-              <td class="num">{fmtCents(b.paid)}</td>
-              <td class="num">{fmtCents(b.owed)}</td>
-              <td class="num" class:plus={b.balance > 0} class:minus={b.balance < 0}>
-                {b.balance > 0 ? "+" : ""}{fmtCents(b.balance)}
-              </td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-      {#if transfers.length}
-        <h3>So wird ausgeglichen</h3>
-        <ul class="transfers">
-          {#each transfers as t}
-            <li>
-              <span><strong>{nameOf(t.from)}</strong> zahlt <strong>{nameOf(t.to)}</strong></span>
-              <span class="amt">{fmtCents(t.cents)}</span>
-              <button disabled={busy} onclick={() => markPaid(t)}>✓ Bezahlt</button>
-            </li>
-          {/each}
-        </ul>
-      {:else if expenses.length}
-        <p class="even">Alles ausgeglichen 🎉</p>
-      {/if}
-    </section>
-
-    <section class="card" id="expense-form">
-      <h2>{draft.id ? "✏️ Ausgabe bearbeiten" : "➕ Ausgabe erfassen"}</h2>
+  <section class="card" id="expense-form">
+    {#if !formOpen}
+      <button class="primary add" onclick={() => (formOpen = true)}>➕ Ausgabe</button>
+    {:else}
+      <div class="card-head">
+        <h2>{draft.id ? "✏️ Ausgabe bearbeiten" : "➕ Neue Ausgabe"}</h2>
+        <button type="button" class="link" onclick={cancelEdit}>schließen</button>
+      </div>
       <form class="expense" onsubmit={saveExpense}>
-        <div class="row">
-          <label class="grow">Wofür
-            <input bind:value={draft.title} placeholder="z.B. Tanken, Abendessen" maxlength="120" />
+        <div class="fields">
+          <label class="f-title">Wofür
+            <input bind:value={draft.title} placeholder="z.B. Tanken" maxlength="120" />
           </label>
-          <label>Betrag (€)
-            <input bind:value={draft.amount} inputmode="decimal" placeholder="0,00" required class="amount" />
+          <label class="f-amount">Betrag €
+            <input bind:value={draft.amount} inputmode="decimal" placeholder="0,00" required />
           </label>
-          <label>Datum
+          <label class="f-date">Datum
             <input type="date" bind:value={draft.date} />
           </label>
-        </div>
-        <div class="row">
-          <label>Ausgelegt von
+          <label class="f-payer">Ausgelegt von
             <select bind:value={draft.paid_by}>
               {#each formPeople as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
             </select>
           </label>
-          <fieldset class="modes">
-            <legend>Aufteilung</legend>
-            {#each [["equal", "gleich"], ["percent", "in Prozent"], ["amounts", "feste Beträge"]] as [m, label]}
-              <label class="mode"
-                ><input type="radio" bind:group={draft.split_mode} value={m} onchange={() => m === "percent" && spreadPercents()} /> {label}</label
-              >
-            {/each}
-          </fieldset>
+        </div>
+
+        <div class="modes" role="radiogroup" aria-label="Aufteilung">
+          {#each [["equal", "gleich"], ["percent", "in %"], ["amounts", "Beträge"]] as [m, label]}
+            <label class="mode" class:on={draft.split_mode === m}
+              ><input type="radio" bind:group={draft.split_mode} value={m} onchange={() => m === "percent" && spreadPercents()} />{label}</label
+            >
+          {/each}
+          <button type="button" class="link all" onclick={toggleAll}>{allIn ? "keinen" : "alle"}</button>
         </div>
 
         <div class="who">
-          <div class="who-head">
-            <span>Betrifft</span>
-            <button type="button" class="link" onclick={toggleAll}>{allIn ? "keinen" : "alle"}</button>
-          </div>
           {#each formPeople as p (p.id)}
             <div class="who-row" class:off={!draft.in[p.id]}>
-              <label class="who-name"><input type="checkbox" bind:checked={draft.in[p.id]} onchange={() => draft.split_mode === "percent" && spreadPercents()} /> {p.name}</label>
+              <label class="who-name"><input type="checkbox" bind:checked={draft.in[p.id]} onchange={() => draft.split_mode === "percent" && spreadPercents()} /><span>{p.name}</span></label>
               {#if draft.in[p.id] && draft.split_mode === "percent"}
-                <input bind:value={draft.pct[p.id]} inputmode="decimal" placeholder="0" class="small" class:bad-input={(draft.pct[p.id] ?? "") !== "" && parsePercent(draft.pct[p.id]) === null} aria-label="Prozent {p.name}" /> <span class="unit">%</span>
+                <span class="unit-in"><input bind:value={draft.pct[p.id]} inputmode="decimal" placeholder="0" class:bad-input={(draft.pct[p.id] ?? "") !== "" && parsePercent(draft.pct[p.id]) === null} aria-label="Prozent {p.name}" />%</span>
               {:else if draft.in[p.id] && draft.split_mode === "amounts"}
-                <input bind:value={draft.fixed[p.id]} inputmode="decimal" placeholder="0,00" class="small" aria-label="Betrag {p.name}" /> <span class="unit">€</span>
+                <span class="unit-in"><input bind:value={draft.fixed[p.id]} inputmode="decimal" placeholder="0,00" aria-label="Betrag {p.name}" />€</span>
               {/if}
-              <span class="share">{previewShares.has(p.id) ? fmtCents(previewShares.get(p.id)!) : ""}</span>
+              <span class="share">{previewShares.has(p.id) && pctRest === 0 ? fmtCents(previewShares.get(p.id)!) : ""}</span>
             </div>
           {/each}
-          {#if draft.split_mode === "percent"}
-            <p class="rest" class:bad={pctRest !== 0 || pctInvalid}>
-              {pctInvalid ? "Bitte Prozent mit höchstens zwei Nachkommastellen eingeben, z.B. 33,34"
-                : pctRest === 0 ? "✓ 100 %" : pctRest > 0 ? `Noch ${fmtPercent(pctRest)} übrig` : `${fmtPercent(-pctRest)} zu viel`}
-            </p>
-          {/if}
-          {#if draft.split_mode === "amounts" && preview.amount_cents}
-            <p class="rest" class:bad={fixedRest !== 0}>
-              {fixedRest === 0 ? "✓ Beträge gehen auf" : fixedRest > 0 ? `Noch ${fmtCents(fixedRest)} zu verteilen` : `${fmtCents(-fixedRest)} zu viel verteilt`}
-            </p>
-          {/if}
         </div>
-
-        {#if previewProblem && draft.split_mode === "equal"}<p class="rest bad">{previewProblem}</p>{/if}
 
         <div class="actions">
           <button type="submit" class="primary" disabled={busy || !!previewProblem || pctInvalid || !draft.amount}>
-            {draft.id ? "Änderung speichern" : "Ausgabe speichern"}
+            {draft.id ? "Speichern" : "Hinzufügen"}
           </button>
-          {#if draft.id}<button type="button" onclick={cancelEdit}>Abbrechen</button>{/if}
+          {#if draft.split_mode === "percent"}
+            <span class="rest" class:bad={pctRest !== 0 || pctInvalid}>
+              {pctInvalid ? "Prozent mit max. 2 Nachkommastellen, z.B. 33,34"
+                : pctRest === 0 ? "✓ 100 %" : pctRest > 0 ? `noch ${fmtPercent(pctRest)} übrig` : `${fmtPercent(-pctRest)} zu viel`}
+            </span>
+          {:else if draft.split_mode === "amounts" && preview.amount_cents}
+            <span class="rest" class:bad={fixedRest !== 0}>
+              {fixedRest === 0 ? "✓ geht auf" : fixedRest > 0 ? `noch ${fmtCents(fixedRest)} offen` : `${fmtCents(-fixedRest)} zu viel`}
+            </span>
+          {:else if previewProblem && draft.split_mode === "equal"}
+            <span class="rest bad">{previewProblem}</span>
+          {/if}
         </div>
       </form>
-    </section>
-
-    {#if expenses.length}
-      <section class="card">
-        <h2>🧾 Ausgaben</h2>
-        <ul class="list">
-          {#each expenses as e (e.id)}
-            <li class:transfer={e.kind === "transfer"} class:editing={draft.id === e.id}>
-              <span class="when">{date(e.date)}</span>
-              {#if e.kind === "transfer"}
-                <span class="what">↔ {nameOf(e.paid_by)} hat {nameOf(e.shares[0]?.person_id)} gezahlt <span class="meta">Ausgleich</span></span>
-              {:else}
-                <span class="what">
-                  {e.title}
-                  <span class="meta">{nameOf(e.paid_by)} hat ausgelegt · für {splitLabel(e)}</span>
-                </span>
-              {/if}
-              <span class="amt">{fmtCents(e.amount_cents)}</span>
-              <span class="btns">
-                {#if e.kind === "expense"}<button class="icon" title="Bearbeiten" onclick={() => editExpense(e)}>✎</button>{/if}
-                <button class="icon" title="Löschen" disabled={busy} onclick={() => deleteExpense(e)}>✕</button>
-              </span>
-            </li>
-          {/each}
-        </ul>
-      </section>
     {/if}
+  </section>
+
+  {#if expenses.length}
+    <section class="card">
+      <h2>🧾 Ausgaben</h2>
+      <ul class="list">
+        {#each expenses as e (e.id)}
+          <li class:transfer={e.kind === "transfer"} class:editing={draft.id === e.id}>
+            <div class="line">
+              <span class="when" title={date(e.date)}>{shortDate(e.date)}</span>
+              <span class="what">{e.kind === "transfer" ? `↔ ${nameOf(e.paid_by)} → ${nameOf(e.shares[0]?.person_id)}` : e.title}</span>
+              <span class="amt">{fmtCents(e.amount_cents)}</span>
+              {#if e.kind === "expense"}<button class="icon" title="Bearbeiten" aria-label="Bearbeiten" onclick={() => editExpense(e)}>✎</button>{/if}
+              <button class="icon" title="Löschen" aria-label="Löschen" disabled={busy} onclick={() => deleteExpense(e)}>✕</button>
+            </div>
+            <div class="meta">
+              {e.kind === "transfer" ? "Ausgleich" : `${nameOf(e.paid_by)} · für ${splitLabel(e)}`}
+            </div>
+          </li>
+        {/each}
+      </ul>
+    </section>
   {/if}
 </div>
 
@@ -383,53 +373,71 @@
     color: #1e293b;
   }
   .costs-page {
-    max-width: 860px;
+    max-width: 760px;
     margin: 0 auto;
-    padding: 1.25rem 1rem 3rem;
+    padding: 0.75rem 0.75rem 2rem;
+    font-size: 0.92rem;
   }
   .top-bar {
     display: flex;
-    justify-content: space-between;
-    margin-bottom: 1rem;
+    align-items: baseline;
+    gap: 0.75rem;
+    margin-bottom: 0.6rem;
+  }
+  .top-bar h1 {
+    flex: 1;
+    margin: 0;
+    font-size: 1.15rem;
+    color: #0f172a;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .back-link {
     color: #2563eb;
     text-decoration: none;
-    font-size: 0.9rem;
+    font-size: 0.85rem;
+    white-space: nowrap;
   }
   .card {
     background: white;
-    border-radius: 12px;
-    padding: 1rem 1.25rem;
-    margin-bottom: 1rem;
+    border-radius: 10px;
+    padding: 0.6rem 0.85rem;
+    margin-bottom: 0.6rem;
   }
-  h1 {
-    margin: 0;
-    font-size: 1.5rem;
-    color: #0f172a;
+  .card-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.35rem;
   }
   h2 {
-    margin: 0 0 0.75rem;
-    font-size: 1.05rem;
-  }
-  h3 {
-    margin: 1rem 0 0.4rem;
+    margin: 0 0 0.35rem;
     font-size: 0.95rem;
   }
+  .card-head h2 {
+    margin: 0;
+  }
   .total {
-    margin: 0.4rem 0 0;
     color: #475569;
+    font-size: 0.85rem;
   }
   .alert {
     background: #fef2f2;
     color: #b91c1c;
     border-radius: 8px;
-    padding: 0.5rem 0.8rem;
+    padding: 0.4rem 0.7rem;
+    margin: 0 0 0.6rem;
   }
   .hint {
     color: #64748b;
-    font-size: 0.85rem;
-    margin: 0.5rem 0 0;
+    font-size: 0.8rem;
+    margin: 0.4rem 0 0;
+  }
+  .hint a {
+    color: #2563eb;
   }
   button {
     font: inherit;
@@ -438,6 +446,7 @@
     border-radius: 8px;
     padding: 0.3rem 0.7rem;
     cursor: pointer;
+    min-height: 2.25rem;
   }
   button:disabled {
     opacity: 0.5;
@@ -451,61 +460,46 @@
   }
   button.link {
     border: none;
-    padding: 0;
+    padding: 0 0.25rem;
     color: #2563eb;
     background: none;
     font-size: 0.85rem;
+    min-height: 0;
   }
   button.icon {
-    padding: 0.1rem 0.45rem;
+    padding: 0 0.5rem;
+    min-width: 2.25rem;
   }
+  /* 16 px, damit iOS beim Antippen nicht hineinzoomt */
   input,
   select {
     font: inherit;
+    font-size: 16px;
     border: 1px solid #cbd5e1;
     border-radius: 6px;
     padding: 0.3rem 0.45rem;
-  }
-
-  .people {
-    list-style: none;
-    padding: 0;
-    margin: 0 0 0.6rem;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-  }
-  .people li {
-    background: #eef2ff;
-    color: #3730a3;
-    font-weight: 600;
-    border-radius: 999px;
-    padding: 0.2rem 0.75rem;
-  }
-  .people li.former {
-    background: #f1f5f9;
-    color: #64748b;
-    font-weight: 400;
-  }
-  .hint a {
-    color: #2563eb;
+    min-width: 0;
   }
 
   .bal {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
   }
   .bal th {
     text-align: left;
     color: #64748b;
     font-weight: 600;
-    border-bottom: 2px solid #e2e8f0;
-    padding: 0.3rem 0.4rem;
+    font-size: 0.75rem;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 0.15rem 0.3rem;
   }
   .bal td {
-    padding: 0.3rem 0.4rem;
+    padding: 0.2rem 0.3rem;
     border-bottom: 1px solid #f1f5f9;
+  }
+  .bal tr.former td {
+    color: #94a3b8;
   }
   .num {
     text-align: right;
@@ -525,95 +519,106 @@
   .transfers {
     list-style: none;
     padding: 0;
-    margin: 0;
+    margin: 0.4rem 0 0;
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
+    gap: 0.25rem;
   }
   .transfers li {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.5rem;
     background: #f8fafc;
     border-radius: 8px;
-    padding: 0.4rem 0.6rem;
+    padding: 0.15rem 0.2rem 0.15rem 0.6rem;
+  }
+  .tx {
+    flex: 1;
+    min-width: 0;
   }
   .transfers .amt {
-    margin-left: auto;
     font-weight: 700;
+    white-space: nowrap;
+  }
+  .paid {
+    font-size: 0.8rem;
+    padding: 0 0.6rem;
+    min-height: 2rem;
   }
   .even {
     color: #15803d;
     font-weight: 600;
-    margin: 0.75rem 0 0;
+    margin: 0.4rem 0 0;
   }
 
+  .add {
+    width: 100%;
+  }
   .expense {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: 0.5rem;
   }
-  .row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    align-items: flex-end;
+  .fields {
+    display: grid;
+    grid-template-columns: minmax(8rem, 1fr) 6.5rem 9.5rem 9rem;
+    gap: 0.4rem;
   }
-  .row label,
-  .modes legend {
+  .fields label {
     display: flex;
     flex-direction: column;
-    gap: 0.2rem;
-    font-size: 0.8rem;
+    gap: 0.1rem;
+    font-size: 0.75rem;
     font-weight: 600;
     color: #475569;
+    min-width: 0;
   }
-  .grow {
-    flex: 1;
-    min-width: 12rem;
-  }
-  .amount {
-    width: 7rem;
+  .f-amount input {
     text-align: right;
   }
   .modes {
-    border: none;
-    margin: 0;
-    padding: 0;
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-  }
-  .modes legend {
-    padding: 0;
-    margin-bottom: 0.3rem;
-  }
-  .modes .mode {
-    flex-direction: row;
     align-items: center;
-    gap: 0.3rem;
-    font-weight: 400;
-    color: #1e293b;
-    font-size: 0.9rem;
+    gap: 0.25rem;
+  }
+  .mode {
+    border: 1px solid #cbd5e1;
+    border-radius: 999px;
+    padding: 0.2rem 0.75rem;
+    cursor: pointer;
+    font-size: 0.85rem;
+    min-height: 2rem;
+    display: flex;
+    align-items: center;
+  }
+  .mode.on {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: white;
+    font-weight: 600;
+  }
+  .mode input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .mode:has(input:focus-visible) {
+    outline: 2px solid #93c5fd;
+  }
+  .all {
+    margin-left: auto;
   }
   .who {
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    padding: 0.5rem 0.75rem;
-  }
-  .who-head {
     display: flex;
-    justify-content: space-between;
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: #475569;
-    margin-bottom: 0.3rem;
+    flex-direction: column;
+    border-top: 1px solid #f1f5f9;
   }
   .who-row {
     display: flex;
     align-items: center;
     gap: 0.4rem;
-    padding: 0.15rem 0;
+    min-height: 2.4rem;
+    border-bottom: 1px solid #f1f5f9;
   }
   .who-row.off {
     color: #94a3b8;
@@ -621,37 +626,53 @@
   .who-name {
     display: flex;
     align-items: center;
-    gap: 0.35rem;
-    min-width: 9rem;
+    gap: 0.45rem;
+    flex: 1;
+    min-width: 0;
+    cursor: pointer;
+    align-self: stretch;
   }
-  .small {
-    width: 5.5rem;
+  .who-name input {
+    width: 1.15rem;
+    height: 1.15rem;
+  }
+  .who-name span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .unit-in {
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    color: #64748b;
+    font-size: 0.8rem;
+  }
+  .unit-in input {
+    width: 5rem;
     text-align: right;
   }
   .bad-input {
     border-color: #dc2626;
     background: #fef2f2;
   }
-  .unit {
-    font-size: 0.8rem;
-    color: #64748b;
-  }
   .share {
-    margin-left: auto;
+    width: 5.5rem;
+    text-align: right;
     color: #475569;
     font-variant-numeric: tabular-nums;
   }
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
   .rest {
-    margin: 0.4rem 0 0;
     font-size: 0.85rem;
     color: #15803d;
   }
   .rest.bad {
     color: #b91c1c;
-  }
-  .actions {
-    display: flex;
-    gap: 0.5rem;
   }
 
   .list {
@@ -660,48 +681,73 @@
     margin: 0;
   }
   .list li {
-    display: flex;
-    align-items: baseline;
-    gap: 0.75rem;
-    padding: 0.45rem 0;
+    padding: 0.15rem 0;
     border-bottom: 1px solid #f1f5f9;
   }
   .list li.editing {
     background: #eff6ff;
   }
-  .list li.transfer {
+  .list li.transfer .what {
+    font-weight: 400;
     color: #475569;
   }
+  .line {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
   .when {
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     color: #64748b;
-    min-width: 5.5rem;
+    width: 3rem;
+    flex: none;
+    font-variant-numeric: tabular-nums;
   }
   .what {
-    display: flex;
-    flex-direction: column;
+    flex: 1;
+    min-width: 0;
     font-weight: 600;
-  }
-  .meta {
-    font-weight: 400;
-    font-size: 0.8rem;
-    color: #64748b;
-  }
-  .list .amt {
-    margin-left: auto;
-    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .btns {
-    display: flex;
-    gap: 0.25rem;
+  .list .amt {
+    font-weight: 700;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .line .icon {
+    border: none;
+    color: #64748b;
+  }
+  .meta {
+    font-size: 0.75rem;
+    color: #64748b;
+    padding-left: 3.4rem;
+    margin-top: -0.35rem;
   }
   @media (max-width: 600px) {
-    .when {
-      display: none;
+    .top-bar {
+      flex-wrap: wrap;
     }
-    .who-name {
-      min-width: 6rem;
+    .top-bar h1 {
+      order: 3;
+      flex-basis: 100%;
+    }
+    .top-bar .back-link:last-child {
+      margin-left: auto;
+    }
+    .fields {
+      grid-template-columns: 1fr 1fr;
+    }
+    .f-title {
+      grid-column: 1 / -1;
+    }
+    .bal th:nth-child(2),
+    .bal td:nth-child(2),
+    .bal th:nth-child(3),
+    .bal td:nth-child(3) {
+      font-size: 0.8rem;
     }
   }
 </style>

@@ -1,6 +1,7 @@
 import { neon } from '@neondatabase/serverless';
 import { DATABASE_URL } from '$env/static/private';
 import type { User, Trip, NewTrip, Stop, StopInput, RouteData, TripMember } from './types.js';
+import type { Person, Expense, ExpenseShare } from './costs.js';
 
 const sql = neon(DATABASE_URL);
 
@@ -262,4 +263,90 @@ export async function updateStop(tripId: number, id: number, data: StopUpdate, u
     ]);
     const s = (rows as Stop[])[0];
     return s ? normalizeStop(s) : null;
+}
+
+// -- Kosten ------------------------------------------------------------
+
+export async function getPeople(tripId: number): Promise<Person[]> {
+    return await sql`SELECT id, name FROM trip_people WHERE trip_id = ${tripId} ORDER BY id ASC` as Person[];
+}
+
+export async function addPerson(tripId: number, name: string): Promise<void> {
+    await sql`INSERT INTO trip_people (trip_id, name) VALUES (${tripId}, ${name})`;
+}
+
+export async function renamePerson(tripId: number, id: number, name: string): Promise<void> {
+    await sql`UPDATE trip_people SET name = ${name} WHERE id = ${id} AND trip_id = ${tripId}`;
+}
+
+/** false = die Person kommt noch in Ausgaben vor und bleibt */
+export async function removePerson(tripId: number, id: number): Promise<boolean> {
+    const rows = await sql`
+        DELETE FROM trip_people p
+        WHERE p.id = ${id} AND p.trip_id = ${tripId}
+          AND NOT EXISTS (SELECT 1 FROM trip_expenses e WHERE e.paid_by = p.id)
+          AND NOT EXISTS (SELECT 1 FROM trip_expense_shares s WHERE s.person_id = p.id)
+        RETURNING id
+    `;
+    return rows.length > 0;
+}
+
+/** Alle Ausgaben einer Reise mit ihrer Aufteilung, neueste zuerst */
+export async function getExpenses(tripId: number): Promise<Expense[]> {
+    const rows = await sql`
+        SELECT e.id, e.kind, e.title, e.amount_cents, e.date, e.paid_by, e.split_mode,
+               COALESCE(json_agg(json_build_object('person_id', s.person_id, 'value', s.value)
+                        ORDER BY s.person_id) FILTER (WHERE s.person_id IS NOT NULL), '[]') AS shares
+        FROM trip_expenses e
+        LEFT JOIN trip_expense_shares s ON s.expense_id = e.id
+        WHERE e.trip_id = ${tripId}
+        GROUP BY e.id
+        ORDER BY NULLIF(e.date, '') DESC NULLS LAST, e.id DESC
+    `;
+    return rows as Expense[];
+}
+
+type ExpenseInput = Omit<Expense, 'id'>;
+
+const shareArrays = (shares: ExpenseShare[]) => [shares.map((s) => s.person_id), shares.map((s) => s.value)];
+
+export async function createExpense(tripId: number, e: ExpenseInput, userId: number): Promise<void> {
+    const [pids, vals] = shareArrays(e.shares);
+    await sql`
+        WITH ins AS (
+            INSERT INTO trip_expenses (trip_id, kind, title, amount_cents, date, paid_by, split_mode, created_by)
+            VALUES (${tripId}, ${e.kind}, ${e.title}, ${e.amount_cents}, ${e.date}, ${e.paid_by}, ${e.split_mode}, ${userId})
+            RETURNING id
+        )
+        INSERT INTO trip_expense_shares (expense_id, person_id, value)
+        SELECT ins.id, u.p, u.v FROM ins, unnest(${pids}::INTEGER[], ${vals}::INTEGER[]) AS u(p, v)
+    `;
+}
+
+/** false = die Ausgabe gibt es (in dieser Reise) nicht mehr */
+export async function updateExpense(tripId: number, id: number, e: ExpenseInput): Promise<boolean> {
+    const [pids, vals] = shareArrays(e.shares);
+    const [updated] = await sql.transaction([
+        sql`
+            UPDATE trip_expenses
+            SET title = ${e.title}, amount_cents = ${e.amount_cents}, date = ${e.date},
+                paid_by = ${e.paid_by}, split_mode = ${e.split_mode}
+            WHERE id = ${id} AND trip_id = ${tripId}
+            RETURNING id
+        `,
+        sql`
+            DELETE FROM trip_expense_shares
+            WHERE expense_id = ${id} AND EXISTS (SELECT 1 FROM trip_expenses WHERE id = ${id} AND trip_id = ${tripId})
+        `,
+        sql`
+            INSERT INTO trip_expense_shares (expense_id, person_id, value)
+            SELECT ${id}, u.p, u.v FROM unnest(${pids}::INTEGER[], ${vals}::INTEGER[]) AS u(p, v)
+            WHERE EXISTS (SELECT 1 FROM trip_expenses WHERE id = ${id} AND trip_id = ${tripId})
+        `,
+    ]);
+    return (updated as unknown[]).length > 0;
+}
+
+export async function deleteExpense(tripId: number, id: number): Promise<void> {
+    await sql`DELETE FROM trip_expenses WHERE id = ${id} AND trip_id = ${tripId}`;
 }

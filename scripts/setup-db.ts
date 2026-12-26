@@ -102,4 +102,48 @@ await sql`
     )
 `;
 
+// Kostenrechner: Personen (freie Namen, unabhängig von Logins), Ausgaben und ihre Aufteilung.
+// Alles hängt per ON DELETE CASCADE an der Reise. Dass eine Person mit Ausgaben nicht gelöscht wird,
+// prüft die App (removePerson); ohne CASCADE auf den Personen-Verweisen scheitert das Löschen der Reise.
+await sql`
+    CREATE TABLE IF NOT EXISTS trip_people (
+        id         SERIAL  PRIMARY KEY,
+        trip_id    INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+        name       TEXT    NOT NULL,
+        created_at TEXT    NOT NULL DEFAULT (NOW()::TEXT)
+    )
+`;
+await sql`
+    CREATE TABLE IF NOT EXISTS trip_expenses (
+        id           SERIAL  PRIMARY KEY,
+        trip_id      INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+        kind         TEXT    NOT NULL DEFAULT 'expense',
+        title        TEXT    NOT NULL DEFAULT '',
+        amount_cents INTEGER NOT NULL,
+        date         TEXT    NOT NULL DEFAULT '',
+        paid_by      INTEGER NOT NULL REFERENCES trip_people(id) ON DELETE CASCADE,
+        split_mode   TEXT    NOT NULL DEFAULT 'equal',
+        created_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at   TEXT    NOT NULL DEFAULT (NOW()::TEXT)
+    )
+`;
+await sql`
+    CREATE TABLE IF NOT EXISTS trip_expense_shares (
+        expense_id INTEGER NOT NULL REFERENCES trip_expenses(id) ON DELETE CASCADE,
+        person_id  INTEGER NOT NULL REFERENCES trip_people(id) ON DELETE CASCADE,
+        value      INTEGER NOT NULL DEFAULT 1,
+        PRIMARY KEY (expense_id, person_id)
+    )
+`;
+
+// Für Datenbanken, in denen die Tabellen zuerst ohne CASCADE auf den Personen angelegt wurden
+await sql.transaction([
+    sql`ALTER TABLE trip_expenses DROP CONSTRAINT IF EXISTS trip_expenses_paid_by_fkey`,
+    sql`ALTER TABLE trip_expenses ADD CONSTRAINT trip_expenses_paid_by_fkey
+        FOREIGN KEY (paid_by) REFERENCES trip_people(id) ON DELETE CASCADE`,
+    sql`ALTER TABLE trip_expense_shares DROP CONSTRAINT IF EXISTS trip_expense_shares_person_id_fkey`,
+    sql`ALTER TABLE trip_expense_shares ADD CONSTRAINT trip_expense_shares_person_id_fkey
+        FOREIGN KEY (person_id) REFERENCES trip_people(id) ON DELETE CASCADE`,
+]);
+
 console.log('Database schema created successfully.');

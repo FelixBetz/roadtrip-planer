@@ -600,7 +600,8 @@
       </div>
       <p class="hint">
         Tipp: Auf die Strecke tippen oder klicken, um ein Etappen- oder Zwischenziel einzufügen.
-        Mit der Maus die Strecke ziehen, um die Route über eine andere Straße zu führen.
+        Strecke mit der Maus ziehen (am Handy: antippen, „Strecke verlegen“), um die Route über
+        eine andere Straße zu führen.
       </p>
 
       <ol class="stops">

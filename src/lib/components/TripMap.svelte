@@ -64,12 +64,50 @@
   let dragging = false;
   let suppressClick = false;
 
+  // Touch: Strecke verlegen über einen großen Griff (Finger-Ziehen auf der Linie selbst geht nicht)
+  let coarse = false;
+  let reroute = $state<{ legIndex: number } | null>(null);
+  let rerouteHandle: any = null;
+  let reroutePreview: any = null;
+  let rerouteStops: Stop[] | null = null;
+
+  function startReroute(legIndex: number, latlng: any) {
+    cancelReroute();
+    const a = stops[legIndex], b = stops[legIndex + 1];
+    if (!a || !b) return;
+    reroute = { legIndex };
+    rerouteStops = stops;
+    reroutePreview = L.polyline([[a.lat, a.lon], latlng, [b.lat, b.lon]], {
+      color: "#2563eb", weight: 4, opacity: 0.9, dashArray: "6 8", interactive: false,
+    }).addTo(map);
+    rerouteHandle = L.marker(latlng, {
+      draggable: true,
+      zIndexOffset: 2000,
+      icon: L.divIcon({ className: "", html: `<div class="reroute-handle">✥</div>`, iconSize: [48, 48], iconAnchor: [24, 24] }),
+    }).addTo(map);
+    // Marker-Ziehen sperrt das Verschieben der Karte selbst; hier nur die Vorschau nachführen
+    rerouteHandle.on("drag", () => reroutePreview.setLatLngs([[a.lat, a.lon], rerouteHandle.getLatLng(), [b.lat, b.lon]]));
+    rerouteHandle.on("dragend", () => {
+      const p = rerouteHandle.getLatLng();
+      cancelReroute();
+      onInsertVia(legIndex, p.lat, p.lng);
+    });
+  }
+
+  function cancelReroute() {
+    if (rerouteHandle) map.removeLayer(rerouteHandle);
+    if (reroutePreview) map.removeLayer(reroutePreview);
+    rerouteHandle = reroutePreview = null;
+    reroute = null;
+  }
+
   onMount(async () => {
     try {
       showTolls = localStorage.getItem(TOLL_PREF) !== "0";
       const c = localStorage.getItem(CHARGER_PREF);
       if (c === "off" || c === "fast" || c === "all") chargerMode = c;
     } catch { /* z.B. privater Modus */ }
+    coarse = matchMedia("(pointer: coarse)").matches;
     L = (await import("leaflet")).default;
     map = L.map(mapEl, { doubleClickZoom: false }).setView([46.5, 11], 6);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -84,6 +122,7 @@
     map.on("click", (e: any) => {
       if (busy) return;
       if (suppressClick) { suppressClick = false; return; }
+      if (rerouteHandle) { cancelReroute(); return; } // Tippen neben die Strecke bricht das Verlegen ab
       L.popup()
         .setLatLng(e.latlng)
         .setContent(popupButtons([["append", "＋ Als nächsten Ort anhängen"]]))
@@ -224,6 +263,8 @@
   function render() {
     if (!map || !L || !layer) return;
     layer.clearLayers();
+    // Anderer Stand der Orte (eigene Änderung oder Abgleich) => Etappen-Index stimmt nicht mehr
+    if (rerouteHandle && (busy || stops !== rerouteStops)) cancelReroute();
 
     const legsOk = route && route.legs.length === stops.length - 1;
 
@@ -269,9 +310,12 @@
           .setContent(popupButtons([
             ["stage", "🏨 Etappenziel hier einfügen"],
             ["poi", "📍 Zwischenziel hier einfügen"],
+            ...(coarse ? [["reroute", "🔀 Strecke verlegen"] as [string, string]] : []),
           ]))
           .openOn(map);
-        bindPopupButtons((action) => onInsertStop(i, latlng.lat, latlng.lng, action as "stage" | "poi"));
+        bindPopupButtons((action) =>
+          action === "reroute" ? startReroute(i, latlng) : onInsertStop(i, latlng.lat, latlng.lng, action as "stage" | "poi"),
+        );
       });
     }
 
@@ -281,13 +325,28 @@
       const isLast = i === stops.length - 1 && stops.length > 1;
 
       if (s.kind === "via" && !isFirst && !isLast) {
+        // Touch: unsichtbare 44px-Tippfläche um den Punkt
+        const icon = coarse
+          ? L.divIcon({ className: "", html: `<div class="via-hit"><div class="via-dot"></div></div>`, iconSize: [44, 44], iconAnchor: [22, 22] })
+          : L.divIcon({ className: "", html: `<div class="via-dot"></div>`, iconSize: [14, 14], iconAnchor: [7, 7] });
         const m = L.marker([s.lat, s.lon], {
           draggable: !busy,
-          icon: L.divIcon({ className: "", html: `<div class="via-dot"></div>`, iconSize: [14, 14], iconAnchor: [7, 7] }),
-          title: "Wegpunkt – ziehen zum Verschieben, Doppelklick zum Entfernen",
+          icon,
+          title: coarse ? "Wegpunkt" : "Wegpunkt – ziehen zum Verschieben, Doppelklick zum Entfernen",
         }).addTo(layer);
         m.on("dragend", () => { const p = m.getLatLng(); onMoveStop(i, p.lat, p.lng); });
         m.on("dblclick contextmenu", (e: any) => { L.DomEvent.stop(e); if (!busy) onRemoveVia(i); });
+        if (coarse) {
+          m.on("click", (e: any) => {
+            L.DomEvent.stop(e);
+            if (busy) return;
+            L.popup({ offset: [0, -12] })
+              .setLatLng(m.getLatLng())
+              .setContent(popupButtons([["remove", "✕ Wegpunkt entfernen"]]))
+              .openOn(map);
+            bindPopupButtons(() => onRemoveVia(i));
+          });
+        }
         return;
       }
 
@@ -376,6 +435,11 @@
   <div bind:this={mapEl} class="map"></div>
   {#if busy}
     <div class="busy-badge">Route wird berechnet…</div>
+  {:else if reroute}
+    <div class="reroute-bar">
+      <span>Griff ✥ auf die gewünschte Straße ziehen</span>
+      <button type="button" onclick={cancelReroute}>Abbrechen</button>
+    </div>
   {/if}
   <div class="legends">
     {#if route?.legs.length}
@@ -422,6 +486,59 @@
     padding: 0.35rem 0.8rem;
     border-radius: 999px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  }
+
+  .reroute-bar {
+    position: absolute;
+    top: 10px;
+    left: 56px; /* rechts neben den Zoom-Knöpfen */
+    right: 10px;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    background: #1e3a8a;
+    color: white;
+    font-size: 0.85rem;
+    padding: 0.3rem 0.35rem 0.3rem 0.8rem;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  }
+  .reroute-bar button {
+    flex: none;
+    min-height: 40px;
+    border: none;
+    border-radius: 8px;
+    background: white;
+    color: #1e3a8a;
+    font: inherit;
+    font-weight: 600;
+    padding: 0 0.8rem;
+  }
+  :global(.reroute-handle) {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: rgba(37, 99, 235, 0.9);
+    border: 3px solid white;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+    color: white;
+    font-size: 26px;
+    line-height: 42px;
+    text-align: center;
+    box-sizing: border-box;
+  }
+  :global(.via-hit) {
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  :global(.via-hit .via-dot) {
+    width: 18px;
+    height: 18px;
   }
 
   .legends {
@@ -491,6 +608,9 @@
 
   :global(.route-hit) {
     cursor: grab;
+  }
+  :global(.route-hit:focus) {
+    outline: none; /* sonst zeigt der Browser nach dem Antippen einen Rahmen um die ganze Etappe */
   }
   :global(.via-dot) {
     width: 14px;

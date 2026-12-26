@@ -128,7 +128,7 @@ await sql`
     )
 `;
 
-// Die erste Fassung (2026-12-26) verwies auf eine Tabelle trip_people mit freien Namen.
+// Die erste Fassung (2026-12-26) verwies auf eine Tabelle trip_people mit freien Namen (gelöscht 2026-12-26).
 // Verweise auf users umstellen; das geht nur, solange keine Ausgaben alte Personen-ids tragen.
 await sql.transaction([
     sql`ALTER TABLE trip_expenses DROP CONSTRAINT IF EXISTS trip_expenses_paid_by_fkey`,

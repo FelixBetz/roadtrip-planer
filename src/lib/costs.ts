@@ -3,9 +3,12 @@
  * Alles in Cent (ganze Zahlen), damit die Summen immer aufgehen.
  */
 
+/** Ein Nutzer der Reise (id = users.id) */
 export interface Person {
     id: number;
     name: string;
+    /** hat die Reise verlassen, kommt aber noch in Ausgaben vor */
+    former?: boolean;
 }
 
 /**

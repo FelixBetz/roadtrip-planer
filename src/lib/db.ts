@@ -267,28 +267,29 @@ export async function updateStop(tripId: number, id: number, data: StopUpdate, u
 
 // -- Kosten ------------------------------------------------------------
 
-export async function getPeople(tripId: number): Promise<Person[]> {
-    return await sql`SELECT id, name FROM trip_people WHERE trip_id = ${tripId} ORDER BY id ASC` as Person[];
-}
-
-export async function addPerson(tripId: number, name: string): Promise<void> {
-    await sql`INSERT INTO trip_people (trip_id, name) VALUES (${tripId}, ${name})`;
-}
-
-export async function renamePerson(tripId: number, id: number, name: string): Promise<void> {
-    await sql`UPDATE trip_people SET name = ${name} WHERE id = ${id} AND trip_id = ${tripId}`;
-}
-
-/** false = die Person kommt noch in Ausgaben vor und bleibt */
-export async function removePerson(tripId: number, id: number): Promise<boolean> {
+/**
+ * Personen der Abrechnung: Besitzer und Mitglieder der Reise, dazu Nutzer, die die Reise
+ * verlassen haben, aber noch in Ausgaben vorkommen (former = true), damit die Salden aufgehen.
+ */
+export async function getCostPeople(tripId: number): Promise<Person[]> {
     const rows = await sql`
-        DELETE FROM trip_people p
-        WHERE p.id = ${id} AND p.trip_id = ${tripId}
-          AND NOT EXISTS (SELECT 1 FROM trip_expenses e WHERE e.paid_by = p.id)
-          AND NOT EXISTS (SELECT 1 FROM trip_expense_shares s WHERE s.person_id = p.id)
-        RETURNING id
+        WITH members AS (
+            SELECT t.user_id AS id, 0 AS ord, '' AS added FROM trips t WHERE t.id = ${tripId}
+            UNION
+            SELECT m.user_id, 1, m.added_at FROM trip_members m WHERE m.trip_id = ${tripId}
+        ),
+        used AS (
+            SELECT e.paid_by AS id FROM trip_expenses e WHERE e.trip_id = ${tripId}
+            UNION
+            SELECT s.person_id FROM trip_expense_shares s JOIN trip_expenses e ON e.id = s.expense_id WHERE e.trip_id = ${tripId}
+        )
+        SELECT u.id, u.username AS name, (m.id IS NULL) AS former
+        FROM users u
+        LEFT JOIN members m ON m.id = u.id
+        WHERE u.id IN (SELECT id FROM members UNION SELECT id FROM used)
+        ORDER BY (m.id IS NULL), m.ord, m.added, u.username
     `;
-    return rows.length > 0;
+    return rows as Person[];
 }
 
 /** Alle Ausgaben einer Reise mit ihrer Aufteilung, neueste zuerst */

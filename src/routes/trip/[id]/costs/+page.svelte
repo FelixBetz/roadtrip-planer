@@ -61,19 +61,8 @@
     return () => clearInterval(t);
   });
 
-  // ── Personen ───────────────────────────────────────────
-  let newName = $state("");
-  async function addPerson(e: SubmitEvent) {
-    e.preventDefault();
-    if (await act("addPerson", { name: newName })) newName = "";
-  }
-  function renamePerson(id: number) {
-    const name = prompt("Neuer Name", nameOf(id));
-    if (name && name.trim()) act("renamePerson", { id, name });
-  }
-  function removePerson(id: number) {
-    if (confirm(`${nameOf(id)} entfernen?`)) act("removePerson", { id });
-  }
+  /** aktuelle Mitglieder der Reise (ehemalige nur, solange sie noch in Ausgaben stehen) */
+  const members = $derived(people.filter((p) => !p.former));
 
   // ── Ausgabe erfassen / bearbeiten ─────────────────────
   type Draft = {
@@ -90,8 +79,9 @@
 
   function emptyDraft(): Draft {
     return {
-      id: null, title: "", amount: "", date: "", paid_by: people[0]?.id ?? 0, split_mode: "equal",
-      in: Object.fromEntries(people.map((p) => [p.id, true])),
+      id: null, title: "", amount: "", date: "", split_mode: "equal",
+      paid_by: members.some((p) => p.id === data.me) ? data.me : (members[0]?.id ?? 0),
+      in: Object.fromEntries(people.map((p) => [p.id, !p.former])),
       weight: Object.fromEntries(people.map((p) => [p.id, 1])),
       fixed: {},
     };
@@ -102,10 +92,10 @@
   // Neue Personen im Entwurf mit aufnehmen (bei neuen Ausgaben angehakt)
   $effect(() => {
     for (const p of people) {
-      if (!(p.id in draft.in)) draft.in[p.id] = draft.id === null;
+      if (!(p.id in draft.in)) draft.in[p.id] = draft.id === null && !p.former;
       if (!(p.id in draft.weight)) draft.weight[p.id] = 1;
     }
-    if (!people.some((p) => p.id === draft.paid_by) && people.length) draft.paid_by = people[0].id;
+    if (!people.some((p) => p.id === draft.paid_by) && members.length) draft.paid_by = members[0].id;
   });
 
   function editExpense(e: Expense) {
@@ -125,11 +115,13 @@
     error = null;
   }
 
-  const allIn = $derived(people.length > 0 && people.every((p) => draft.in[p.id]));
+  const allIn = $derived(members.length > 0 && members.every((p) => draft.in[p.id]));
   function toggleAll() {
     const v = !allIn;
-    for (const p of people) draft.in[p.id] = v;
+    for (const p of members) draft.in[p.id] = v;
   }
+  /** Wer im Formular steht: alle Mitglieder, ehemalige nur, wenn sie in dieser Ausgabe vorkommen */
+  const formPeople = $derived(people.filter((p) => !p.former || draft.in[p.id] || draft.paid_by === p.id));
 
   /** Vorschau: der Entwurf als Ausgabe, wie der Server ihn speichern würde */
   const preview = $derived.by((): Expense => ({
@@ -179,7 +171,7 @@
   const date = (d: string) => (d ? fmtDate(new Date(d + "T00:00:00")) : "");
   const splitLabel = (e: Expense) => {
     const names = e.shares.map((s) => nameOf(s.person_id));
-    const forWhom = e.shares.length === people.length ? "alle" : names.join(", ");
+    const forWhom = members.length > 1 && members.every((p) => e.shares.some((s) => s.person_id === p.id)) && e.shares.length === members.length ? "alle" : names.join(", ");
     if (e.split_mode === "shares") return `${forWhom} nach Anteilen`;
     if (e.split_mode === "amounts") return `${forWhom}, feste Beträge`;
     return forWhom;
@@ -210,17 +202,15 @@
     <h2>👥 Wer ist dabei?</h2>
     <ul class="people">
       {#each people as p (p.id)}
-        <li>
-          <button class="chip" title="Umbenennen" onclick={() => renamePerson(p.id)}>{p.name}</button>
-          <button class="x" title="Entfernen" disabled={busy} onclick={() => removePerson(p.id)}>✕</button>
+        <li class:former={p.former} title={p.former ? "hat die Reise verlassen, steht aber noch in Ausgaben" : ""}>
+          {p.name}{p.id === data.me ? " (du)" : ""}{p.former ? " · nicht mehr dabei" : ""}
         </li>
       {/each}
     </ul>
-    <form class="add-person" onsubmit={addPerson}>
-      <input bind:value={newName} placeholder="Name, z.B. Anna" aria-label="Name" maxlength="60" />
-      <button type="submit" disabled={busy || !newName.trim()}>Hinzufügen</button>
-    </form>
-    {#if !people.length}<p class="hint">Leg zuerst an, wer mitfährt. Die Personen brauchen kein Login.</p>{/if}
+    <p class="hint">
+      Abgerechnet wird zwischen allen, die die Reise planen.
+      {#if members.length < 2}Teile die Reise in der <a href="/trip/{trip.id}">Planung</a> über „Teilen“, damit andere mitrechnen können.{:else}Neue Personen kommen über „Teilen“ in der <a href="/trip/{trip.id}">Planung</a> dazu.{/if}
+    </p>
   </section>
 
   {#if people.length}
@@ -274,7 +264,7 @@
         <div class="row">
           <label>Ausgelegt von
             <select bind:value={draft.paid_by}>
-              {#each people as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+              {#each formPeople as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
             </select>
           </label>
           <fieldset class="modes">
@@ -290,7 +280,7 @@
             <span>Betrifft</span>
             <button type="button" class="link" onclick={toggleAll}>{allIn ? "keinen" : "alle"}</button>
           </div>
-          {#each people as p (p.id)}
+          {#each formPeople as p (p.id)}
             <div class="who-row" class:off={!draft.in[p.id]}>
               <label class="who-name"><input type="checkbox" bind:checked={draft.in[p.id]} /> {p.name}</label>
               {#if draft.in[p.id] && draft.split_mode === "shares"}
@@ -451,27 +441,19 @@
     gap: 0.4rem;
   }
   .people li {
-    display: flex;
     background: #eef2ff;
-    border-radius: 999px;
-  }
-  .chip,
-  .x {
-    border: none;
-    background: none;
     color: #3730a3;
-  }
-  .chip {
     font-weight: 600;
-    padding-right: 0.2rem;
+    border-radius: 999px;
+    padding: 0.2rem 0.75rem;
   }
-  .x {
-    padding-left: 0.2rem;
-    color: #6366f1;
+  .people li.former {
+    background: #f1f5f9;
+    color: #64748b;
+    font-weight: 400;
   }
-  .add-person {
-    display: flex;
-    gap: 0.4rem;
+  .hint a {
+    color: #2563eb;
   }
 
   .bal {

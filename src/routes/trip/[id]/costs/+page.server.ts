@@ -1,57 +1,27 @@
 import { fail } from '@sveltejs/kit';
 import { requireTrip } from '$lib/server/trip.js';
-import {
-    getPeople, addPerson, renamePerson, removePerson,
-    getExpenses, createExpense, updateExpense, deleteExpense,
-} from '$lib/db.js';
+import { getCostPeople, getExpenses, createExpense, updateExpense, deleteExpense } from '$lib/db.js';
 import { parseEuro, validateExpense, type Expense, type ExpenseShare, type SplitMode } from '$lib/costs.js';
 import type { Actions, PageServerLoad } from './$types.js';
 
-const MAX_PEOPLE = 30;
 const MAX_EXPENSES = 1000;
 const MAX_CENTS = 100_000_000; // 1 Mio. €
 
 export const load: PageServerLoad = async ({ locals, params }) => {
     const trip = await requireTrip(locals.user, params.id);
-    const [people, expenses] = await Promise.all([getPeople(trip.id), getExpenses(trip.id)]);
-    return { trip, people, expenses };
+    const [people, expenses] = await Promise.all([getCostPeople(trip.id), getExpenses(trip.id)]);
+    return { trip, people, expenses, me: locals.user!.id };
 };
 
 const text = (f: FormData, key: string, max: number) => String(f.get(key) ?? '').trim().slice(0, max);
 const intOf = (f: FormData, key: string) => parseInt(String(f.get(key) ?? ''), 10);
 
 export const actions: Actions = {
-    addPerson: async ({ locals, params, request }) => {
-        const trip = await requireTrip(locals.user, params.id);
-        const f = await request.formData();
-        const name = text(f, 'name', 60);
-        if (!name) return fail(400, { error: 'Name fehlt.' });
-        const people = await getPeople(trip.id);
-        if (people.length >= MAX_PEOPLE) return fail(400, { error: `Maximal ${MAX_PEOPLE} Personen.` });
-        if (people.some((p) => p.name.toLowerCase() === name.toLowerCase())) return fail(400, { error: `„${name}“ gibt es schon.` });
-        await addPerson(trip.id, name);
-    },
-
-    renamePerson: async ({ locals, params, request }) => {
-        const trip = await requireTrip(locals.user, params.id);
-        const f = await request.formData();
-        const name = text(f, 'name', 60);
-        if (!name) return fail(400, { error: 'Name fehlt.' });
-        await renamePerson(trip.id, intOf(f, 'id'), name);
-    },
-
-    removePerson: async ({ locals, params, request }) => {
-        const trip = await requireTrip(locals.user, params.id);
-        const f = await request.formData();
-        if (!(await removePerson(trip.id, intOf(f, 'id')))) {
-            return fail(400, { error: 'Die Person kommt noch in Ausgaben vor. Erst diese ändern oder löschen.' });
-        }
-    },
-
     saveExpense: async ({ locals, params, request }) => {
         const trip = await requireTrip(locals.user, params.id);
         const f = await request.formData();
-        const people = await getPeople(trip.id);
+        // Nur Nutzer der Reise; ehemalige Mitglieder dürfen in bestehenden Ausgaben bleiben
+        const people = await getCostPeople(trip.id);
         const known = new Set(people.map((p) => p.id));
 
         const amount = parseEuro(String(f.get('amount') ?? ''));
@@ -104,7 +74,7 @@ export const actions: Actions = {
     settle: async ({ locals, params, request }) => {
         const trip = await requireTrip(locals.user, params.id);
         const f = await request.formData();
-        const known = new Set((await getPeople(trip.id)).map((p) => p.id));
+        const known = new Set((await getCostPeople(trip.id)).map((p) => p.id));
         const from = intOf(f, 'from'), to = intOf(f, 'to'), cents = intOf(f, 'cents');
         if (!known.has(from) || !known.has(to) || from === to || !(cents > 0 && cents <= MAX_CENTS)) {
             return fail(400, { error: 'Ungültige Zahlung.' });

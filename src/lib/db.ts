@@ -240,9 +240,11 @@ function normalizeStop(s: Stop): Stop {
 /**
  * Ändert nur die übergebenen Felder eines Orts. null = Ort gibt es nicht (mehr).
  * Die Unterkunftskoordinaten werden gesetzt, sobald lodging_lat übergeben ist, auch auf null.
+ * Ohne sie bleiben sie, außer die Adresse ändert sich wirklich: dann gehören sie nicht mehr dazu.
  */
 export async function updateStop(tripId: number, id: number, data: StopUpdate, userId: number): Promise<Stop | null> {
     const setCoords = 'lodging_lat' in data;
+    const newAddress = data.lodging_address ?? null;
     const [rows] = await sql.transaction([
         sql`
             UPDATE trip_stops
@@ -260,8 +262,12 @@ export async function updateStop(tripId: number, id: number, data: StopUpdate, u
                 lodging_price       = COALESCE(${data.lodging_price ?? null}::DOUBLE PRECISION, lodging_price),
                 lodging_booking_ref = COALESCE(${data.lodging_booking_ref ?? null}, lodging_booking_ref),
                 lodging_phone       = COALESCE(${data.lodging_phone ?? null}, lodging_phone),
-                lodging_lat = CASE WHEN ${setCoords} THEN ${data.lodging_lat ?? null}::DOUBLE PRECISION ELSE lodging_lat END,
-                lodging_lon = CASE WHEN ${setCoords} THEN ${data.lodging_lon ?? null}::DOUBLE PRECISION ELSE lodging_lon END
+                lodging_lat = CASE WHEN ${setCoords} THEN ${data.lodging_lat ?? null}::DOUBLE PRECISION
+                                   WHEN ${newAddress}::TEXT IS NOT NULL AND ${newAddress}::TEXT <> lodging_address THEN NULL
+                                   ELSE lodging_lat END,
+                lodging_lon = CASE WHEN ${setCoords} THEN ${data.lodging_lon ?? null}::DOUBLE PRECISION
+                                   WHEN ${newAddress}::TEXT IS NOT NULL AND ${newAddress}::TEXT <> lodging_address THEN NULL
+                                   ELSE lodging_lon END
             WHERE id = ${id} AND trip_id = ${tripId}
             RETURNING *
         `,

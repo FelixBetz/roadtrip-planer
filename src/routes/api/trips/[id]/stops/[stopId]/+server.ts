@@ -26,8 +26,8 @@ export const PATCH: RequestHandler = async ({ locals, params, request }) => {
     if (body.lodging_price !== undefined) data.lodging_price = price(body.lodging_price);
     if (typeof body.lodging_booking_ref === 'string') data.lodging_booking_ref = body.lodging_booking_ref.slice(0, 100);
     if (typeof body.lodging_phone === 'string') data.lodging_phone = body.lodging_phone.slice(0, 50);
-    // Koordinaten gehören zur Adresse: neue Adresse ohne Koordinaten = Route wieder zur Ortsmitte
-    if ('lodging_lat' in body || typeof body.lodging_address === 'string') {
+    // Koordinaten gehören zur Adresse. Kommt nur eine Adresse, verwirft updateStop sie, wenn die Adresse sich ändert.
+    if ('lodging_lat' in body) {
         const c = lodgingCoord(body.lodging_lat, body.lodging_lon);
         data.lodging_lat = c?.lat ?? null;
         data.lodging_lon = c?.lon ?? null;

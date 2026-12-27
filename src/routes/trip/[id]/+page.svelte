@@ -505,19 +505,26 @@
 
   /** Freier Text ohne Vorschlag: Adresse speichern, die Route endet in der Ortsmitte */
   async function setLodgingAddress(s: Stop, text: string) {
-    if (text === s.lodging_address) return; // schon per Vorschlag gespeichert
-    const hadCoords = s.lodging_lat !== null;
-    await patchStop(s, { lodging_address: text, lodging_lat: null, lodging_lon: null });
+    // aktueller Stand, nicht der beim Tippen (ein Neuladen ersetzt die Objekte)
+    const cur = stops.find((x) => x.id === s.id);
+    if (!cur || text === cur.lodging_address) return; // unverändert oder schon per Vorschlag gespeichert
+    const hadCoords = cur.lodging_lat !== null;
+    await patchStop(cur, { lodging_address: text, lodging_lat: null, lodging_lon: null });
     if (hadCoords) await reloadState();
   }
 
   async function pickAddress(s: Stop, r: GeocodeResult) {
-    addrPickSeq++; // verwirft ein wartendes „change“ mit dem getippten Text
     addrFor = null;
     addrResults = [];
     const km = distanceKm(s, r);
-    if (km > LODGING_WARN_KM && !confirm(`„${r.label}“ liegt ${Math.round(km)} km Luftlinie von ${s.name} entfernt. Trotzdem als Unterkunft übernehmen?`)) return;
-    (document.activeElement as HTMLElement | null)?.blur();
+    const ok = km <= LODGING_WARN_KM
+      || confirm(`„${r.label}“ liegt ${Math.round(km)} km Luftlinie von ${s.name} entfernt. Trotzdem als Unterkunft übernehmen?`);
+    const input = document.activeElement instanceof HTMLInputElement ? document.activeElement : null;
+    if (ok && input) input.value = r.label;
+    input?.blur();
+    // Erst nach confirm und blur: beide können ein „change“ mit dem getippten Text auslösen, das hier verfällt
+    addrPickSeq++;
+    if (!ok) return;
     await patchStop(s, { lodging_address: r.label, lodging_lat: r.lat, lodging_lon: r.lon });
     await reloadState();
   }

@@ -485,6 +485,24 @@
     }
   }
 
+  /**
+   * Am Handy verliert das Feld beim Antippen eines Vorschlags den Fokus, bevor der Klick kommt.
+   * Speichern des getippten Texts („change“) und Schließen der Liste warten deshalb kurz;
+   * ein Klick auf einen Vorschlag in dieser Zeit gewinnt.
+   */
+  const ADDR_PICK_GRACE_MS = 600;
+  let addrPickSeq = 0;
+
+  function onAddrChange(s: Stop, text: string) {
+    const seq = addrPickSeq;
+    setTimeout(() => { if (seq === addrPickSeq) setLodgingAddress(s, text); }, ADDR_PICK_GRACE_MS);
+  }
+
+  function onAddrBlur() {
+    const seq = addrPickSeq;
+    setTimeout(() => { if (seq === addrPickSeq) addrFor = null; }, ADDR_PICK_GRACE_MS);
+  }
+
   /** Freier Text ohne Vorschlag: Adresse speichern, die Route endet in der Ortsmitte */
   async function setLodgingAddress(s: Stop, text: string) {
     if (text === s.lodging_address) return; // schon per Vorschlag gespeichert
@@ -494,6 +512,7 @@
   }
 
   async function pickAddress(s: Stop, r: GeocodeResult) {
+    addrPickSeq++; // verwirft ein wartendes „change“ mit dem getippten Text
     addrFor = null;
     addrResults = [];
     const km = distanceKm(s, r);
@@ -770,15 +789,15 @@
                           value={s.lodging_address}
                           autocomplete="off"
                           oninput={(e) => onAddrInput(s, e.currentTarget.value)}
-                          onchange={(e) => setLodgingAddress(s, e.currentTarget.value)}
-                          onblur={() => setTimeout(() => (addrFor = null), 200)}
+                          onchange={(e) => onAddrChange(s, e.currentTarget.value)}
+                          onblur={onAddrBlur}
                         />
                       </label>
                       {#if addrFor === s.id && addrResults.length}
                         <ul class="results">
                           {#each addrResults as r}
-                            <!-- pointerdown + preventDefault: das Feld behält den Fokus, kein „change“ dazwischen -->
-                            <li><button type="button" onpointerdown={(e) => e.preventDefault()} onclick={() => pickAddress(s, r)}>{r.label}</button></li>
+                            <!-- preventDefault: am PC behält das Feld den Fokus. Am Handy geht er trotzdem verloren, dafür wartet onAddrChange. -->
+                            <li><button type="button" onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()} onclick={() => pickAddress(s, r)}>{r.label}</button></li>
                           {/each}
                         </ul>
                       {/if}

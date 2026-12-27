@@ -4,7 +4,7 @@
  * https://developers.google.com/maps/documentation/urls/get-started#directions-action
  */
 import type { Stop } from './types.js';
-import { routePoint } from './lodging.js';
+import { routePoint, lodgingCoord } from './lodging.js';
 
 /** Mehr Zwischenziele nimmt Google Maps per Link nicht an */
 const MAX_WAYPOINTS = 9;
@@ -38,6 +38,18 @@ export function googleMapsUrl(stops: Stop[]): string {
     const p = new URLSearchParams({ api: '1', origin: pos(from), destination: pos(to), travelmode: 'driving' });
     if (mid.length) p.set('waypoints', mid.map(pos).join('|'));
     return `https://www.google.com/maps/dir/?${p}`;
+}
+
+/**
+ * Navigation vom aktuellen Standort zur Unterkunft (ohne origin nimmt Google den Standort).
+ * Ziel ist die Adresse, weil Google damit die Hausnummer meist genauer trifft; sonst die Koordinaten.
+ */
+export function lodgingNavUrl(s: Stop): string | null {
+    const address = s.lodging_address?.trim();
+    const c = lodgingCoord(s.lodging_lat, s.lodging_lon);
+    const destination = address || (c && `${c.lat.toFixed(6)},${c.lon.toFixed(6)}`);
+    if (!destination) return null;
+    return `https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', destination, travelmode: 'driving' })}`;
 }
 
 /**

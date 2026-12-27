@@ -5,6 +5,7 @@
   import { SESSION_COLORS } from "$lib/colors.js";
   import { fmtKm, fmtDuration } from "$lib/plan.js";
   import { routePoint } from "$lib/lodging.js";
+  import { lodgingNavUrl } from "$lib/gmaps.js";
 
   interface Props {
     stops: Stop[];
@@ -380,7 +381,8 @@
         lm.bindPopup(
           `<strong>🛏️ ${escapeHtml(s.lodging_name || "Unterkunft")}</strong>` +
             (s.lodging_address ? `<br>${escapeHtml(s.lodging_address)}` : "") +
-            `<br><small>${escapeHtml(s.name)}</small>`,
+            `<br><small>${escapeHtml(s.name)}</small>` +
+            `<br><a class="nav-link" href="${escapeHtml(lodgingNavUrl(s)!)}" target="_blank" rel="noopener">🚘 Navigieren</a>`,
           { maxWidth: 240 },
         );
         lm.on("click", (e: any) => L.DomEvent.stop(e));
@@ -545,6 +547,23 @@
     line-height: 42px;
     text-align: center;
     box-sizing: border-box;
+  }
+  :global(.leaflet-popup-content a.nav-link) {
+    display: inline-block;
+    margin-top: 0.4rem;
+    padding: 0.15rem 0.7rem;
+    border-radius: 999px;
+    background: #15803d;
+    color: #fff;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  @media (pointer: coarse) {
+    :global(.leaflet-popup-content a.nav-link) {
+      min-height: 44px;
+      line-height: 44px;
+      padding: 0 1rem;
+    }
   }
   :global(.lodging-pin) {
     width: 30px;

@@ -5,7 +5,7 @@
   import { SESSION_COLORS } from "$lib/colors.js";
   import { estimateTolls, tollsForLegs, fmtEuro, COUNTRY_NAME, TOLL_RULES, TOLL_SOURCES } from "$lib/tolls.js";
   import RouteStrip from "$lib/components/RouteStrip.svelte";
-  import { googleMapsUrl, adacUrl } from "$lib/gmaps.js";
+  import { googleMapsUrl, adacUrl, lodgingNavUrl } from "$lib/gmaps.js";
   import { nights, addressUrl } from "$lib/lodging.js";
   import type { Stop } from "$lib/types.js";
 
@@ -197,6 +197,15 @@
               {#if hasLodging(day.to)}
                 <li>
                   <span class="item-name">🛏️ {day.to.lodging_name || "Unterkunft"}</span>
+                  {#if lodgingNavUrl(day.to)}
+                    <a
+                      class="nav-btn"
+                      href={lodgingNavUrl(day.to)}
+                      target="_blank"
+                      rel="noopener"
+                      title="Google Maps: Route vom aktuellen Standort zur Unterkunft">🚘 Navigieren</a
+                    >
+                  {/if}
                   {#if day.to.lodging_address}
                     <a
                       class="item-meta lodging-addr"
@@ -648,6 +657,20 @@
   .lodging-addr:hover {
     text-decoration: underline;
   }
+  /* Navigation zur Unterkunft: grün, damit sie sich von den blauen Tages-Links abhebt */
+  .nav-btn {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #fff;
+    background: #15803d;
+    border-radius: 999px;
+    padding: 0.05rem 0.6rem;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .nav-btn:hover {
+    background: #166534;
+  }
   .lodging-info {
     flex-basis: 100%;
     display: flex;
@@ -676,6 +699,13 @@
       min-height: 44px;
       display: inline-flex;
       align-items: center;
+    }
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0 1rem;
+      font-size: 0.95rem;
     }
     .gmaps {
       display: inline-flex;
@@ -712,7 +742,8 @@
     }
     .top-bar,
     .gmaps,
-    .gmaps-all {
+    .gmaps-all,
+    .nav-btn {
       display: none;
     }
     .day,

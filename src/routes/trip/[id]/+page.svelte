@@ -7,6 +7,7 @@
   import { url as normalizeUrl, distanceKm, LODGING_WARN_KM } from "$lib/lodging.js";
   import { SESSION_COLORS } from "$lib/colors.js";
   import { estimateTolls, tollsForLegs, fmtEuro } from "$lib/tolls.js";
+  import { lodgingNavUrl } from "$lib/gmaps.js";
   import TripMap from "$lib/components/TripMap.svelte";
   import RouteStrip from "$lib/components/RouteStrip.svelte";
 
@@ -814,6 +815,10 @@
                       {:else if s.lodging_address}
                         <small class="addr-hint">Route endet in der Ortsmitte. Für die Route zur Unterkunft einen Vorschlag auswählen.</small>
                       {/if}
+                      {#if lodgingNavUrl(s)}
+                        <a class="nav-btn" href={lodgingNavUrl(s)} target="_blank" rel="noopener"
+                          title="Google Maps: Route vom aktuellen Standort zur Unterkunft">🚘 Navigieren</a>
+                      {/if}
                     </div>
                     <label>
                       Buchungslink
@@ -1345,6 +1350,28 @@
   }
   .addr-hint.ok {
     color: #15803d;
+  }
+  .nav-btn {
+    align-self: flex-start;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #fff;
+    background: #15803d;
+    border-radius: 999px;
+    padding: 0.1rem 0.7rem;
+    text-decoration: none;
+  }
+  .nav-btn:hover {
+    background: #166534;
+  }
+  @media (pointer: coarse) {
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0 1rem;
+      font-size: 0.95rem;
+    }
   }
   .field-row {
     display: grid;

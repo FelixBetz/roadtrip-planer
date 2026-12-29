@@ -7,6 +7,7 @@ import { buildPlan, fmtDate, type TripPlan } from './plan.js';
 import { addDays } from './today.js';
 import { url, time, lodgingCoord } from './lodging.js';
 import type { Gap } from './gaps.js';
+import type { LodgingEntry } from './lodgingEntries.js';
 import type { Expense } from './costs.js';
 import type { Booking, BookingKind, BookingStatus, Stop } from './types.js';
 
@@ -89,12 +90,25 @@ export function tripDays(stops: Stop[], startDate: string): TripDay[] {
     });
 }
 
-/** Buchungen je Reisetag für die Buchungsseite, nach Uhrzeit; ohne Tag im Plan als letzte Gruppe (day = null) */
-export function groupByDay(bookings: Booking[], stops: Stop[], startDate: string): { day: TripDay | null; bookings: Booking[] }[] {
+export interface DayGroup {
+    day: TripDay | null;
+    /** Unterkunft, an der man an diesem Tag ankommt (nur wenn übergeben) */
+    lodging: LodgingEntry | null;
+    bookings: Booking[];
+}
+
+/**
+ * Buchungen je Reisetag für die Buchungsseite, nach Uhrzeit; ohne Tag im Plan als letzte Gruppe (day = null).
+ * Mit lodging erscheinen auch Tage, an denen nur eine Unterkunft liegt.
+ */
+export function groupByDay(bookings: Booking[], stops: Stop[], startDate: string, lodging: LodgingEntry[] = []): DayGroup[] {
     const days = tripDays(stops, startDate);
     const { byDay, orphans } = bookingsByDay(bookings, stops);
-    const out: { day: TripDay | null; bookings: Booking[] }[] = days.filter((d) => byDay.has(d.dayNumber)).map((d) => ({ day: d, bookings: byDay.get(d.dayNumber)! }));
-    if (orphans.length) out.push({ day: null, bookings: [...orphans].sort(byTime) });
+    const stay = new Map(lodging.map((l) => [l.dayNumber, l]));
+    const out: DayGroup[] = days
+        .filter((d) => byDay.has(d.dayNumber) || stay.has(d.dayNumber))
+        .map((d) => ({ day: d, lodging: stay.get(d.dayNumber) ?? null, bookings: byDay.get(d.dayNumber) ?? [] }));
+    if (orphans.length) out.push({ day: null, lodging: null, bookings: [...orphans].sort(byTime) });
     return out;
 }
 

@@ -58,6 +58,11 @@ Der Tag wird wie heute aus Startdatum, Etappen und Ruhetagen berechnet (`plan.ts
   Ort und day_offset. Liste nach Tagen, offene markiert, aufklappen zum Bearbeiten.
 - ~~**Planung**: beim Ort ein Abschnitt „Buchungen“ mit „+ Buchung“, schnelles Anlegen mit nur Name und Tag, Rest optional.~~
 - **Planung**: am Ort nur ein Link „🎫 n Buchungen“ auf die Seite, gefiltert auf den Ort.
+- **Unterkünfte** (seit 2026-12-29): stehen auf der Seite „Buchungen“ am Ankunftstag des Etappenziels und werden
+  dort bearbeitet, mit Parken und ZTL (`LodgingForm.svelte`, Tage aus `lodgingEntries.ts`). Gespeichert bleiben sie
+  am Ort (`trip_stops`), weil Route, Navigieren, Parken, ZTL und Nächte daran hängen. In der Planung steht am Ort
+  nur eine Zeile „🛏️ Hotel Roma, 2 Nächte →“ auf den Eintrag (`?stop=<id>#lodging-<id>`). Bestätigungen als PDF
+  für Unterkünfte sind vorbereitet, brauchen aber eine Spalte in `trip_booking_files` (offen).
 - **Tagesübersicht**: unter dem Tag, nach Uhrzeit sortiert, mit Status-Markierung.
 - **Heute**: Uhrzeit, Buchungsnummer, Link, Ticket öffnen, Navi zur eigenen Adresse.
 - **Karte**: eigenes Symbol, wenn eine eigene Adresse gesetzt ist.

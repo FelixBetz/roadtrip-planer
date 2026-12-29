@@ -5,6 +5,7 @@ import {
     bookingDate, shiftedBookings, openBookings, nextPlannedDate, parseBooking, dayChoices, bookingsByDay,
     bookingCid, bookingSuggestions, bookingGaps, bookingsToRestore, restoreBody, tripDays, bookingDay, groupByDay,
 } from './bookings.js';
+import { lodgingEntries } from './lodgingEntries.js';
 import type { Booking, Stop, StopKind } from './types.js';
 
 let nextId = 1;
@@ -227,4 +228,18 @@ test('Buchungsseite: nach Reisetag gruppiert und nach Uhrzeit; ohne Tag im Plan 
     assert.deepEqual(g.map((x) => [x.day?.dayNumber ?? null, x.bookings.map((y) => y.title)]), [
         [1, ['Arena']], [2, ['A', 'B']], [null, ['weg']],
     ]);
+});
+
+test('Buchungsseite: Unterkunft am Ankunftstag, auch an Tagen ohne Buchung', () => {
+    const withHotel = stops.map((s) => (s.id === florenz.id ? { ...s, lodging_name: 'Hotel Roma' } : s));
+    const arena = booking(verona.id, { title: 'Arena' });
+    const tour = booking(florenz.id, { day_offset: 2, title: 'Führung' });
+    const g = groupByDay([tour, arena], withHotel, START, lodgingEntries(withHotel));
+    assert.deepEqual(g.map((x) => [x.day?.dayNumber ?? null, x.lodging?.stop.name ?? null, x.bookings.map((y) => y.title)]), [
+        [1, 'Florenz', ['Arena']], [3, null, ['Führung']],
+    ]);
+    // nur die Unterkunft, keine Buchungen: der Tag erscheint trotzdem
+    assert.deepEqual(groupByDay([], withHotel, START, lodgingEntries(withHotel)).map((x) => [x.day?.dayNumber, x.bookings.length]), [[1, 0]]);
+    // ohne Unterkünfte wie bisher
+    assert.deepEqual(groupByDay([], withHotel, START), []);
 });

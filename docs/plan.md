@@ -35,6 +35,7 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
 | Karte groß mit Ortsliste (eigener Branch)       | erledigt |
 | Sicherheit: Anmeldebremse, Konto, Admin, Einladungslink | entwickelt, Test durch Felix offen, nicht gepusht |
 | Buchungen (Events, Tickets)                     | Stufe 1 und 2 erledigt, Stufe 3 (Tickets) gebaut, wartet auf Blob-Store, siehe [buchungen.md](buchungen.md) |
+| Unterkünfte auf der Buchungsseite (Branch `feat/lodging-bookings`) | entwickelt, Test durch Felix offen; PDFs dazu in Arbeit |
 
 ## Entscheidungen
 

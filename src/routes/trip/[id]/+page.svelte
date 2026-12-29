@@ -6,11 +6,10 @@
   import type { PageData } from "./$types.js";
   import type { GeocodeResult, RouteData, Stop, StopKind, Trip, TripMember } from "$lib/types.js";
   import { buildPlan, fmtKm, fmtDuration, KIND_LABEL } from "$lib/plan.js";
-  import { url as normalizeUrl, distanceKm, LODGING_WARN_KM } from "$lib/lodging.js";
   import { SESSION_COLORS } from "$lib/colors.js";
   import { estimateTolls, tollsForLegs, fmtEuro } from "$lib/tolls.js";
   import { lodgingNavUrl } from "$lib/gmaps.js";
-  import LodgingParking from "$lib/components/LodgingParking.svelte";
+  import { lodgingHref, lodgingLine } from "$lib/lodgingEntries.js";
   import InviteLink from "$lib/components/InviteLink.svelte";
   import TripMap from "$lib/components/TripMap.svelte";
   import RouteStrip from "$lib/components/RouteStrip.svelte";
@@ -596,30 +595,6 @@
     appendPlace(r);
   }
 
-  // ── Adresse der Unterkunft (mit Koordinaten führt die Route bis dorthin) ──
-
-  let addrFor = $state<number | null>(null);
-  let addrResults = $state<GeocodeResult[]>([]);
-  let addrTimer: ReturnType<typeof setTimeout> | undefined;
-
-  function onAddrInput(s: Stop, text: string) {
-    clearTimeout(addrTimer);
-    const q = text.trim();
-    if (q.length < 3) {
-      addrResults = [];
-      return;
-    }
-    addrTimer = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}&lat=${s.lat}&lon=${s.lon}`);
-        addrResults = res.ok ? await res.json() : [];
-        addrFor = s.id;
-      } catch {
-        addrResults = [];
-      }
-    }, 300);
-  }
-
   /** Stand neu laden, damit die neu berechnete Route kommt */
   async function reloadState() {
     busy = true;
@@ -630,50 +605,6 @@
     } finally {
       busy = false;
     }
-  }
-
-  /**
-   * Am Handy verliert das Feld beim Antippen eines Vorschlags den Fokus, bevor der Klick kommt.
-   * Speichern des getippten Texts („change“) und Schließen der Liste warten deshalb kurz;
-   * ein Klick auf einen Vorschlag in dieser Zeit gewinnt.
-   */
-  const ADDR_PICK_GRACE_MS = 600;
-  let addrPickSeq = 0;
-
-  function onAddrChange(s: Stop, text: string) {
-    const seq = addrPickSeq;
-    setTimeout(() => { if (seq === addrPickSeq) setLodgingAddress(s, text); }, ADDR_PICK_GRACE_MS);
-  }
-
-  function onAddrBlur() {
-    const seq = addrPickSeq;
-    setTimeout(() => { if (seq === addrPickSeq) addrFor = null; }, ADDR_PICK_GRACE_MS);
-  }
-
-  /** Freier Text ohne Vorschlag: Adresse speichern, die Route endet in der Ortsmitte */
-  async function setLodgingAddress(s: Stop, text: string) {
-    // aktueller Stand, nicht der beim Tippen (ein Neuladen ersetzt die Objekte)
-    const cur = stops.find((x) => x.id === s.id);
-    if (!cur || text === cur.lodging_address) return; // unverändert oder schon per Vorschlag gespeichert
-    const hadCoords = cur.lodging_lat !== null;
-    await patchStop(cur, { lodging_address: text, lodging_lat: null, lodging_lon: null });
-    if (hadCoords) await reloadState();
-  }
-
-  async function pickAddress(s: Stop, r: GeocodeResult) {
-    addrFor = null;
-    addrResults = [];
-    const km = distanceKm(s, r);
-    const ok = km <= LODGING_WARN_KM
-      || confirm(`„${r.label}“ liegt ${Math.round(km)} km Luftlinie von ${s.name} entfernt. Trotzdem als Unterkunft übernehmen?`);
-    const input = document.activeElement instanceof HTMLInputElement ? document.activeElement : null;
-    if (ok && input) input.value = r.label;
-    input?.blur();
-    // Erst nach confirm und blur: beide können ein „change“ mit dem getippten Text auslösen, das hier verfällt
-    addrPickSeq++;
-    if (!ok) return;
-    await patchStop(s, { lodging_address: r.label, lodging_lat: r.lat, lodging_lon: r.lon });
-    await reloadState();
   }
 
   /** Nur Etappenziele werden an der Unterkunft angefahren: mit Koordinaten ändert die Art die Route */
@@ -978,86 +909,18 @@
                     ></textarea>
                   </label>
                   {#if s.kind === "stage" && !isFirst && !isLast}
-                    <label>
-                      Unterkunft
-                      <input
-                        placeholder="z.B. Hotel Alpenblick"
-                        value={s.lodging_name}
-                        onchange={(e) => patchStop(s, { lodging_name: e.currentTarget.value })}
-                      />
-                    </label>
-                    <div class="addr-field">
-                      <div class="addr-box">
-                      <label>
-                        Adresse der Unterkunft
-                        <input
-                          placeholder="Straße, Ort – Vorschlag antippen"
-                          value={s.lodging_address}
-                          autocomplete="off"
-                          oninput={(e) => onAddrInput(s, e.currentTarget.value)}
-                          onchange={(e) => onAddrChange(s, e.currentTarget.value)}
-                          onblur={onAddrBlur}
-                        />
-                      </label>
-                      {#if addrFor === s.id && addrResults.length}
-                        <ul class="results">
-                          {#each addrResults as r}
-                            <!-- preventDefault: am PC behält das Feld den Fokus. Am Handy geht er trotzdem verloren, dafür wartet onAddrChange. -->
-                            <li><button type="button" onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()} onclick={() => pickAddress(s, r)}>{r.label}</button></li>
-                          {/each}
-                        </ul>
-                      {/if}
-                      </div>
-                      {#if s.parking_lat !== null && s.parking_lon !== null}
-                        <small class="addr-hint ok">🅿️ Route führt bis zum Parkplatz</small>
-                      {:else if s.lodging_lat !== null && s.lodging_lon !== null}
-                        <small class="addr-hint ok">🛏️ Route führt bis zur Unterkunft</small>
-                      {:else if s.lodging_address}
-                        <small class="addr-hint">Route endet in der Ortsmitte. Für die Route zur Unterkunft einen Vorschlag auswählen.</small>
+                    <div class="lodging-line">
+                      <a class="lodging-link" class:missing={!lodgingLine(s)} href={lodgingHref(trip.id, s.id)}>
+                        🛏️ {lodgingLine(s) || "Unterkunft eintragen"} →
+                      </a>
+                      {#if s.lodging_ztl && !s.lodging_ztl_reported}
+                        <span class="ztl-warn" title="ZTL: Kennzeichen noch nicht ans Hotel gemeldet" aria-label="ZTL: Kennzeichen noch nicht ans Hotel gemeldet">🚫 ZTL</span>
                       {/if}
                       {#if lodgingNavUrl(s)}
                         <a class="nav-btn" href={lodgingNavUrl(s)} target="_blank" rel="noopener"
                           title="Google Maps: Route vom aktuellen Standort zur Unterkunft">🚘 Navigieren</a>
                       {/if}
                     </div>
-                    <label>
-                      Buchungslink
-                      <input
-                        type="url"
-                        placeholder="https://…"
-                        value={s.lodging_url}
-                        onchange={(e) => patchStop(s, { lodging_url: normalizeUrl(e.currentTarget.value) })}
-                      />
-                    </label>
-                    <div class="field-row">
-                      <label>
-                        Check-in ab
-                        <input type="time" value={s.lodging_checkin} onchange={(e) => patchStop(s, { lodging_checkin: e.currentTarget.value })} />
-                      </label>
-                      <label>
-                        Check-out bis
-                        <input type="time" value={s.lodging_checkout} onchange={(e) => patchStop(s, { lodging_checkout: e.currentTarget.value })} />
-                      </label>
-                    </div>
-                    <label>
-                      Preis gesamt (€) für {s.rest_days + 1} {s.rest_days ? "Nächte" : "Nacht"}
-                      <input
-                        type="number" min="0" step="0.01" inputmode="decimal"
-                        value={s.lodging_price || ""}
-                        onchange={(e) => patchStop(s, { lodging_price: Number(e.currentTarget.value) || 0 })}
-                      />
-                    </label>
-                    <div class="field-row">
-                      <label>
-                        Buchungsnummer
-                        <input value={s.lodging_booking_ref} onchange={(e) => patchStop(s, { lodging_booking_ref: e.currentTarget.value })} />
-                      </label>
-                      <label>
-                        Telefon
-                        <input type="tel" value={s.lodging_phone} onchange={(e) => patchStop(s, { lodging_phone: e.currentTarget.value })} />
-                      </label>
-                    </div>
-                    <LodgingParking stop={s} onPatch={(f) => patchStop(s, f)} onRouteChange={reloadState} />
                   {/if}
                   {#if s.kind === "stage" && !isLast}
                     <label>
@@ -1560,20 +1423,33 @@
     gap: 0.5rem;
     padding: 0 0.7rem 0.7rem;
   }
-  .addr-box {
-    position: relative;
-  }
-  .addr-field {
+  .lodging-line {
     display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.6rem;
   }
-  .addr-hint {
-    font-size: 0.75rem;
+  .lodging-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+    padding: 0 0.2rem;
+    color: var(--link);
+    font-size: 0.88rem;
+    font-weight: 600;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  .lodging-link.missing {
     color: var(--warn);
   }
-  .addr-hint.ok {
-    color: var(--success);
+  .lodging-line .nav-btn {
+    align-self: center;
+  }
+  .ztl-warn {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--danger);
   }
   .nav-btn {
     align-self: flex-start;
@@ -1596,18 +1472,6 @@
       padding: 0 1rem;
       font-size: 0.95rem;
     }
-  }
-  .field-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.5rem;
-  }
-  .field-row > label {
-    min-width: 0;
-  }
-  .field-row input {
-    width: 100%;
-    min-width: 0;
   }
   .stop-edit label {
     display: flex;

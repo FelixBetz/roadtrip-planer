@@ -3,7 +3,7 @@
   import { untrack } from "svelte";
   import { page } from "$app/state";
   import type { PageData } from "./$types.js";
-  import type { Booking, BookingFile } from "$lib/types.js";
+  import type { Booking, BookingFile, Stop } from "$lib/types.js";
   import BookingList from "$lib/components/BookingList.svelte";
   import { isReadonly } from "$lib/offline.svelte.js";
 
@@ -13,15 +13,18 @@
   // Eigener Stand für schnelle Antworten; kommt die Seite neu vom Server, gilt der Server
   let bookings = $state<Booking[]>(untrack(() => data.bookings));
   let tickets = $state<BookingFile[]>(untrack(() => data.tickets));
+  // Orte mit ihren Unterkünften (die werden hier mit bearbeitet)
+  let stops = $state<Stop[]>(untrack(() => data.stops));
   $effect(() => {
     bookings = data.bookings;
     tickets = data.tickets;
+    stops = data.stops;
   });
   let error = $state<string | null>(null);
 
   // ?stop=<id> aus der Planung: nur die Buchungen dieses Orts
   const stopFilter = $derived(Number(page.url.searchParams.get("stop")) || null);
-  const filterStop = $derived(stopFilter ? data.stops.find((s) => s.id === stopFilter) : undefined);
+  const filterStop = $derived(stopFilter ? stops.find((s) => s.id === stopFilter) : undefined);
   const shown = $derived(filterStop ? bookings.filter((b) => b.stop_id === filterStop.id) : bookings);
   const open = $derived(bookings.filter((b) => b.status !== "booked").length);
 
@@ -60,7 +63,9 @@
 
   <BookingList
     tripId={trip.id}
-    stops={data.stops}
+    {stops}
+    onlyStop={filterStop?.id ?? null}
+    onStopSaved={(s) => (stops = stops.map((x) => (x.id === s.id ? s : x)))}
     startDate={trip.start_date}
     bookings={shown}
     readonly={isReadonly()}

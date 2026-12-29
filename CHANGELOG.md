@@ -109,6 +109,11 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 - 2026-12-29: Buchungen haben eine eigene Seite „🎫 Buchungen“ in der Leiste: anlegen mit Name und Reisetag, der Ort
   kommt aus dem Tag (am Fahrtag das Ziel, umstellbar auf Zwischenziel oder Start), Liste nach Tagen, offene
   markiert. In der Planung steht am Ort nur noch ein Link „🎫 n Buchungen“.
+- 2026-12-29: Unterkünfte stehen auf der Seite „🎫 Buchungen“ am Ankunftstag, zusammen mit den Buchungen, und
+  werden dort bearbeitet (mit Parken und ZTL); fehlt eine, steht dort „Unterkunft fehlt“. In der Planung steht am
+  Etappenziel nur noch eine Zeile wie „🛏️ Hotel Roma, 2 Nächte →“ mit „Navigieren“ und ggf. „🚫 ZTL“. Gespeichert
+  bleibt die Unterkunft am Ort; Route, Kosten, Tagesübersicht, „Heute“ und Exporte ändern sich nicht. Die Punkte
+  zur Unterkunft in „Was fehlt noch?“ führen auf die Buchungsseite.
 
 ### Behoben
 

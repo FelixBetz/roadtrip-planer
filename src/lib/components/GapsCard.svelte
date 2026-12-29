@@ -1,10 +1,14 @@
 <script lang="ts">
-  /** „Was fehlt noch?“: Lücken der Planung; Tipp springt zum Ort, ✕ blendet einen Punkt auf diesem Gerät aus. */
+  /**
+   * „Was fehlt noch?“: Lücken der Planung; Tipp springt zum Ort (bei der Unterkunft auf die Buchungsseite),
+   * ✕ blendet einen Punkt auf diesem Gerät aus.
+   */
   import { onMount } from "svelte";
   import { findGaps } from "$lib/gaps.js";
   import type { TripPlan } from "$lib/plan.js";
   import type { Booking, Stop } from "$lib/types.js";
   import { bookingGaps } from "$lib/bookings.js";
+  import { isLodgingGap, lodgingHref } from "$lib/lodgingEntries.js";
 
   interface Props {
     tripId: number;
@@ -43,7 +47,11 @@
     <ul>
       {#each shown as g (g.key)}
         <li>
-          <button type="button" class="jump" onclick={() => onJump(g.stopId)}><span aria-hidden="true">{ICON[g.kind]}</span> {g.text}</button>
+          {#if isLodgingGap(g.kind)}
+            <a class="jump" href={lodgingHref(tripId, g.stopId)}><span aria-hidden="true">{ICON[g.kind]}</span> {g.text}</a>
+          {:else}
+            <button type="button" class="jump" onclick={() => onJump(g.stopId)}><span aria-hidden="true">{ICON[g.kind]}</span> {g.text}</button>
+          {/if}
           <button type="button" class="hide" onclick={() => save(new Set([...hidden, g.key]))} aria-label="„{g.text}“ ausblenden" title="Ausblenden">✕</button>
         </li>
       {/each}
@@ -96,6 +104,14 @@
     color: var(--text);
     cursor: pointer;
     min-height: var(--tap);
+  }
+  a.jump {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: var(--tap);
+    color: var(--text);
+    text-decoration: none;
   }
   .jump {
     flex: 1;

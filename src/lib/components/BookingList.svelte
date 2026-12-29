@@ -2,10 +2,14 @@
   /**
    * Alle Buchungen einer Reise (Seite „Buchungen“): anlegen mit Name und Reisetag, der Ort kommt aus
    * dem Tag (am Fahrtag umstellbar). Nach Tagen gruppiert, antippen zum Bearbeiten.
+   * Am Ankunftstag steht jeweils die Unterkunft des Etappenziels (gespeichert am Ort, siehe LodgingForm).
    * Jedes Feld speichert beim Verlassen; Löschen bietet kurz „Rückgängig“ an.
    */
   import type { Booking, BookingFile, BookingKind, BookingStatus, GeocodeResult, Stop } from "$lib/types.js";
   import TicketFiles from "./TicketFiles.svelte";
+  import LodgingForm from "./LodgingForm.svelte";
+  import { onMount } from "svelte";
+  import { lodgingEntries, type LodgingEntry } from "$lib/lodgingEntries.js";
   import { ticketRestores } from "$lib/tickets.js";
   import { restoreTickets } from "$lib/ticketRestore.js";
   import {
@@ -33,15 +37,33 @@
     onSaved: (b: Booking) => void;
     onRemoved: (id: number) => void;
     onError: (text: string) => void;
+    /** nur die Unterkunft dieses Orts zeigen (Filter ?stop=); null = alle */
+    onlyStop?: number | null;
+    /** Unterkunft gespeichert: neuer Stand des Orts */
+    onStopSaved?: (s: Stop) => void;
   }
   let {
     tripId, stops, startDate, bookings, readonly = false, tickets = [], ticketsOn = false,
     onTicketAdded = () => {}, onTicketRemoved = () => {}, onSaved, onRemoved, onError,
+    onlyStop = null, onStopSaved = () => {},
   }: Props = $props();
   const ticketsOf = (id: number) => tickets.filter((f) => f.booking_id === id);
 
   const days = $derived(tripDays(stops, startDate));
-  const groups = $derived(groupByDay(bookings, stops, startDate));
+  const lodging = $derived(lodgingEntries(stops).filter((l) => onlyStop === null || l.stop.id === onlyStop));
+  const groups = $derived(groupByDay(bookings, stops, startDate, lodging));
+  /** aufgeklappte Unterkunft (Orts-ID) */
+  let openLodging = $state<number | null>(null);
+  const lodgingSub = (l: LodgingEntry) =>
+    [`${l.nights} ${l.nights === 1 ? "Nacht" : "Nächte"}`, l.stop.lodging_checkin && `Check-in ab ${l.stop.lodging_checkin}`]
+      .filter(Boolean).join(" · ");
+  // aus der Planung: …/bookings?stop=<id>#lodging-<id> klappt die Unterkunft auf
+  onMount(() => {
+    const m = /^#lodging-(\d+)$/.exec(location.hash);
+    if (!m) return;
+    openLodging = Number(m[1]);
+    setTimeout(() => document.getElementById(`lodging-${m[1]}`)?.scrollIntoView({ block: "start" }), 50);
+  });
   const dayOf = (b: Booking): TripDay | null => days.find((d) => d.dayNumber === bookingDay(stops, b)) ?? null;
   const placeKey = (p: { stop_id: number; day_offset: number }) => `${p.stop_id}:${p.day_offset}`;
   const shifted = $derived(new Map(shiftedBookings(bookings, stops, startDate).map((x) => [x.booking.id, x])));
@@ -182,6 +204,26 @@
   {#each groups as g (g.day?.dayNumber ?? "none")}
     <h3 class="day-head" class:gone={!g.day}>{g.day ? g.day.label : "⚠️ Tag nicht mehr im Plan"}</h3>
     <ul class="list">
+      {#if g.lodging}
+        {@const l = g.lodging}
+        <li id="lodging-{l.stop.id}" class="lodging" class:open={openLodging === l.stop.id} class:pending={!l.filled}>
+          <button type="button" class="row" aria-expanded={openLodging === l.stop.id}
+            onclick={() => (openLodging = openLodging === l.stop.id ? null : l.stop.id)}>
+            <span class="icon" aria-hidden="true">🛏️</span>
+            <span class="what">
+              <strong>{l.filled ? l.stop.lodging_name || l.stop.lodging_address : "Unterkunft fehlt"}</strong>
+              <small>📍 {l.stop.name} · {lodgingSub(l)}</small>
+            </span>
+            {#if l.stop.lodging_ztl && !l.stop.lodging_ztl_reported}<span class="tix" title="ZTL: Kennzeichen noch nicht gemeldet">🚫 ZTL</span>{/if}
+            <span class="status {l.filled ? 'lodging-on' : 's-to_book'}">{l.filled ? "Unterkunft" : "eintragen"}</span>
+          </button>
+          {#if openLodging === l.stop.id}
+            <div class="edit">
+              <LodgingForm {tripId} stop={l.stop} {readonly} onSaved={onStopSaved} {onError} />
+            </div>
+          {/if}
+        </li>
+      {/if}
       {#each g.bookings as b (b.id)}
         {@const sh = shifted.get(b.id)}
         {@const bd = dayOf(b)}
@@ -414,6 +456,10 @@
     border-radius: 999px;
     padding: 0.1rem 0.5rem;
     white-space: nowrap;
+  }
+  .lodging-on {
+    background: var(--accent-soft);
+    color: var(--text-2);
   }
   .s-idea {
     background: var(--violet-soft);

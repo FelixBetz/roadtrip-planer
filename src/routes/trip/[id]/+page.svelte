@@ -16,6 +16,7 @@
   import RouteStrip from "$lib/components/RouteStrip.svelte";
   import GapsCard from "$lib/components/GapsCard.svelte";
   import EditSheet from "$lib/components/EditSheet.svelte";
+  import { ask } from "$lib/confirm.svelte.js";
   import { highlight } from "$lib/reveal.js";
   import { nextSheet, stepSheet, snapSheet, type Sheet } from "$lib/sheet.js";
   import { offerUndo } from "$lib/undoToast.svelte.js";
@@ -359,11 +360,11 @@
 
   async function removeMember(m: TripMember) {
     if (m.user_id === me) {
-      if (!confirm(`Reise „${trip.name}“ verlassen? Sie bleibt bei ${trip.owner_name} erhalten.`)) return;
+      if (!(await ask({ title: `Reise „${trip.name}“ verlassen?`, text: `Sie bleibt bei ${trip.owner_name} erhalten.`, ok: "Verlassen", danger: true }))) return;
       if (await membersCall("DELETE", undefined, `?user=${m.user_id}`)) location.href = "/";
       return;
     }
-    if (!confirm(`${m.username} aus der Reise entfernen?`)) return;
+    if (!(await ask({ title: `${m.username} entfernen?`, text: `${m.username} kann die Reise danach nicht mehr sehen.`, ok: "Entfernen", danger: true }))) return;
     await membersCall("DELETE", undefined, `?user=${m.user_id}`);
   }
 
@@ -513,8 +514,7 @@
   }
 
   function removeAllVias() {
-    if (!confirm("Alle gezogenen Wegpunkte entfernen? Die Route wird wieder automatisch berechnet.")) return;
-    saveStops(currentDrafts().filter((s) => s.kind !== "via"), null);
+    saveWithUndo(currentDrafts().filter((s) => s.kind !== "via"), null, "Gezogene Wegpunkte entfernt");
   }
 
   // ── Handy: Ortsliste als Blatt über der großen Karte ───────

@@ -160,9 +160,9 @@
   }
 
   function discardPending(p: PendingExpense) {
-    if (!confirm(`„${p.preview.title}“ über ${fmtCents(p.preview.amount_cents)} verwerfen? Sie wurde noch nicht gespeichert.`)) return;
     updateOutbox((l) => removePending(l, p.cid));
     if (draft.cid === p.cid) cancelEdit();
+    offerUndo(`„${p.preview.title}“ verworfen`, () => updateOutbox((l) => putPending(l, p)));
   }
 
   // ── Drucken mit Auswahl ────────────────────────────────────
@@ -424,8 +424,14 @@
     });
   }
 
-  function markPaid(t: { from: number; to: number; cents: number }) {
-    if (confirm(`${nameOf(t.from)} hat ${nameOf(t.to)} ${fmtCents(t.cents)} gezahlt?`)) act("settle", { ...t, date: today() });
+  /** Gleich eintragen und kurz „Rückgängig“ anbieten; die client_id findet die neue Zahlung wieder */
+  async function markPaid(t: { from: number; to: number; cents: number }) {
+    const cid = crypto.randomUUID();
+    if (!(await act("settle", { ...t, date: today(), cid }))) return;
+    offerUndo(`${nameOf(t.from)} → ${nameOf(t.to)}: ${fmtCents(t.cents)} als bezahlt eingetragen`, async () => {
+      const e = data.expenses.find((x) => x.client_id === cid);
+      if (e) await act("deleteExpense", { id: e.id });
+    });
   }
 
   const date = (d: string) => (d ? fmtDate(new Date(d + "T00:00:00")) : "");

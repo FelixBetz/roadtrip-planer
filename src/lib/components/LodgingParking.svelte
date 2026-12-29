@@ -3,6 +3,7 @@
    * Parken und ZTL an einem Etappenziel (Teil des Unterkunftsformulars in der Planung).
    * Eine Parkadresse aus der Adresssuche hat Koordinaten: dann führen Route und „Navigieren“ zum Parkplatz.
    */
+  import FarHint from "./FarHint.svelte";
   import type { GeocodeResult, ParkingKind, Stop } from "$lib/types.js";
   import { PARKING_LABEL, distanceKm, LODGING_WARN_KM, price } from "$lib/lodging.js";
   import { inItaly } from "$lib/italy.js";
@@ -59,16 +60,23 @@
     if (had) await onRouteChange();
   }
 
+  /** weit entfernter Vorschlag: erst nach „Trotzdem übernehmen“ */
+  let far = $state<{ r: GeocodeResult; km: number; input: HTMLInputElement | null } | null>(null);
+
   async function pick(r: GeocodeResult, input: HTMLInputElement | null) {
     open = false;
     results = [];
     const km = distanceKm(s, r);
-    const ok = km <= LODGING_WARN_KM
-      || confirm(`„${r.label}“ liegt ${Math.round(km)} km Luftlinie von ${s.name} entfernt. Trotzdem als Parkplatz übernehmen?`);
-    if (ok && input) input.value = r.label;
+    far = km > LODGING_WARN_KM ? { r, km, input } : null;
+    if (!far && input) input.value = r.label;
     input?.blur();
     pickSeq++;
-    if (!ok) return;
+    if (!far) await take(r, input);
+  }
+
+  async function take(r: GeocodeResult, input: HTMLInputElement | null) {
+    far = null;
+    if (input) input.value = r.label;
     await onPatch({ parking_address: r.label, parking_lat: r.lat, parking_lon: r.lon });
     await onRouteChange();
   }
@@ -115,6 +123,11 @@
       </ul>
     {/if}
   </div>
+  {#if far}
+    {@const f = far}
+    <FarHint text={`„${f.r.label}“ liegt ${Math.round(f.km)} km Luftlinie von ${s.name} entfernt.`}
+      onTake={() => take(f.r, f.input)} onSkip={() => (far = null)} />
+  {/if}
   {#if hasParkingCoords}
     <small class="hint ok">🅿️ Route und „Navigieren“ führen zum Parkplatz</small>
   {:else if s.parking_address}

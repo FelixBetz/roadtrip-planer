@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { get, del } from '@vercel/blob';
+import { get } from '@vercel/blob';
 import { requireTrip } from '$lib/server/trip.js';
 import { blobToken, blobFailure } from '$lib/server/blob.js';
 import { getBookingFile, deleteBookingFile } from '$lib/db.js';
@@ -39,13 +39,14 @@ export const GET: RequestHandler = async ({ locals, params }) => {
     });
 };
 
-/** Ticket löschen: Zeile und Datei im Speicher */
+/**
+ * Ticket löschen: nur die Zeile. Die Datei bleibt bis zum täglichen Aufräumlauf im Speicher, damit
+ * „Rückgängig“ sie wieder eintragen kann (POST …/files mit demselben Pfad).
+ */
 export const DELETE: RequestHandler = async ({ locals, params }) => {
-    const token = blobToken();
+    blobToken();
     const trip = await requireTrip(locals.user, params.id);
     const path = await deleteBookingFile(trip.id, fileId(params.fileId), locals.user!.id);
     if (!path) error(404, 'Dieses Ticket wurde inzwischen gelöscht.');
-    // Bleibt der Blob hier liegen (Netz), räumt ihn der tägliche Lauf auf
-    await del(path, { token }).catch((e) => console.error('tickets delete failed', path, e));
     return new Response(null, { status: 204 });
 };

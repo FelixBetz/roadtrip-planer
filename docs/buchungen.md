@@ -32,9 +32,9 @@ Der Tag wird wie heute aus Startdatum, Etappen und Ruhetagen berechnet (`plan.ts
 ## Tickets (Vercel Blob, privat)
 - Privater Blob-Store, Upload per Client-Upload (keine Transferkosten). Erlaubt: PDF, PNG, JPG, max. 10 MB pro Datei.
 - Ausliefern nur über eine eigene Route, die prüft, ob die Person Mitglied der Reise ist. Keine öffentlichen URLs.
-- Ein Ticket löschen löscht Zeile und Blob sofort. Alle anderen Wege (Buchung, Ort, Reise, Konto) löschen nur die
-  Zeilen; ein täglicher Aufräumlauf (Vercel Cron, `CRON_SECRET`) löscht Blobs ohne Zeile, die älter als 24 Stunden
-  sind. So bringt „Rückgängig“ die Tickets einer gelöschten Buchung mit zurück.
+- Löschen (ein Ticket, eine Buchung, ein Ort, eine Reise, ein Konto) löscht nur die Zeilen; ein täglicher Aufräumlauf
+  (Vercel Cron, `CRON_SECRET`) löscht Blobs ohne Zeile, die älter als 24 Stunden sind. So bringt „Rückgängig“ ein
+  gelöschtes Ticket und die Tickets einer gelöschten Buchung zurück.
 - Grenzen: 10 MB je Datei, 5 Tickets je Buchung, 100 MB je Reise, 200 MB je Besitzer (jeder kann sich registrieren).
 - Ablauf: Der Server gibt ein Upload-Token für genau einen Pfad `trips/<Reise>/bookings/<Buchung>/<uuid>-<Name>`,
   Typ und Größe (10 Minuten gültig). Nach dem Upload meldet das Gerät die Datei; der Server prüft sie im Speicher

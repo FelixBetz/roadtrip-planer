@@ -8,6 +8,8 @@
   import { uploadTicket } from "$lib/ticketUpload.js";
   import { ticketUrl } from "$lib/pwa.js";
   import { openTickets } from "$lib/ticketViewer.svelte.js";
+  import { offerUndo } from "$lib/undoToast.svelte.js";
+  import { restoreTickets } from "$lib/ticketRestore.js";
 
   interface Props {
     tripId: number;
@@ -56,7 +58,6 @@
   }
 
   async function remove(f: BookingFile) {
-    if (!confirm(`Ticket „${f.filename}“ löschen?`)) return;
     error = null;
     try {
       const res = await fetch(ticketUrl(tripId, f.id), { method: "DELETE" });
@@ -65,6 +66,12 @@
         return;
       }
       onRemoved(f.id);
+      // die Datei bleibt bis zum Aufräumlauf liegen: „Rückgängig“ trägt sie wieder ein
+      offerUndo(`${label === "Tickets" ? "Ticket" : label} „${f.filename}“ gelöscht`, async () => {
+        const { added } = await restoreTickets(tripId, target, [{ pathname: f.blob_path, filename: f.filename }]);
+        for (const a of added) onAdded(a);
+        if (!added.length) error = "Das Ticket ließ sich nicht wiederherstellen.";
+      });
     } catch {
       error = "Das Ticket wurde nicht gelöscht: keine Verbindung.";
     }

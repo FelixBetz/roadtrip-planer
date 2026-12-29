@@ -11,6 +11,7 @@
   import { offerUndo } from "$lib/undoToast.svelte.js";
   import LodgingParking from "./LodgingParking.svelte";
   import TicketFiles from "./TicketFiles.svelte";
+  import FarHint from "./FarHint.svelte";
 
   interface Props {
     tripId: number;
@@ -91,18 +92,31 @@
     setTimeout(() => { if (seq === pickSeq) open = false; }, PICK_GRACE_MS);
   }
 
+  /** weit entfernter Vorschlag: erst nach „Trotzdem übernehmen“ */
+  let far = $state<{ r: GeocodeResult; km: number; input: HTMLInputElement | null } | null>(null);
+
   function pick(r: GeocodeResult) {
     open = false;
     results = [];
     const km = distanceKm(s, r);
-    const ok = km <= LODGING_WARN_KM
-      || confirm(`„${r.label}“ liegt ${Math.round(km)} km Luftlinie von ${s.name} entfernt. Trotzdem als Unterkunft übernehmen?`);
     const input = document.activeElement instanceof HTMLInputElement ? document.activeElement : null;
-    if (ok && input) input.value = r.label;
+    if (km > LODGING_WARN_KM) far = { r, km, input };
+    else {
+      far = null;
+      if (input) input.value = r.label;
+    }
     input?.blur();
-    // erst nach confirm und blur: beide können ein „change“ mit dem getippten Text auslösen, das hier verfällt
+    // erst nach blur: es kann ein „change“ mit dem getippten Text auslösen, das hier verfällt
     pickSeq++;
-    if (ok) patch({ lodging_address: r.label, lodging_lat: r.lat, lodging_lon: r.lon });
+    if (!far) patch({ lodging_address: r.label, lodging_lat: r.lat, lodging_lon: r.lon });
+  }
+
+  function takeFar() {
+    if (!far) return;
+    const { r, input } = far;
+    far = null;
+    if (input) input.value = r.label;
+    patch({ lodging_address: r.label, lodging_lat: r.lat, lodging_lon: r.lon });
   }
 
   /** Unterkunft leeren (z.B. storniert); Parken bleibt. Kurz „Rückgängig“. */
@@ -147,6 +161,10 @@
       </ul>
     {/if}
   </div>
+  {#if far}
+    <FarHint text={`„${far.r.label}“ liegt ${Math.round(far.km)} km Luftlinie von ${s.name} entfernt.`}
+      onTake={takeFar} onSkip={() => (far = null)} />
+  {/if}
   {#if s.parking_lat !== null && s.parking_lon !== null}
     <small class="hint ok">🅿️ Route führt bis zum Parkplatz</small>
   {:else if s.lodging_lat !== null && s.lodging_lon !== null}

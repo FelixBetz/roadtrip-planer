@@ -9,6 +9,7 @@
   import { onMount, type Snippet } from "svelte";
   import { pushState } from "$app/navigation";
   import { page } from "$app/state";
+  import UndoToast from "./UndoToast.svelte";
 
   interface Props {
     /** z.B. „✏ Du bearbeitest: Uffizien“ oder „➕ Neue Buchung“ */
@@ -114,6 +115,7 @@
   {#if footer}
     <footer class="foot">{@render footer(requestClose)}</footer>
   {/if}
+  <UndoToast />
 </dialog>
 
 <style>

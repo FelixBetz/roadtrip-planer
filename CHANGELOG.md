@@ -142,6 +142,15 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
   bearbeiten. Kosten: neue, wartende und gespeicherte Ausgaben. Planung: ein ausgewählter Ort zeigt Notizen,
   Unterkunft und Buchungen, „✏️ Bearbeiten“ öffnet das Popup; „👥 Teilen“ und am Handy „⚙️ Einstellungen“ öffnen
   ebenfalls ein Popup. „+ Neue Reise“ und „Was drucken?“ stehen im selben Popup.
+- 2026-12-29: Rückfragen im eigenen kleinen Dialog statt im Fenster des Browsers: Titel, ein Satz, „Abbrechen“ und
+  ein Knopf, der sagt, was passiert (rot, wenn es endgültig ist); „Zurück“ und Esc brechen ab. Für Mitglied
+  entfernen, Reise verlassen und löschen, Einladungslink neu erzeugen oder zurückziehen, Abmelden mit wartenden
+  Ausgaben, Konto löschen und vorläufiges Passwort (Admin).
+- 2026-12-29: Ohne Rückfrage, dafür mit „Rückgängig“: Ticket oder Bestätigung löschen, wartende Ausgabe verwerfen,
+  Ausgleich als bezahlt eintragen, alle gezogenen Wegpunkte entfernen. Ein gelöschtes Ticket bleibt dazu bis zum
+  täglichen Aufräumlauf im Speicher.
+- 2026-12-29: Liegt ein Adressvorschlag für Unterkunft oder Parkplatz weit vom Ort entfernt, steht ein Hinweis mit
+  „Trotzdem übernehmen“ unter dem Feld statt einer Rückfrage.
 
 ### Behoben
 

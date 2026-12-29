@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lodgingEntries, hasLodging, lodgingLine, lodgingHref, isLodgingGap } from './lodgingEntries.js';
+import { lodgingEntries, hasLodging, lodgingLine, lodgingHref, isLodgingGap, lodgingFilesToRestore } from './lodgingEntries.js';
 import type { Stop, StopKind } from './types.js';
 
 let nextId = 1;
@@ -60,4 +60,13 @@ test('Link zum Eintrag auf der Buchungsseite', () => {
 test('Lücken der Unterkunft führen zur Buchungsseite, andere nicht', () => {
     for (const k of ['no-lodging', 'no-coords', 'no-price', 'ztl-plate'] as const) assert.ok(isLodgingGap(k));
     for (const k of ['long-day', 'booking', 'booking-shifted'] as const) assert.ok(!isLodgingGap(k));
+});
+
+test('Rückgängig beim Löschen eines Orts: Bestätigungen gehen an den wiederhergestellten Ort', () => {
+    const f = (id: number, stop_id: number | null, booking_id: number | null = null) => ({ id, stop_id, booking_id, blob_path: `p${id}`, filename: `T${id}.pdf` });
+    const files = [f(1, 21), f(2, 22), f(3, 21), f(4, null, 9)];
+    // vorher 20, 21, 22; 21 wurde gelöscht und kommt als 30 zurück, 22 war noch da
+    const out = lodgingFilesToRestore([20, 21, 22], [20, 30, 22], files, new Set([20, 22]));
+    assert.deepEqual(out, [{ to: 30, list: [{ pathname: 'p1', filename: 'T1.pdf' }, { pathname: 'p3', filename: 'T3.pdf' }] }]);
+    assert.deepEqual(lodgingFilesToRestore([20, 21], [20], files, new Set([20])), []);
 });

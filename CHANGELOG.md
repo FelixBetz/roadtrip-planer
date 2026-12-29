@@ -118,6 +118,9 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
   Etappenziel nur noch eine Zeile wie „🛏️ Hotel Roma, 2 Nächte →“ mit „Navigieren“ und ggf. „🚫 ZTL“. Gespeichert
   bleibt die Unterkunft am Ort; Route, Kosten, Tagesübersicht, „Heute“ und Exporte ändern sich nicht. Die Punkte
   zur Unterkunft in „Was fehlt noch?“ führen auf die Buchungsseite.
+- 2026-12-29: Bestätigungen von Unterkünften (PDF, JPG, PNG) hochladen, ansehen und offline öffnen wie Tickets,
+  auf der Buchungsseite und in „Heute“. Braucht `npm run setup-db` (neue Spalte `stop_id` in
+  `trip_booking_files`); ohne läuft die App wie bisher.
 
 ### Behoben
 

@@ -1,24 +1,30 @@
 <script lang="ts">
   /**
-   * Tickets einer Buchung in der Planung: hinzufügen (Datei oder Kamera), öffnen, löschen.
+   * Tickets einer Buchung oder Bestätigungen einer Unterkunft: hinzufügen (Datei oder Kamera), öffnen, löschen.
    * Die Datei geht direkt vom Gerät in den privaten Speicher (uploadTicket).
    */
-  import type { Booking, BookingFile } from "$lib/types.js";
-  import { TICKET_ACCEPT, MAX_FILES_PER_BOOKING } from "$lib/tickets.js";
+  import type { BookingFile } from "$lib/types.js";
+  import { TICKET_ACCEPT, MAX_FILES_PER_BOOKING, type TicketTarget } from "$lib/tickets.js";
   import { uploadTicket } from "$lib/ticketUpload.js";
   import { ticketUrl } from "$lib/pwa.js";
   import { openTickets } from "$lib/ticketViewer.svelte.js";
 
   interface Props {
     tripId: number;
-    booking: Booking;
-    /** Tickets dieser Buchung */
+    /** wohin hochgeladen wird: Buchung oder Unterkunft eines Orts */
+    target: TicketTarget;
+    /** Titel in der Ticket-Ansicht */
+    title: string;
+    /** Überschrift und Knopf, z.B. „Bestätigung“ bei einer Unterkunft */
+    label?: string;
+    addLabel?: string;
+    /** Tickets dieses Ziels */
     tickets: BookingFile[];
     readonly?: boolean;
     onAdded: (f: BookingFile) => void;
     onRemoved: (id: number) => void;
   }
-  let { tripId, booking, tickets, readonly = false, onAdded, onRemoved }: Props = $props();
+  let { tripId, target, title, label = "Tickets", addLabel = "Ticket hinzufügen", tickets, readonly = false, onAdded, onRemoved }: Props = $props();
 
   let busy = $state<string | null>(null);
   let error = $state<string | null>(null);
@@ -41,7 +47,7 @@
     // vorab dieselbe Prüfung wie auf dem Server (ohne Kontingente der Reise), damit nichts unnötig hochgeht
     try {
       busy = `${file.name} wird hochgeladen …`;
-      onAdded(await uploadTicket(tripId, booking.id, file, file.name, mime, tickets.length));
+      onAdded(await uploadTicket(tripId, target, file, file.name, mime, tickets.length));
     } catch (err) {
       error = err instanceof Error ? err.message : "Das Ticket wurde nicht hochgeladen.";
     } finally {
@@ -66,13 +72,13 @@
 </script>
 
 <div class="tickets">
-  <span class="label">Tickets</span>
+  <span class="label">{label}</span>
   {#if tickets.length}
     <ul>
       {#each tickets as f, i (f.id)}
         <li>
           <a class="open" href={ticketUrl(tripId, f.id)}
-            onclick={(e) => { if (e.ctrlKey || e.metaKey) return; e.preventDefault(); openTickets(tripId, tickets, i, booking.title); }}>
+            onclick={(e) => { if (e.ctrlKey || e.metaKey) return; e.preventDefault(); openTickets(tripId, tickets, i, title); }}>
             {f.mime === "application/pdf" ? "📄" : "🖼️"} <span class="name">{f.filename}</span> <small>{kb(f.size_bytes)}</small>
           </a>
           <button type="button" class="del" disabled={readonly} aria-label="Ticket {f.filename} löschen" onclick={() => remove(f)}>🗑</button>
@@ -87,7 +93,7 @@
   {:else}
     <div class="add">
       <label class="btn" class:disabled={readonly}>
-        📎 Ticket hinzufügen
+        📎 {addLabel}
         <input type="file" accept={TICKET_ACCEPT} disabled={readonly} onchange={add} />
       </label>
       <label class="btn camera" class:disabled={readonly}>

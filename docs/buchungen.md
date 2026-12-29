@@ -74,8 +74,13 @@ Der Tag wird wie heute aus Startdatum, Etappen und Ruhetagen berechnet (`plan.ts
 - **Unterkünfte** (seit 2026-12-29): stehen auf der Seite „Buchungen“ am Ankunftstag des Etappenziels und werden
   dort bearbeitet, mit Parken und ZTL (`LodgingForm.svelte`, Tage aus `lodgingEntries.ts`). Gespeichert bleiben sie
   am Ort (`trip_stops`), weil Route, Navigieren, Parken, ZTL und Nächte daran hängen. In der Planung steht am Ort
-  nur eine Zeile „🛏️ Hotel Roma, 2 Nächte →“ auf den Eintrag (`?stop=<id>#lodging-<id>`). Bestätigungen als PDF
-  für Unterkünfte sind vorbereitet, brauchen aber eine Spalte in `trip_booking_files` (offen).
+  nur eine Zeile „🛏️ Hotel Roma, 2 Nächte →“ auf den Eintrag (`?stop=<id>#lodging-<id>`).
+- **Bestätigungen von Unterkünften** (PDF oder Bild): wie Tickets, aber in `trip_booking_files` mit `stop_id`
+  (Etappenziel, ON DELETE CASCADE) statt `booking_id`; genau eins von beiden ist gesetzt. Pfad
+  `trips/<Reise>/lodging/<Ort>/<uuid>-<Name>`, Routen unter `/api/trips/<id>/stops/<Ort>/files`. Ansehen, Löschen,
+  Offline-Ablage, Kontingente (5 je Unterkunft) und Aufräumlauf sind dieselben. Braucht `npm run setup-db`; bis
+  dahin läuft alles wie vorher und die Seite sagt, dass das Datenbank-Update fehlt. In „Heute“ öffnet
+  „📄 Bestätigung“ die Datei.
 - **Tagesübersicht**: unter dem Tag, nach Uhrzeit sortiert, mit Status-Markierung.
 - **Heute**: Uhrzeit, Buchungsnummer, Link, Ticket öffnen, Navi zur eigenen Adresse.
 - **Karte**: eigenes Symbol, wenn eine eigene Adresse gesetzt ist.

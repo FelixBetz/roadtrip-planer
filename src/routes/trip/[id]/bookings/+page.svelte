@@ -87,6 +87,7 @@
     readonly={isReadonly()}
     {tickets}
     ticketsOn={data.ticketsOn}
+    lodgingFilesOn={data.lodgingFilesOn}
     onTicketAdded={(f) => (tickets = [...tickets.filter((x) => x.id !== f.id), f])}
     onTicketRemoved={(id) => (tickets = tickets.filter((x) => x.id !== id))}
     onSaved={saved}

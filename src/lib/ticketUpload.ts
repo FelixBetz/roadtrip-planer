@@ -5,17 +5,18 @@
  */
 import { put } from '@vercel/blob/client';
 import type { BookingFile } from './types.js';
-import { checkUpload, uploadError } from './tickets.js';
+import { checkUpload, uploadError, filesBase, type TicketTarget } from './tickets.js';
 
 async function message(res: Response, fallback: string): Promise<string> {
     return (await res.json().catch(() => null))?.message ?? fallback;
 }
 
-export async function uploadTicket(tripId: number, bookingId: number, file: Blob, filename: string, mime: string, existing: number): Promise<BookingFile> {
+/** target: Buchungs-ID oder Ziel (Buchung bzw. Unterkunft eines Orts) */
+export async function uploadTicket(tripId: number, target: number | TicketTarget, file: Blob, filename: string, mime: string, existing: number): Promise<BookingFile> {
     // same check as on the server (without the trip quotas), so nothing goes up for nothing
     const problem = checkUpload({ mime, size: file.size }, { bookingFiles: existing, tripBytes: 0, ownerBytes: 0 });
     if (problem) throw new Error(problem);
-    const base = `/api/trips/${tripId}/bookings/${bookingId}/files`;
+    const base = filesBase(tripId, typeof target === 'number' ? { bookingId: target } : target);
     let t: Response;
     try {
         t = await fetch(`${base}/token`, {

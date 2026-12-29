@@ -22,7 +22,7 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
     try { body = await request.json(); } catch { error(400, 'Invalid JSON'); }
     const mime = String(body.mime ?? '');
     const size = Number(body.size);
-    const problem = checkUpload({ mime, size }, await getTicketUsage(trip.id, booking.id));
+    const problem = checkUpload({ mime, size }, await getTicketUsage(trip.id, { bookingId: booking.id }));
     if (problem) error(400, problem);
 
     const pathname = ticketPath(trip.id, booking.id, randomUUID(), String(body.filename ?? 'ticket'));

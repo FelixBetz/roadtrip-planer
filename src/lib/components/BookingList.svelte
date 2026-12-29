@@ -10,7 +10,7 @@
   import LodgingForm from "./LodgingForm.svelte";
   import { onMount } from "svelte";
   import { lodgingEntries, type LodgingEntry } from "$lib/lodgingEntries.js";
-  import { ticketRestores } from "$lib/tickets.js";
+  import { ticketRestores, filesOf } from "$lib/tickets.js";
   import { restoreTickets } from "$lib/ticketRestore.js";
   import {
     BOOKING_KINDS, BOOKING_KIND_LABEL, BOOKING_KIND_ICON, BOOKING_STATUSES, BOOKING_STATUS_LABEL,
@@ -41,13 +41,16 @@
     onlyStop?: number | null;
     /** Unterkunft gespeichert: neuer Stand des Orts */
     onStopSaved?: (s: Stop) => void;
+    /** Bestätigungen für Unterkünfte möglich (Datenbank mit setup-db) */
+    lodgingFilesOn?: boolean;
   }
   let {
     tripId, stops, startDate, bookings, readonly = false, tickets = [], ticketsOn = false,
     onTicketAdded = () => {}, onTicketRemoved = () => {}, onSaved, onRemoved, onError,
-    onlyStop = null, onStopSaved = () => {},
+    onlyStop = null, onStopSaved = () => {}, lodgingFilesOn = false,
   }: Props = $props();
-  const ticketsOf = (id: number) => tickets.filter((f) => f.booking_id === id);
+  const ticketsOf = (id: number) => filesOf(tickets, { bookingId: id });
+  const lodgingFiles = (stopId: number) => filesOf(tickets, { stopId });
 
   const days = $derived(tripDays(stops, startDate));
   const lodging = $derived(lodgingEntries(stops).filter((l) => onlyStop === null || l.stop.id === onlyStop));
@@ -214,12 +217,14 @@
               <strong>{l.filled ? l.stop.lodging_name || l.stop.lodging_address : "Unterkunft fehlt"}</strong>
               <small>📍 {l.stop.name} · {lodgingSub(l)}</small>
             </span>
+            {#if lodgingFiles(l.stop.id).length}<span class="tix" title="Bestätigungen">📎 {lodgingFiles(l.stop.id).length}</span>{/if}
             {#if l.stop.lodging_ztl && !l.stop.lodging_ztl_reported}<span class="tix" title="ZTL: Kennzeichen noch nicht gemeldet">🚫 ZTL</span>{/if}
             <span class="status {l.filled ? 'lodging-on' : 's-to_book'}">{l.filled ? "Unterkunft" : "eintragen"}</span>
           </button>
           {#if openLodging === l.stop.id}
             <div class="edit">
-              <LodgingForm {tripId} stop={l.stop} {readonly} onSaved={onStopSaved} {onError} />
+              <LodgingForm {tripId} stop={l.stop} {readonly} onSaved={onStopSaved} {onError}
+                tickets={lodgingFiles(l.stop.id)} {ticketsOn} {lodgingFilesOn} {onTicketAdded} {onTicketRemoved} />
             </div>
           {/if}
         </li>
@@ -345,7 +350,7 @@
                 <textarea rows="3" value={b.notes} onchange={(e) => patch(b, { notes: e.currentTarget.value })}></textarea>
               </label>
               {#if ticketsOn}
-                <TicketFiles {tripId} booking={b} tickets={ticketsOf(b.id)} {readonly} onAdded={onTicketAdded} onRemoved={onTicketRemoved} />
+                <TicketFiles {tripId} target={{ bookingId: b.id }} title={b.title} tickets={ticketsOf(b.id)} {readonly} onAdded={onTicketAdded} onRemoved={onTicketRemoved} />
               {:else}
                 <p class="no-tickets">Tickets hochladen ist auf diesem Server nicht eingerichtet.</p>
               {/if}

@@ -34,7 +34,7 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
         if (e instanceof BlobNotFoundError) error(404, 'Die Datei ist nicht (mehr) im Speicher.');
         blobFailure(e);
     }
-    const problem = checkUpload({ mime: meta.contentType, size: meta.size }, await getTicketUsage(trip.id, booking.id));
+    const problem = checkUpload({ mime: meta.contentType, size: meta.size }, await getTicketUsage(trip.id, { bookingId: booking.id }));
     if (problem) {
         // frisch hochgeladen, aber nicht erlaubt (z.B. Kontingent inzwischen voll): gleich wieder weg
         if (fresh) await del(pathname, { token }).catch(() => undefined);

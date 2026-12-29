@@ -116,10 +116,12 @@ export interface Booking {
     updated_at: string;
 }
 
-/** Ticket-Datei einer Buchung (privater Blob-Speicher) */
+/** Ticket-Datei einer Buchung oder Bestätigung einer Unterkunft (privater Blob-Speicher); genau eins von beiden ist gesetzt */
 export interface BookingFile {
     id: number;
-    booking_id: number;
+    booking_id: number | null;
+    /** Etappenziel, dessen Unterkunft die Datei gehört; null bei Buchungen (und mit alter Datenbank) */
+    stop_id: number | null;
     blob_path: string;
     filename: string;
     mime: string;

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    checkUpload, ticketPath, ticketRestores, parseTicketPath, blobName, contentDisposition, orphanBlobs, uploadError,
+    checkUpload, ticketPath, ticketRestores, parseTicketPath, lodgingTicketPath, parseLodgingTicketPath, lodgingTicketRestores, filesBase, filesOf, blobName, contentDisposition, orphanBlobs, uploadError,
     MAX_FILE_BYTES, MAX_FILES_PER_BOOKING, MAX_TRIP_BYTES, MAX_OWNER_BYTES,
 } from './tickets.js';
 
@@ -73,4 +73,30 @@ test('Rückgängig: die Tickets der alten Buchung werden an die neue gemeldet, m
         { pathname: 'trips/1/bookings/5/x1.pdf', filename: 'T1.pdf' },
         { pathname: 'trips/1/bookings/5/x3.pdf', filename: 'T3.pdf' },
     ]);
+});
+
+test('Pfad einer Hotel-Bestätigung: Reise, Ort, Zufallsteil und sicherer Name', () => {
+    const uuid = '3f1c2b9a-0d4e-4c7b-9a51-2e6f8d0b7c11';
+    const p = lodgingTicketPath(7, 12, uuid, 'Bestätigung Hotel.pdf');
+    assert.equal(p, `trips/7/lodging/12/${uuid}-Bestatigung-Hotel.pdf`);
+    assert.deepEqual(parseLodgingTicketPath(p), { tripId: 7, stopId: 12 });
+    // Buchungs- und Hotelpfade werden nicht verwechselt
+    assert.equal(parseTicketPath(p), null);
+    assert.equal(parseLodgingTicketPath(ticketPath(7, 12, uuid, 'a.pdf')), null);
+    assert.equal(parseLodgingTicketPath(`trips/7/lodging/12/../../8/x.pdf`), null);
+});
+
+test('Rückgängig: die Bestätigungen des alten Orts, ohne die Tickets von Buchungen', () => {
+    const f = (id: number, extra: { booking_id: number | null; stop_id: number | null }) => ({ id, ...extra, blob_path: `p${id}`, filename: `T${id}.pdf` });
+    const files = [f(1, { booking_id: null, stop_id: 12 }), f(2, { booking_id: 12, stop_id: null }), f(3, { booking_id: null, stop_id: 13 })];
+    assert.deepEqual(lodgingTicketRestores(files, 12), [{ pathname: 'p1', filename: 'T1.pdf' }]);
+    assert.deepEqual(ticketRestores(files, 12), [{ pathname: 'p2', filename: 'T2.pdf' }]);
+});
+
+test('Upload-Ziel: Buchung oder Unterkunft eines Orts', () => {
+    assert.equal(filesBase(7, { bookingId: 3 }), '/api/trips/7/bookings/3/files');
+    assert.equal(filesBase(7, { stopId: 12 }), '/api/trips/7/stops/12/files');
+    const files = [{ id: 1, booking_id: 12, stop_id: null }, { id: 2, booking_id: null, stop_id: 12 }];
+    assert.deepEqual(filesOf(files, { stopId: 12 }).map((f) => f.id), [2]);
+    assert.deepEqual(filesOf(files, { bookingId: 12 }).map((f) => f.id), [1]);
 });

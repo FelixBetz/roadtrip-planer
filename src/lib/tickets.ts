@@ -56,6 +56,29 @@ export function blobName(name: string): string {
 export const ticketPath = (tripId: number, bookingId: number, uuid: string, name: string) =>
     `trips/${tripId}/bookings/${bookingId}/${uuid}-${blobName(name)}`;
 
+/** Bestätigung einer Unterkunft: hängt am Etappenziel (trip_booking_files.stop_id) statt an einer Buchung */
+export const lodgingTicketPath = (tripId: number, stopId: number, uuid: string, name: string) =>
+    `trips/${tripId}/lodging/${stopId}/${uuid}-${blobName(name)}`;
+
+const LODGING_PATH = new RegExp(`^trips/(\\d+)/lodging/(\\d+)/${UUID}-[A-Za-z0-9._-]{1,84}$`);
+
+/** Reise und Ort aus einem Pfad, wenn er genau dem Muster von lodgingTicketPath folgt */
+export function parseLodgingTicketPath(path: string): { tripId: number; stopId: number } | null {
+    const m = LODGING_PATH.exec(path);
+    return m ? { tripId: Number(m[1]), stopId: Number(m[2]) } : null;
+}
+
+/** Wohin eine Datei gehört: zu einer Buchung oder zur Unterkunft eines Orts */
+export type TicketTarget = { bookingId: number } | { stopId: number };
+
+/** API der Dateien eines Ziels (Upload-Token unter …/token) */
+export const filesBase = (tripId: number, t: TicketTarget) =>
+    'stopId' in t ? `/api/trips/${tripId}/stops/${t.stopId}/files` : `/api/trips/${tripId}/bookings/${t.bookingId}/files`;
+
+/** Dateien eines Ziels aus allen Tickets der Reise */
+export const filesOf = <F extends { booking_id: number | null; stop_id?: number | null }>(files: F[], t: TicketTarget): F[] =>
+    files.filter((f) => ('stopId' in t ? f.stop_id === t.stopId : f.booking_id === t.bookingId));
+
 /** Reise und Buchung aus einem Pfad, wenn er genau dem Muster von ticketPath folgt */
 export function parseTicketPath(path: string): { tripId: number; bookingId: number } | null {
     const m = PATH.exec(path);
@@ -80,8 +103,13 @@ export function orphanBlobs(blobs: { pathname: string; uploadedAt: Date }[], kno
  * Rückgängig nach dem Löschen einer Buchung (auch mit ihrem Ort): ihre Tickets an die neu angelegte
  * Buchung melden (POST …/files). Das klappt, solange der Aufräumlauf die Blobs noch nicht gelöscht hat.
  */
-export function ticketRestores(files: { booking_id: number; blob_path: string; filename: string }[], bookingId: number) {
+export function ticketRestores(files: { booking_id: number | null; blob_path: string; filename: string }[], bookingId: number) {
     return files.filter((f) => f.booking_id === bookingId).map((f) => ({ pathname: f.blob_path, filename: f.filename }));
+}
+
+/** Wie ticketRestores, für die Bestätigungen der Unterkunft eines Orts */
+export function lodgingTicketRestores(files: { stop_id?: number | null; blob_path: string; filename: string }[], stopId: number) {
+    return files.filter((f) => f.stop_id === stopId).map((f) => ({ pathname: f.blob_path, filename: f.filename }));
 }
 
 /** Meldung zu einem Fehler von @vercel/blob, nach seinem Text (die Klassen haben im Bündel keinen Namen) */

@@ -3,12 +3,14 @@
  * Liefert die eingetragenen Tickets; was nicht mehr geht (Blob schon aufgeräumt), fehlt einfach.
  */
 import type { BookingFile } from './types.js';
+import { filesBase, type TicketTarget } from './tickets.js';
 
-export async function restoreTickets(tripId: number, bookingId: number, list: { pathname: string; filename: string }[]): Promise<{ added: BookingFile[]; lost: number }> {
+/** target: neue Buchungs-ID oder Ziel (auch die Unterkunft eines wiederhergestellten Orts) */
+export async function restoreTickets(tripId: number, target: number | TicketTarget, list: { pathname: string; filename: string }[]): Promise<{ added: BookingFile[]; lost: number }> {
     const added: BookingFile[] = [];
     for (const t of list) {
         try {
-            const res = await fetch(`/api/trips/${tripId}/bookings/${bookingId}/files`, {
+            const res = await fetch(filesBase(tripId, typeof target === 'number' ? { bookingId: target } : target), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(t),

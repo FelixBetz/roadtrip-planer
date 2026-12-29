@@ -7,6 +7,7 @@ import { buildPlan } from './plan.js';
 import { nights } from './lodging.js';
 import type { GapKind } from './gaps.js';
 import type { Stop } from './types.js';
+import { lodgingTicketRestores } from './tickets.js';
 
 export interface LodgingEntry {
     stop: Stop;
@@ -45,3 +46,19 @@ const LODGING_GAPS: GapKind[] = ['no-lodging', 'no-coords', 'no-price', 'ztl-pla
 
 /** Lücken, die man an der Unterkunft behebt (also auf der Buchungsseite) */
 export const isLodgingGap = (k: GapKind) => LODGING_GAPS.includes(k);
+
+/**
+ * Nach „Rückgängig“ beim Löschen eines Orts: die Bestätigungen seiner Unterkunft an den
+ * wiederhergestellten Ort (wie bookingsToRestore). beforeIds und afterIds sind die Orts-ids vor dem
+ * Löschen und nach dem Wiederherstellen, an gleicher Stelle; stillThere = Orte, die noch da waren.
+ */
+export function lodgingFilesToRestore(
+    beforeIds: number[], afterIds: number[], files: { stop_id?: number | null; blob_path: string; filename: string }[], stillThere: Set<number>,
+): { to: number; list: { pathname: string; filename: string }[] }[] {
+    return beforeIds.flatMap((id, i) => {
+        const to = afterIds[i];
+        if (stillThere.has(id) || to === undefined) return [];
+        const list = lodgingTicketRestores(files, id);
+        return list.length ? [{ to, list }] : [];
+    });
+}

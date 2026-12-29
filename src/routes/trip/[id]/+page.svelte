@@ -9,7 +9,7 @@
   import { SESSION_COLORS } from "$lib/colors.js";
   import { estimateTolls, tollsForLegs, fmtEuro } from "$lib/tolls.js";
   import { lodgingNavUrl } from "$lib/gmaps.js";
-  import { lodgingHref, lodgingLine } from "$lib/lodgingEntries.js";
+  import { lodgingHref, lodgingLine, lodgingFilesToRestore } from "$lib/lodgingEntries.js";
   import InviteLink from "$lib/components/InviteLink.svelte";
   import TripMap from "$lib/components/TripMap.svelte";
   import RouteStrip from "$lib/components/RouteStrip.svelte";
@@ -78,7 +78,8 @@
     const ids = new Set(stops.map((x) => x.id));
     bookings = (s.bookings ?? bookings).filter((b) => ids.has(b.stop_id));
     const bids = new Set(bookings.map((b) => b.id));
-    tickets = (s.tickets ?? tickets).filter((f) => bids.has(f.booking_id));
+    // Tickets der Buchungen und Bestätigungen der Unterkünfte, solange es Buchung bzw. Ort gibt
+    tickets = (s.tickets ?? tickets).filter((f) => (f.booking_id !== null ? bids.has(f.booking_id) : ids.has(f.stop_id!)));
     route = s.route;
     routeError = s.routeError;
     if (selectedId !== null && !stops.some((x) => x.id === selectedId)) selectedId = null;
@@ -219,6 +220,12 @@
       if (!(await saveStops(restoreStops(before, stillThere), null))) return;
       // Buchungen gelöschter Orte an den wiederhergestellten Ort, mit dem Datum beim Buchen
       const lost = bookingsToRestore(before.map((d) => d.id!), stops.map((s) => s.id), bookingsBefore, stillThere);
+      // Bestätigungen der Unterkünfte gelöschter Orte an den wiederhergestellten Ort
+      for (const { to, list } of lodgingFilesToRestore(before.map((d) => d.id!), stops.map((s) => s.id), ticketsBefore, stillThere)) {
+        const { added, lost: gone } = await restoreTickets(trip.id, { stopId: to }, list);
+        added.forEach(ticketAdded);
+        if (gone) saveError = `${gone} Bestätigung(en) einer Unterkunft konnten nicht wiederhergestellt werden.`;
+      }
       for (const { from, body } of lost) {
         try {
           const res = await fetch(`/api/trips/${trip.id}/bookings`, {

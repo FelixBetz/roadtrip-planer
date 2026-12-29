@@ -5,11 +5,12 @@
    * Eine Adresse aus der Adresssuche hat Koordinaten: dann führt die Route bis zur Unterkunft
    * (neu berechnet beim nächsten Laden der Reise).
    */
-  import type { GeocodeResult, Stop } from "$lib/types.js";
+  import type { BookingFile, GeocodeResult, Stop } from "$lib/types.js";
   import { url as normalizeUrl, distanceKm, LODGING_WARN_KM, nights, price } from "$lib/lodging.js";
   import { lodgingNavUrl } from "$lib/gmaps.js";
   import { offerUndo } from "$lib/undoToast.svelte.js";
   import LodgingParking from "./LodgingParking.svelte";
+  import TicketFiles from "./TicketFiles.svelte";
 
   interface Props {
     tripId: number;
@@ -18,8 +19,19 @@
     /** gespeicherter Stand des Orts */
     onSaved: (s: Stop) => void;
     onError: (text: string) => void;
+    /** Bestätigungen dieser Unterkunft (PDF, Bild) */
+    tickets?: BookingFile[];
+    /** gibt es einen Ticket-Speicher? */
+    ticketsOn?: boolean;
+    /** und hat die Datenbank schon die Spalte dafür (setup-db)? */
+    lodgingFilesOn?: boolean;
+    onTicketAdded?: (f: BookingFile) => void;
+    onTicketRemoved?: (id: number) => void;
   }
-  let { tripId, stop: s, readonly = false, onSaved, onError }: Props = $props();
+  let {
+    tripId, stop: s, readonly = false, onSaved, onError,
+    tickets = [], ticketsOn = false, lodgingFilesOn = false, onTicketAdded = () => {}, onTicketRemoved = () => {},
+  }: Props = $props();
 
   const n = $derived(nights(s));
 
@@ -175,6 +187,14 @@
       onchange={(e) => patch({ lodging_url: normalizeUrl(e.currentTarget.value) })} />
   </label>
   <LodgingParking stop={s} onPatch={patch} onRouteChange={async () => {}} />
+  {#if ticketsOn && lodgingFilesOn}
+    <TicketFiles {tripId} target={{ stopId: s.id }} title={s.lodging_name || `Unterkunft ${s.name}`} label="Bestätigung"
+      addLabel="Bestätigung hinzufügen" {tickets} {readonly} onAdded={onTicketAdded} onRemoved={onTicketRemoved} />
+  {:else if ticketsOn}
+    <p class="hint">Bestätigungen hochladen geht nach einem Datenbank-Update (npm run setup-db).</p>
+  {:else}
+    <p class="hint">Bestätigungen hochladen ist auf diesem Server nicht eingerichtet.</p>
+  {/if}
   <div class="actions">
     {#if lodgingNavUrl(s)}
       <a class="nav-btn" href={lodgingNavUrl(s)} target="_blank" rel="noopener">🚘 Navigieren</a>

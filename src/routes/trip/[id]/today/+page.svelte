@@ -10,6 +10,10 @@
   import type { Stop } from "$lib/types.js";
   import DayBookings from "$lib/components/DayBookings.svelte";
   import { bookingsByDay } from "$lib/bookings.js";
+  import { filesOf } from "$lib/tickets.js";
+  import { ticketUrl } from "$lib/pwa.js";
+  import { openTickets } from "$lib/ticketViewer.svelte.js";
+  import { lodgingHref } from "$lib/lodgingEntries.js";
   import { invalidateAll } from "$app/navigation";
 
   let { data }: { data: PageData } = $props();
@@ -122,11 +126,18 @@
         </dl>
         {#if parkingText(stay)}<p style="white-space: pre-line">🅿️ {parkingText(stay)}</p>{/if}
         <div class="row">
+          {#each filesOf(data.tickets, { stopId: stay.id }) as f, i (f.id)}
+            {@const all = filesOf(data.tickets, { stopId: stay.id })}
+            <a class="btn ghost" href={ticketUrl(trip.id, f.id)} title={f.filename}
+              onclick={(e) => { if (e.ctrlKey || e.metaKey) return; e.preventDefault(); openTickets(trip.id, all, i, stay.lodging_name || `Unterkunft ${stay.name}`); }}>
+              📄 Bestätigung{#if all.length > 1} {i + 1}{/if}
+            </a>
+          {/each}
           {#if stay.lodging_phone}<a class="btn ghost" href={phoneHref(stay.lodging_phone)}>📞 Anrufen</a>{/if}
           {#if stay.lodging_url}<a class="btn ghost" href={stay.lodging_url} target="_blank" rel="noopener">Buchung öffnen ↗</a>{/if}
         </div>
         {#if !stay.lodging_name && !stay.lodging_address}
-          <p class="muted">Noch keine Unterkunft eingetragen. <a href="/trip/{trip.id}">In der Planung eintragen</a></p>
+          <p class="muted">Noch keine Unterkunft eingetragen. <a href={lodgingHref(trip.id, stay.id)}>Bei den Buchungen eintragen</a></p>
         {/if}
       </section>
     {/if}

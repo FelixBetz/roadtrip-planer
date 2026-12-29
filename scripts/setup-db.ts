@@ -201,6 +201,19 @@ await sql`
 `;
 await sql`CREATE INDEX IF NOT EXISTS trip_booking_files_booking_id ON trip_booking_files (booking_id)`;
 
+// Bestätigungen von Unterkünften (2026-12-29): die Datei hängt am Etappenziel statt an einer Buchung,
+// weil die Unterkunft in trip_stops steht. Genau eins von booking_id und stop_id ist gesetzt.
+await sql`ALTER TABLE trip_booking_files ADD COLUMN IF NOT EXISTS stop_id INTEGER REFERENCES trip_stops(id) ON DELETE CASCADE`;
+await sql`ALTER TABLE trip_booking_files ALTER COLUMN booking_id DROP NOT NULL`;
+await sql`
+    DO $$ BEGIN
+        ALTER TABLE trip_booking_files ADD CONSTRAINT trip_booking_files_one_owner
+            CHECK ((booking_id IS NULL) <> (stop_id IS NULL));
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END $$
+`;
+await sql`CREATE INDEX IF NOT EXISTS trip_booking_files_stop_id ON trip_booking_files (stop_id)`;
+
 // Sicherheit (2026-12-29), siehe README „Sicherheit“.
 // auth_sessions.token enthält seitdem den SHA-256-Hash des Cookies; ältere Sitzungen passen nicht
 // mehr (jeder meldet sich einmal neu an) und fallen mit ihrem Ablaufdatum weg.

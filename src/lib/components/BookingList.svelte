@@ -15,7 +15,8 @@
   import { lodgingNavUrl } from "$lib/gmaps.js";
   import { ticketUrl } from "$lib/pwa.js";
   import { openTickets } from "$lib/ticketViewer.svelte.js";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
+  import { reveal } from "$lib/reveal.js";
   import { lodgingEntries, type LodgingEntry } from "$lib/lodgingEntries.js";
   import { ticketRestores, filesOf } from "$lib/tickets.js";
   import { restoreTickets } from "$lib/ticketRestore.js";
@@ -72,7 +73,10 @@
     openLodging = opening ? l.stop.id : null;
     // fehlt die Unterkunft noch, gleich zum Eintragen
     editLodging = opening && !l.filled ? l.stop.id : null;
+    if (opening) show(`lodging-${l.stop.id}`);
   }
+  /** nach dem Aufklappen oder Umschalten ins Formular zum Eintrag scrollen */
+  const show = (id: string) => tick().then(() => reveal(id));
   const lodgingSub = (l: LodgingEntry) =>
     [`${l.nights} ${l.nights === 1 ? "Nacht" : "Nächte"}`, l.stop.lodging_checkin && `Check-in ab ${l.stop.lodging_checkin}`]
       .filter(Boolean).join(" · ");
@@ -82,7 +86,7 @@
     if (!m) return;
     openLodging = Number(m[1]);
     editLodging = lodging.some((l) => l.stop.id === openLodging && !l.filled) ? openLodging : null;
-    setTimeout(() => document.getElementById(`lodging-${m[1]}`)?.scrollIntoView({ block: "start" }), 50);
+    show(`lodging-${m[1]}`);
   });
   const dayOf = (b: Booking): TripDay | null => days.find((d) => d.dayNumber === bookingDay(stops, b)) ?? null;
   const placeKey = (p: { stop_id: number; day_offset: number }) => `${p.stop_id}:${p.day_offset}`;
@@ -100,6 +104,7 @@
   function toggleBooking(id: number) {
     openId = openId === id ? null : id;
     editId = null;
+    if (openId) show(`booking-${id}`);
   }
   /** Kopf eines Reisetags: Datum groß, „Tag 3 · Florenz“ klein */
   const dayDate = (d: TripDay) => (d.date ? new Date(d.date + "T00:00:00") : null);
@@ -135,7 +140,7 @@
     adding = false;
     openId = b.id;
     editId = b.id;
-    setTimeout(() => document.getElementById(`booking-${b.id}`)?.scrollIntoView({ block: "center" }), 50);
+    show(`booking-${b.id}`);
   }
 
   async function patch(b: Booking, fields: Record<string, unknown>) {
@@ -292,7 +297,7 @@
               <div class="actions">
                 {#if lodgingNavUrl(l.stop)}<a class="nav-btn" href={lodgingNavUrl(l.stop)} target="_blank" rel="noopener">🚘 Navigieren</a>{/if}
                 {#if l.stop.lodging_url}<a class="ext" href={l.stop.lodging_url} target="_blank" rel="noopener">Buchung öffnen ↗</a>{/if}
-                <button type="button" class="edit-btn" disabled={readonly} onclick={() => (editLodging = l.stop.id)}>✏ Bearbeiten</button>
+                <button type="button" class="edit-btn" disabled={readonly} onclick={() => { editLodging = l.stop.id; show(`lodging-${l.stop.id}`); }}>✏ Bearbeiten</button>
               </div>
             </div>
           {/if}
@@ -331,7 +336,7 @@
                   <a class="nav-btn" href={navUrl(b.address, b.lat, b.lon)} target="_blank" rel="noopener">🚘 Navigieren</a>
                 {/if}
                 {#if b.url}<a class="ext" href={b.url} target="_blank" rel="noopener">Buchung öffnen ↗</a>{/if}
-                <button type="button" class="edit-btn" disabled={readonly} onclick={() => (editId = b.id)}>✏ Bearbeiten</button>
+                <button type="button" class="edit-btn" disabled={readonly} onclick={() => { editId = b.id; show(`booking-${b.id}`); }}>✏ Bearbeiten</button>
               </div>
             </div>
           {:else if openId === b.id}
@@ -560,6 +565,7 @@
     gap: 0.35rem;
   }
   .list > li {
+    scroll-margin-top: 0.75rem;
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
     background: var(--surface);

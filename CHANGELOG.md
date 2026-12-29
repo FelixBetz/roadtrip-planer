@@ -131,6 +131,8 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
   „Abbrechen“ oder Anlegen klappt es wieder zu, die neue Buchung steht dann offen in der Liste.
 - 2026-12-29: Buchungsseite: nur noch ein Knopf „+ Buchung“; er klappt die Auswahl „✏️ Von Hand eintragen“ oder
   „✉️ Aus Mail importieren“ auf. Der eigene Knopf „✉ Mail-Import“ entfällt.
+- 2026-12-29: Buchungsseite: eine aufgeklappte Buchung oder Unterkunft (auch im Formular oder per Sprung aus der
+  Planung) wird so gescrollt, dass ihr Kopf oben steht; ist sie schon ganz zu sehen, bleibt die Seite stehen.
 
 ### Behoben
 

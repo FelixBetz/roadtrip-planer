@@ -128,6 +128,8 @@
     max-height: none;
     margin: auto 0 0;
     padding: 0;
+    /* nur .body scrollt; der Rahmen selbst nie (sonst zweite Leiste bei Rundung, z.B. Skalierung 125 %) */
+    overflow: hidden;
     border: none;
     border-radius: var(--radius) var(--radius) 0 0;
     background: var(--surface);
@@ -223,6 +225,8 @@
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
+    /* Sicherung: nie waagerecht scrollen */
+    overflow-x: hidden;
     overscroll-behavior: contain;
     padding: 0.75rem 0.85rem;
   }

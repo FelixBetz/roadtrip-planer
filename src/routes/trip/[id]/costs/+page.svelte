@@ -901,7 +901,8 @@
   }
   .fields {
     display: grid;
-    grid-template-columns: 6.5rem minmax(8rem, 1fr) 9.5rem 9rem;
+    /* Spalten dürfen schmaler werden: im Popup ist weniger Platz als die Wunschbreiten */
+    grid-template-columns: minmax(0, 6.5rem) minmax(8rem, 1fr) minmax(0, 9.5rem) minmax(0, 9rem);
     gap: 0.4rem;
   }
   .fields label {

@@ -159,6 +159,8 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 - 2026-10-08: Routing mit OpenRouteService schlug mit „unerwartete Antwort“ fehl.
 - 2026-12-27: Ein angetippter Adressvorschlag der Unterkunft wurde am Handy vom getippten Text überschrieben.
 - 2026-12-29: Mit Parkplatz sagt die Planung „Route führt bis zum Parkplatz“ statt „bis zur Unterkunft“.
+- 2026-12-29: Popups scrollen nie mehr waagerecht und haben nur noch eine Scrollleiste: die Felder der Ausgabe waren am PC
+  breiter als das Popup, und der Rahmen des Popups konnte bei skalierter Anzeige selbst scrollen.
 - 2026-12-29: Die Zahl der Buchungen zählt die Hotels mit (jedes Etappenziel mit eingetragener Unterkunft):
   „3 Buchungen · 4 Hotels“ auf der Buchungsseite und am Ort in der Planung, die Summe im Badge am Ort. Mit dem
   Filter auf einen Ort passen Zahl und „offen“ zum Gefilterten.

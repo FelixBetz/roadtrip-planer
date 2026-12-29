@@ -40,6 +40,7 @@
     width: min(400px, calc(100vw - 1.5rem));
     margin: auto;
     padding: 0;
+    overflow: hidden auto;
     border: none;
     border-radius: var(--radius);
     background: var(--surface);

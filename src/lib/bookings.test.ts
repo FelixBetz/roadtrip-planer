@@ -186,7 +186,8 @@ test('Rückgängig: Buchungen gelöschter Orte kommen an den wiederhergestellten
     const b = booking(rom.id);
     // vorher: Ulm, Florenz, Rom; Florenz gelöscht, beim Rückgängig neu als 77
     const r = bookingsToRestore([ulm.id, florenz.id, rom.id], [ulm.id, 77, rom.id], [a, b], new Set([ulm.id, rom.id]));
-    assert.deepEqual(r, [{ ...restoreBody(a), stop_id: 77 }]);
+    // from: alte id, damit die Tickets der Buchung mit zurückkommen
+    assert.deepEqual(r, [{ from: a.id, body: { ...restoreBody(a), stop_id: 77 } }]);
     assert.equal(restoreBody(a).planned_date, '2026-07-14');
     assert.equal('id' in restoreBody(a), false);
 });

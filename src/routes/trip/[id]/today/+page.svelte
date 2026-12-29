@@ -96,7 +96,7 @@
     {#if booked.get(day.dayNumber)?.length}
       <section class="card">
         <h2>🎫 Heute gebucht und geplant</h2>
-        <DayBookings tripId={trip.id} bookings={booked.get(day.dayNumber)!} stops={data.stops} startDate={trip.start_date} big onChanged={invalidateAll} />
+        <DayBookings tripId={trip.id} bookings={booked.get(day.dayNumber)!} stops={data.stops} startDate={trip.start_date} tickets={data.tickets} big onChanged={invalidateAll} />
       </section>
     {/if}
 

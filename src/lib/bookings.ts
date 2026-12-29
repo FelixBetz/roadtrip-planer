@@ -259,12 +259,15 @@ export function restoreBody(b: Booking): BookingInput {
  * Nach „Rückgängig“ beim Löschen eines Orts: die Buchungen, die mit ihm gelöscht wurden, an den
  * wiederhergestellten Ort. beforeIds und afterIds sind die Orts-ids vor dem Löschen und nach dem
  * Wiederherstellen, an gleicher Stelle; stillThere = Orte, die beim Rückgängig noch da waren.
+ * from ist die alte id der Buchung (für ihre Tickets).
  */
-export function bookingsToRestore(beforeIds: number[], afterIds: number[], bookings: Booking[], stillThere: Set<number>): BookingInput[] {
+export function bookingsToRestore(
+    beforeIds: number[], afterIds: number[], bookings: Booking[], stillThere: Set<number>,
+): { from: number; body: BookingInput }[] {
     return bookings.flatMap((b) => {
         if (stillThere.has(b.stop_id)) return [];
         const i = beforeIds.indexOf(b.stop_id);
         const to = i >= 0 ? afterIds[i] : undefined;
-        return to === undefined ? [] : [{ ...restoreBody(b), stop_id: to }];
+        return to === undefined ? [] : [{ from: b.id, body: { ...restoreBody(b), stop_id: to } }];
     });
 }

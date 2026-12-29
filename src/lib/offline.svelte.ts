@@ -2,7 +2,7 @@
  * Offline-Zustand der Seite: ohne Netz oder mit einem gespeicherten Stand aus dem Service Worker
  * ist alles nur zum Ansehen. Die Regeln des Caches stehen in pwa.ts.
  */
-import { CACHED_AT, isPersonal } from './pwa.js';
+import { CACHED_AT, isPersonal, TICKETS_CACHE, ticketUrl, staleTickets } from './pwa.js';
 
 /** Älter als das: die Seite kam nicht frisch aus dem Netz, sondern aus dem Cache */
 const STALE_AFTER_MS = 15_000;
@@ -32,6 +32,25 @@ export async function clearPersonalCaches() {
     if (!('caches' in window)) return;
     const names = await caches.keys();
     await Promise.all(names.filter(isPersonal).map((n) => caches.delete(n)));
+}
+
+/**
+ * Tickets einer Reise für unterwegs ohne Netz ablegen (über den Service Worker, der sie aufhebt)
+ * und gelöschte Tickets aus dem Cache nehmen. Fehler stören nicht: dann eben beim nächsten Öffnen.
+ */
+export async function keepTickets(tripId: number, fileIds: number[]) {
+    if (!('caches' in window) || !navigator.serviceWorker?.controller || !navigator.onLine) return;
+    try {
+        const cache = await caches.open(TICKETS_CACHE);
+        const cached = (await cache.keys()).map((r) => r.url);
+        await Promise.all(staleTickets(cached, tripId, fileIds).map((u) => cache.delete(u)));
+        for (const id of fileIds) {
+            const url = ticketUrl(tripId, id);
+            if (!(await cache.match(url))) await fetch(url).then((r) => r.body?.cancel());
+        }
+    } catch {
+        // offline oder Speicher voll: nicht schlimm
+    }
 }
 
 /**

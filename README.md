@@ -83,10 +83,18 @@ Optional: kostenlosen Key auf <https://openchargemap.org> holen (Konto anlegen �
 `OCM_API_KEY` eintragen. Dann kann man auf der Karte Ladestationen für E-Autos entlang der Route
 einblenden (bis 2 km neben der Strecke, wahlweise nur Schnelllader ab 50 kW).
 
+### Tickets (Vercel Blob)
+
+Optional: Tickets (PDF, JPG, PNG bis 10 MB) an Buchungen hängen. Dazu in Vercel unter Storage einen
+Blob-Store mit Zugriff **privat** anlegen und mit dem Projekt verbinden; Vercel setzt dann
+`BLOB_READ_WRITE_TOKEN`. Für lokal den Wert in `.env` eintragen. Ohne Token läuft die App normal, nur
+ohne Tickets. `CRON_SECRET` schützt den täglichen Aufräumlauf (`vercel.json`), der Dateien ohne
+Buchung nach 24 Stunden löscht. Hintergrund in [docs/buchungen.md](docs/buchungen.md).
+
 ## Deployment (Vercel)
 
 Wie beim Routenplaner: Repo in Vercel importieren und die Umgebungsvariablen `DATABASE_URL` und
-`ORS_API_KEY` setzen (optional `OCM_API_KEY`). `@sveltejs/adapter-vercel` ist bereits konfiguriert.
+`ORS_API_KEY` setzen (optional `OCM_API_KEY`, für Tickets `BLOB_READ_WRITE_TOKEN` und `CRON_SECRET`). `@sveltejs/adapter-vercel` ist bereits konfiguriert.
 
 ## Projektstruktur
 

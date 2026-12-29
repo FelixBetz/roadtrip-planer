@@ -2,8 +2,8 @@
 
 # Plan: Buchungen (Events, Tickets)
 
-Stand 2026-12-29, mit Felix abgestimmt. Stufe 1 und Stufe 2 sind umgesetzt;
-Stufe 3 (Tickets) fehlt noch.
+Stand 2026-12-29, mit Felix abgestimmt. Stufe 1 und Stufe 2 sind umgesetzt; Stufe 3 (Tickets) ist
+gebaut und wartet auf den Blob-Store in Vercel.
 
 ## Ziel
 Museen, Führungen, Konzerte, Fähren, Restaurants usw. an der Reise festhalten, damit man unterwegs Uhrzeit, Buchungsnummer und Ticket sofort parat hat, auch offline. Grundsatz: Bedienbarkeit vor Aussehen.
@@ -32,13 +32,21 @@ Der Tag wird wie heute aus Startdatum, Etappen und Ruhetagen berechnet (`plan.ts
 ## Tickets (Vercel Blob, privat)
 - Privater Blob-Store, Upload per Client-Upload (keine Transferkosten). Erlaubt: PDF, PNG, JPG, max. 10 MB pro Datei.
 - Ausliefern nur über eine eigene Route, die prüft, ob die Person Mitglied der Reise ist. Keine öffentlichen URLs.
-- Löschen der Buchung oder Reise löscht auch die Blobs.
+- Ein Ticket löschen löscht Zeile und Blob sofort. Alle anderen Wege (Buchung, Ort, Reise, Konto) löschen nur die
+  Zeilen; ein täglicher Aufräumlauf (Vercel Cron, `CRON_SECRET`) löscht Blobs ohne Zeile, die älter als 24 Stunden
+  sind. So bringt „Rückgängig“ die Tickets einer gelöschten Buchung mit zurück.
+- Grenzen: 10 MB je Datei, 5 Tickets je Buchung, 100 MB je Reise, 200 MB je Besitzer (jeder kann sich registrieren).
+- Ablauf: Der Server gibt ein Upload-Token für genau einen Pfad `trips/<Reise>/bookings/<Buchung>/<uuid>-<Name>`,
+  Typ und Größe (10 Minuten gültig). Nach dem Upload meldet das Gerät die Datei; der Server prüft sie im Speicher
+  (`head`) und trägt sie erst dann ein.
 - Hobby-Grenze 1 GB (etwa 5.000 Tickets). Bei Überschreitung ist Blob 30 Tage gesperrt; die App zeigt dann einen klaren Hinweis.
-- Neue Umgebungsvariable `BLOB_READ_WRITE_TOKEN` (Vercel: Storage → Blob anlegen und mit dem Projekt verbinden).
+- Neue Umgebungsvariablen `BLOB_READ_WRITE_TOKEN` (Vercel: Storage → Blob anlegen und mit dem Projekt verbinden)
+  und `CRON_SECRET`. Ohne Token läuft die App ohne Tickets.
 - Hängt am Sicherheitskonzept (Zugriffsschutz), wird dort mit besprochen.
 
 ## Offline
-- Beim Öffnen einer Reise legt der Service Worker alle Tickets dieser Reise auf dem Gerät ab (wie die übrigen Reisedaten).
+- Beim Öffnen einer Reise legt der Service Worker alle Tickets dieser Reise auf dem Gerät ab (Cache `tickets-v1`,
+  beim Abmelden geleert wie die übrigen Reisedaten).
 - In „Heute“ öffnet ein Tipp aufs Ticket die Datei, auch im Flugmodus.
 
 ## Wo Buchungen auftauchen

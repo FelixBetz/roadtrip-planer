@@ -57,6 +57,9 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
   eines Orts stellen sie wieder her.
 - 2026-12-29: Gebuchte Buchungen stehen im Kalender-Export: mit Uhrzeit als Termin (ohne Ende eine Stunde),
   ohne Uhrzeit ganztägig, mit Buchungsnummer, Personen, Link und Notiz.
+- 2026-12-29: Tickets an Buchungen (PDF, JPG, PNG bis 10 MB, privat bei Vercel Blob): hochladen oder am Handy
+  fotografieren, in der Tagesübersicht und in „Heute“ mit „Ticket öffnen“, auch offline. Ein täglicher
+  Aufräumlauf löscht Dateien ohne Buchung nach 24 Stunden.
 - 2026-12-29: Parken und ZTL bei der Unterkunft: Art des Parkplatzes, Kosten pro Nacht, eigene Parkadresse (Route und
   „Navigieren“ führen dann dorthin) und Notiz; ZTL-Hinweis für Etappenziele in Italien, „Kennzeichen noch nicht
   gemeldet“ unter „Was fehlt noch?“. Braucht neue Spalten (`npm run setup-db`).

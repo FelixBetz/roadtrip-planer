@@ -19,7 +19,9 @@
   import { restoreStops } from "$lib/undo.js";
   import BookingList from "$lib/components/BookingList.svelte";
   import { bookingsToRestore } from "$lib/bookings.js";
-  import type { Booking } from "$lib/types.js";
+  import { ticketRestores } from "$lib/tickets.js";
+  import { restoreTickets } from "$lib/ticketRestore.js";
+  import type { Booking, BookingFile } from "$lib/types.js";
 
   let { data }: { data: PageData } = $props();
 
@@ -30,6 +32,7 @@
   let trip = $state<Trip>(initial.trip);
   let stops = $state<Stop[]>(initial.stops);
   let bookings = $state<Booking[]>(initial.bookings);
+  let tickets = $state<BookingFile[]>(initial.tickets);
   let route = $state<RouteData | null>(initial.route);
   let routeError = $state<string | null>(initial.routeError);
   let busy = $state(false);
@@ -63,6 +66,7 @@
     routeError: string | null;
     /** fehlt in der Antwort auf das Speichern der Ortsliste */
     bookings?: Booking[];
+    tickets?: BookingFile[];
   }
 
   /** Zählt eigene Änderungen, damit eine ältere Abgleich-Antwort sie nicht überschreibt */
@@ -74,6 +78,8 @@
     // Buchungen gelöschter Orte löscht der Server mit
     const ids = new Set(stops.map((x) => x.id));
     bookings = (s.bookings ?? bookings).filter((b) => ids.has(b.stop_id));
+    const bids = new Set(bookings.map((b) => b.id));
+    tickets = (s.tickets ?? tickets).filter((f) => bids.has(f.booking_id));
     route = s.route;
     routeError = s.routeError;
     if (selectedId !== null && !stops.some((x) => x.id === selectedId)) selectedId = null;
@@ -207,21 +213,29 @@
   async function saveWithUndo(list: StopDraft[], selectIndex: number | null, text: string) {
     const before = currentDrafts();
     const bookingsBefore = bookings;
+    const ticketsBefore = tickets;
     if (!(await saveStops(list, selectIndex))) return;
     offerUndo(text, async () => {
       const stillThere = new Set(stops.map((s) => s.id));
       if (!(await saveStops(restoreStops(before, stillThere), null))) return;
       // Buchungen gelöschter Orte an den wiederhergestellten Ort, mit dem Datum beim Buchen
       const lost = bookingsToRestore(before.map((d) => d.id!), stops.map((s) => s.id), bookingsBefore, stillThere);
-      for (const body of lost) {
+      for (const { from, body } of lost) {
         try {
           const res = await fetch(`/api/trips/${trip.id}/bookings`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body),
           });
-          if (res.ok) bookingSaved(await res.json());
-          else saveError = `Buchung „${body.title}“ konnte nicht wiederhergestellt werden.`;
+          if (!res.ok) {
+            saveError = `Buchung „${body.title}“ konnte nicht wiederhergestellt werden.`;
+            continue;
+          }
+          const nb = (await res.json()) as Booking;
+          bookingSaved(nb);
+          const { added, lost: gone } = await restoreTickets(trip.id, nb.id, ticketRestores(ticketsBefore, from));
+          added.forEach(ticketAdded);
+          if (gone) saveError = `${gone} Ticket(s) von „${body.title}“ konnten nicht wiederhergestellt werden.`;
         } catch {
           saveError = `Buchung „${body.title}“ konnte nicht wiederhergestellt werden: keine Verbindung.`;
         }
@@ -240,6 +254,17 @@
   function bookingRemoved(id: number) {
     localSeq++;
     bookings = bookings.filter((x) => x.id !== id);
+    tickets = tickets.filter((f) => f.booking_id !== id);
+  }
+
+  function ticketAdded(f: BookingFile) {
+    localSeq++;
+    tickets = [...tickets.filter((x) => x.id !== f.id), f];
+  }
+
+  function ticketRemoved(id: number) {
+    localSeq++;
+    tickets = tickets.filter((x) => x.id !== id);
   }
 
   const bookingsAt = (stopId: number) => bookings.filter((b) => b.stop_id === stopId);
@@ -1069,6 +1094,10 @@
                     startDate={trip.start_date}
                     bookings={bookingsAt(s.id)}
                     readonly={isReadonly()}
+                    {tickets}
+                    ticketsOn={data.ticketsOn}
+                    onTicketAdded={ticketAdded}
+                    onTicketRemoved={ticketRemoved}
                     onSaved={bookingSaved}
                     onRemoved={bookingRemoved}
                     onError={(t) => (saveError = t)}

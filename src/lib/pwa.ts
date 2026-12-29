@@ -5,14 +5,17 @@
  * - Seiten und ihre Daten (__data.json) immer zuerst aus dem Netz; ohne Netz der letzte Stand
  *   aus "pages-<version>".
  * - Kartenkacheln, die schon angesehen wurden, in "tiles-v1" (begrenzt, nichts vorab).
+ * - Tickets in "tickets-v1": beim Öffnen einer Reise vorab geladen, danach zuerst aus dem Cache
+ *   (ein Ticket ändert sich nie, ein neues bekommt eine neue Nummer).
  * - Schreibzugriffe gehen immer ans Netz; ohne Netz eine klare Fehlermeldung.
  */
 
-export type Kind = 'page' | 'data' | 'tile' | 'write' | null;
+export type Kind = 'page' | 'data' | 'tile' | 'ticket' | 'write' | null;
 
 export const APP_CACHE = 'app-';
 export const PAGES_CACHE = 'pages-';
 export const TILES_CACHE = 'tiles-v1';
+export const TICKETS_CACHE = 'tickets-v1';
 export const MAX_TILES = 400;
 export const TILE_MAX_AGE_MS = 7 * 24 * 3600_000;
 /** Ohne Antwort in dieser Zeit (schlechtes Netz) zeigt die Seite den gespeicherten Stand */
@@ -22,12 +25,24 @@ export const CACHED_AT = 'x-cached-at';
 
 const TILE_HOST = /(^|\.)tile\.openstreetmap\.org$/;
 const NOT_KEPT = ['/login', '/register', '/logout'];
+const TICKET_PATH = /^\/api\/trips\/\d+\/files\/\d+$/;
+
+/** Adresse, unter der ein Ticket angesehen (und offline aufgehoben) wird */
+export const ticketUrl = (tripId: number, fileId: number) => `/api/trips/${tripId}/files/${fileId}`;
+
+/** Gespeicherte Tickets dieser Reise, die es nicht mehr gibt (Adressen wie im Cache) */
+export function staleTickets(cachedUrls: string[], tripId: number, fileIds: number[]): string[] {
+    const keep = new Set(fileIds.map((id) => ticketUrl(tripId, id)));
+    const prefix = `/api/trips/${tripId}/files/`;
+    return cachedUrls.filter((u) => { const p = new URL(u, 'http://x').pathname; return p.startsWith(prefix) && !keep.has(p); });
+}
 
 export function classify(method: string, mode: string, url: URL, origin: string): Kind {
     if (method !== 'GET') return url.origin === origin ? 'write' : null;
     if (TILE_HOST.test(url.hostname)) return 'tile';
     if (url.origin !== origin) return null;
     if (url.pathname.endsWith('/__data.json')) return 'data';
+    if (TICKET_PATH.test(url.pathname)) return 'ticket';
     if (url.pathname.includes('/export/')) return null; // Downloads (Kalender, GPX) nicht aufheben
     if (mode === 'navigate') return 'page';
     return null;

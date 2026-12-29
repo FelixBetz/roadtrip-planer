@@ -196,7 +196,7 @@
     <section class="orphans">
       <h2>🎫 Buchungen ohne Tag im Plan</h2>
       <p>Diese Tage gibt es nach einer Änderung (z.B. weniger Erkundungstage) nicht mehr. In der Planung beim Ort einen anderen Tag wählen.</p>
-      <DayBookings tripId={trip.id} bookings={booked.orphans} {stops} startDate={trip.start_date} onChanged={invalidateAll} />
+      <DayBookings tripId={trip.id} bookings={booked.orphans} {stops} startDate={trip.start_date} tickets={data.tickets} onChanged={invalidateAll} />
     </section>
   {/if}
 
@@ -305,6 +305,7 @@
             bookings={booked.byDay.get(day.dayNumber) ?? []}
             {stops}
             startDate={trip.start_date}
+            tickets={data.tickets}
             hideContact={!!printOpts && !printOpts.contact}
             hidePrices={!!printOpts && !printOpts.prices}
             hideNotes={!!printOpts && !printOpts.notes}
@@ -328,6 +329,7 @@
             bookings={booked.byDay.get(day.dayNumber) ?? []}
             {stops}
             startDate={trip.start_date}
+            tickets={data.tickets}
             hideContact={!!printOpts && !printOpts.contact}
             hidePrices={!!printOpts && !printOpts.prices}
             hideNotes={!!printOpts && !printOpts.notes}

@@ -3,7 +3,8 @@
    * Buchungen eines Tags (Tagesübersicht, „Heute“, Druck): nach Uhrzeit, mit Status, Buchungsnummer,
    * Link, Navi zur eigenen Adresse und der Warnung, wenn sich der Tag seit dem Buchen verschoben hat.
    */
-  import type { Booking, Stop } from "$lib/types.js";
+  import type { Booking, BookingFile, Stop } from "$lib/types.js";
+  import { ticketUrl } from "$lib/pwa.js";
   import { BOOKING_KIND_ICON, BOOKING_STATUS_LABEL, shiftedBookings, shortDate } from "$lib/bookings.js";
   import { navUrl } from "$lib/gmaps.js";
   import { fmtEuro } from "$lib/tolls.js";
@@ -15,6 +16,8 @@
     bookings: Booking[];
     stops: Stop[];
     startDate: string;
+    /** Tickets der Reise: je Buchung ein Knopf „Ticket öffnen“ (geht auch offline, wenn vorab geladen) */
+    tickets?: BookingFile[];
     /** großer Navi-Knopf wie in „Heute“ */
     big?: boolean;
     /** beim Drucken ausblenden (Auswahl im Druckdialog) */
@@ -24,9 +27,10 @@
     /** nach „Datum übernehmen“: Stand neu laden */
     onChanged?: () => void;
   }
-  let { tripId, bookings, stops, startDate, big = false, hideContact = false, hidePrices = false, hideNotes = false, onChanged }: Props = $props();
+  let { tripId, bookings, stops, startDate, tickets = [], big = false, hideContact = false, hidePrices = false, hideNotes = false, onChanged }: Props = $props();
 
   const shifted = $derived(new Map(shiftedBookings(bookings, stops, startDate).map((x) => [x.booking.id, x])));
+  const ticketsOf = (id: number) => tickets.filter((f) => f.booking_id === id);
   const placeOf = (b: Booking) => stops.find((s) => s.id === b.stop_id)?.name ?? "";
   let error = $state<string | null>(null);
 
@@ -64,8 +68,13 @@
           {#if b.address}<span class="addr">{b.address}</span>{/if}
         </div>
         {#if b.notes}<p class="notes">{b.notes}</p>{/if}
-        {#if nav || b.url}
+        {#if nav || b.url || ticketsOf(b.id).length}
           <div class="links no-print">
+            {#each ticketsOf(b.id) as f, i (f.id)}
+              <a class="ticket-btn" class:big href={ticketUrl(tripId, f.id)} target="_blank" rel="noopener" title={f.filename}>
+                🎟 Ticket öffnen{#if ticketsOf(b.id).length > 1} {i + 1}{/if}
+              </a>
+            {/each}
             {#if nav}<a class="nav-btn" class:big href={nav} target="_blank" rel="noopener">🚘 Navigieren</a>{/if}
             {#if b.url}<a class="ext" href={b.url} target="_blank" rel="noopener">Buchung öffnen ↗</a>{/if}
           </div>
@@ -181,7 +190,17 @@
     padding: 0.35rem 0.8rem;
     text-decoration: none;
   }
-  .nav-btn.big {
+  .ticket-btn {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--on-accent);
+    background: var(--accent);
+    border-radius: 999px;
+    padding: 0.35rem 0.8rem;
+    text-decoration: none;
+  }
+  .nav-btn.big,
+  .ticket-btn.big {
     font-size: 1rem;
     padding: 0.6rem 1.1rem;
   }

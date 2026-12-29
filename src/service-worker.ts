@@ -8,7 +8,7 @@
  */
 import { build, files, version } from '$service-worker';
 import {
-    APP_CACHE, PAGES_CACHE, TILES_CACHE, MAX_TILES, TILE_MAX_AGE_MS, NETWORK_TIMEOUT_MS, CACHED_AT,
+    APP_CACHE, PAGES_CACHE, TILES_CACHE, TICKETS_CACHE, MAX_TILES, TILE_MAX_AGE_MS, NETWORK_TIMEOUT_MS, CACHED_AT,
     classify, isCacheablePage, isCompleteData, refreshesAfterWrite,
 } from '$lib/pwa.js';
 
@@ -28,7 +28,7 @@ sw.addEventListener('install', (event) => {
 sw.addEventListener('activate', (event) => {
     event.waitUntil((async () => {
         for (const name of await caches.keys()) {
-            if (name !== APP && name !== PAGES && name !== TILES_CACHE) await caches.delete(name);
+            if (name !== APP && name !== PAGES && name !== TILES_CACHE && name !== TICKETS_CACHE) await caches.delete(name);
         }
         await sw.clients.claim();
     })());
@@ -48,6 +48,9 @@ sw.addEventListener('fetch', (event) => {
             break;
         case 'tile':
             event.respondWith(tile(request, url));
+            break;
+        case 'ticket':
+            event.respondWith(ticket(request, url));
             break;
         case 'write':
             event.respondWith(write(event, url));
@@ -118,6 +121,16 @@ async function tile(request: Request, url: URL): Promise<Response> {
     } catch {
         return hit ?? Response.error();
     }
+}
+
+/** Tickets: zuerst aus dem Cache (sie ändern sich nie), sonst aus dem Netz und aufheben */
+async function ticket(request: Request, url: URL): Promise<Response> {
+    const cache = await caches.open(TICKETS_CACHE);
+    const hit = await cache.match(url.pathname);
+    if (hit) return hit;
+    const res = await fetch(request);
+    if (res.ok && res.status === 200 && !res.redirected) await store(TICKETS_CACHE, url.pathname, res.clone());
+    return res;
 }
 
 async function trimTiles(cache: Cache): Promise<void> {

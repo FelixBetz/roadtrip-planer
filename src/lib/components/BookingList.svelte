@@ -3,7 +3,10 @@
    * Buchungen eines Orts in der Planung: schnell anlegen (Name und Tag), antippen zum Bearbeiten.
    * Jedes Feld speichert beim Verlassen; Löschen bietet kurz „Rückgängig“ an.
    */
-  import type { Booking, BookingKind, BookingStatus, GeocodeResult, Stop } from "$lib/types.js";
+  import type { Booking, BookingFile, BookingKind, BookingStatus, GeocodeResult, Stop } from "$lib/types.js";
+  import TicketFiles from "./TicketFiles.svelte";
+  import { ticketRestores } from "$lib/tickets.js";
+  import { restoreTickets } from "$lib/ticketRestore.js";
   import {
     BOOKING_KINDS, BOOKING_KIND_LABEL, BOOKING_KIND_ICON, BOOKING_STATUSES, BOOKING_STATUS_LABEL,
     dayChoices, restoreBody, shiftedBookings, shortDate,
@@ -20,12 +23,22 @@
     /** Buchungen dieses Orts */
     bookings: Booking[];
     readonly?: boolean;
+    /** Tickets der Reise (oder nur dieser Buchungen) */
+    tickets?: BookingFile[];
+    /** gibt es einen Ticket-Speicher (BLOB_READ_WRITE_TOKEN)? */
+    ticketsOn?: boolean;
+    onTicketAdded?: (f: BookingFile) => void;
+    onTicketRemoved?: (id: number) => void;
     /** gespeicherte Buchung (neu oder geändert) */
     onSaved: (b: Booking) => void;
     onRemoved: (id: number) => void;
     onError: (text: string) => void;
   }
-  let { tripId, stop, stops, startDate, bookings, readonly = false, onSaved, onRemoved, onError }: Props = $props();
+  let {
+    tripId, stop, stops, startDate, bookings, readonly = false, tickets = [], ticketsOn = false,
+    onTicketAdded = () => {}, onTicketRemoved = () => {}, onSaved, onRemoved, onError,
+  }: Props = $props();
+  const ticketsOf = (id: number) => tickets.filter((f) => f.booking_id === id);
 
   const choices = $derived(dayChoices(stops, startDate, stop.id));
   const dayLabel = (offset: number) => choices.find((c) => c.offset === offset)?.label ?? `Tag nicht mehr im Plan`;
@@ -74,12 +87,19 @@
   }
 
   async function remove(b: Booking) {
+    const files = ticketRestores(tickets, b.id);
     const res = await call("DELETE", `/${b.id}`);
     if (!res) return;
     onRemoved(b.id);
     offerUndo(`„${b.title}“ gelöscht`, async () => {
       const again = await call("POST", "", restoreBody(b));
-      if (again) onSaved((await again.json()) as Booking);
+      if (!again) return;
+      const nb = (await again.json()) as Booking;
+      onSaved(nb);
+      // Tickets kommen mit, solange der Aufräumlauf sie nicht gelöscht hat
+      const { added, lost } = await restoreTickets(tripId, nb.id, files);
+      added.forEach(onTicketAdded);
+      if (lost) onError(`${lost} Ticket(s) von „${b.title}“ konnten nicht wiederhergestellt werden.`);
     });
   }
 
@@ -151,6 +171,7 @@
                 {dayLabel(b.day_offset)}{#if b.start_time}{" · "}{b.start_time}{#if b.end_time}–{b.end_time}{/if}{/if}
               </small>
             </span>
+            {#if ticketsOf(b.id).length}<span class="tix" title="Tickets">📎 {ticketsOf(b.id).length}</span>{/if}
             <span class="status s-{b.status}">{BOOKING_STATUS_LABEL[b.status]}</span>
           </button>
           {#if sh}
@@ -244,6 +265,11 @@
                 Notiz
                 <textarea rows="3" value={b.notes} onchange={(e) => patch(b, { notes: e.currentTarget.value })}></textarea>
               </label>
+              {#if ticketsOn}
+                <TicketFiles {tripId} booking={b} tickets={ticketsOf(b.id)} {readonly} onAdded={onTicketAdded} onRemoved={onTicketRemoved} />
+              {:else}
+                <p class="no-tickets">Tickets hochladen ist auf diesem Server nicht eingerichtet.</p>
+              {/if}
               <div class="actions">
                 {#if navUrl(b.address, b.lat, b.lon)}
                   <a class="nav-btn" href={navUrl(b.address, b.lat, b.lon)} target="_blank" rel="noopener">🚘 Navigieren</a>
@@ -333,6 +359,16 @@
   .what small {
     color: var(--muted);
     font-size: 0.78rem;
+  }
+  .tix {
+    font-size: 0.75rem;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .no-tickets {
+    margin: 0;
+    font-size: 0.75rem;
+    color: var(--muted);
   }
   .status {
     font-size: 0.72rem;

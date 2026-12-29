@@ -1,6 +1,6 @@
 import { neon } from '@neondatabase/serverless';
 import { DATABASE_URL } from '$env/static/private';
-import type { User, Trip, NewTrip, Stop, StopInput, RouteData, TripMember, Booking } from './types.js';
+import type { User, Trip, NewTrip, Stop, StopInput, RouteData, TripMember, Booking, BookingFile } from './types.js';
 import type { BookingInput } from './bookings.js';
 import type { Person, Expense, ExpenseShare } from './costs.js';
 import { allowedRestoreIds } from './undo.js';
@@ -528,4 +528,91 @@ export async function deleteBooking(tripId: number, id: number, userId: number):
         sql`DELETE FROM trip_bookings WHERE id = ${id} AND trip_id = ${tripId} RETURNING id`,
     ]);
     return (rows as unknown[]).length > 0;
+}
+
+// -- Tickets (Dateien einer Buchung; die Datei selbst liegt im privaten Blob-Speicher) --------
+
+/** Alle Tickets der Buchungen einer Reise, älteste zuerst */
+export async function getBookingFiles(tripId: number): Promise<BookingFile[]> {
+    return await sql`
+        SELECT f.* FROM trip_booking_files f JOIN trip_bookings b ON b.id = f.booking_id
+        WHERE b.trip_id = ${tripId}
+        ORDER BY f.id
+    ` as BookingFile[];
+}
+
+/** Ein Ticket, nur wenn es zu einer Buchung dieser Reise gehört */
+export async function getBookingFile(tripId: number, fileId: number): Promise<BookingFile | null> {
+    const rows = await sql`
+        SELECT f.* FROM trip_booking_files f JOIN trip_bookings b ON b.id = f.booking_id
+        WHERE f.id = ${fileId} AND b.trip_id = ${tripId}
+    ` as BookingFile[];
+    return rows[0] ?? null;
+}
+
+/** Belegung für die Kontingente: Dateien der Buchung, Bytes der Reise und aller Reisen ihres Besitzers */
+export async function getTicketUsage(tripId: number, bookingId: number): Promise<{ bookingFiles: number; tripBytes: number; ownerBytes: number }> {
+    const rows = await sql`
+        SELECT
+            (SELECT COUNT(*) FROM trip_booking_files WHERE booking_id = ${bookingId})::INTEGER AS "bookingFiles",
+            (SELECT COALESCE(SUM(f.size_bytes), 0) FROM trip_booking_files f JOIN trip_bookings b ON b.id = f.booking_id
+             WHERE b.trip_id = ${tripId})::BIGINT AS "tripBytes",
+            (SELECT COALESCE(SUM(f.size_bytes), 0) FROM trip_booking_files f JOIN trip_bookings b ON b.id = f.booking_id
+             JOIN trips t ON t.id = b.trip_id
+             WHERE t.user_id = (SELECT user_id FROM trips WHERE id = ${tripId}))::BIGINT AS "ownerBytes"
+    `;
+    const r = rows[0] as Record<string, unknown>;
+    return { bookingFiles: Number(r.bookingFiles), tripBytes: Number(r.tripBytes), ownerBytes: Number(r.ownerBytes) };
+}
+
+/** Wird ein Blob schon von einem Ticket verwendet? */
+export async function isBlobPathUsed(blobPath: string): Promise<boolean> {
+    const rows = await sql`SELECT 1 FROM trip_booking_files WHERE blob_path = ${blobPath}`;
+    return rows.length > 0;
+}
+
+/** Ticket eintragen. null = die Buchung gehört nicht (mehr) zur Reise oder der Blob ist schon eingetragen. */
+export async function addBookingFile(
+    tripId: number, bookingId: number, f: Pick<BookingFile, 'blob_path' | 'filename' | 'mime' | 'size_bytes'>, userId: number,
+): Promise<BookingFile | null> {
+    const [, rows] = await sql.transaction([
+        sql`
+            UPDATE trips SET version = version + 1, updated_by = ${userId}, updated_at = NOW()::TEXT
+            WHERE id = ${tripId}
+              AND EXISTS (SELECT 1 FROM trip_bookings WHERE id = ${bookingId} AND trip_id = ${tripId})
+              AND NOT EXISTS (SELECT 1 FROM trip_booking_files WHERE blob_path = ${f.blob_path})
+        `,
+        sql`
+            INSERT INTO trip_booking_files (booking_id, blob_path, filename, mime, size_bytes)
+            SELECT ${bookingId}::INTEGER, ${f.blob_path}, ${f.filename}, ${f.mime}, ${f.size_bytes}::INTEGER
+            WHERE EXISTS (SELECT 1 FROM trip_bookings WHERE id = ${bookingId} AND trip_id = ${tripId})
+              AND NOT EXISTS (SELECT 1 FROM trip_booking_files WHERE blob_path = ${f.blob_path})
+            RETURNING *
+        `,
+    ]);
+    return (rows as BookingFile[])[0] ?? null;
+}
+
+/** Ticket löschen; liefert den Pfad des Blobs (zum Löschen im Speicher) oder null, wenn es das Ticket nicht gab */
+export async function deleteBookingFile(tripId: number, fileId: number, userId: number): Promise<string | null> {
+    const [, rows] = await sql.transaction([
+        sql`
+            UPDATE trips SET version = version + 1, updated_by = ${userId}, updated_at = NOW()::TEXT
+            WHERE id = ${tripId} AND EXISTS (
+                SELECT 1 FROM trip_booking_files f JOIN trip_bookings b ON b.id = f.booking_id
+                WHERE f.id = ${fileId} AND b.trip_id = ${tripId})
+        `,
+        sql`
+            DELETE FROM trip_booking_files f USING trip_bookings b
+            WHERE f.id = ${fileId} AND b.id = f.booking_id AND b.trip_id = ${tripId}
+            RETURNING f.blob_path
+        `,
+    ]);
+    return ((rows as { blob_path: string }[])[0])?.blob_path ?? null;
+}
+
+/** Alle eingetragenen Blob-Pfade (für den Aufräumlauf) */
+export async function getAllBlobPaths(): Promise<Set<string>> {
+    const rows = await sql`SELECT blob_path FROM trip_booking_files` as { blob_path: string }[];
+    return new Set(rows.map((r) => r.blob_path));
 }

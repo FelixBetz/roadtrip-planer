@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { classify, isCacheablePage, isCompleteData, refreshesAfterWrite, isPersonal } from './pwa.js';
+import { classify, isCacheablePage, isCompleteData, refreshesAfterWrite, isPersonal, TICKETS_CACHE, ticketUrl, staleTickets } from './pwa.js';
 
 const u = (path: string) => new URL(path, 'https://app.example');
 const ORIGIN = 'https://app.example';
@@ -55,4 +55,18 @@ test('every cache except the app files holds personal data', () => {
     assert.equal(isPersonal('pages-123'), true);
     assert.equal(isPersonal('tiles-v1'), true);
     assert.equal(isPersonal('app-123'), false);
+});
+
+test('Tickets: eigener Cache, der beim Abmelden mit geleert wird; nur die Adresse eines Tickets', () => {
+    assert.equal(classify('GET', 'navigate', u('/api/trips/5/files/12'), ORIGIN), 'ticket');
+    assert.equal(classify('GET', 'cors', u('/api/trips/5/files/12'), ORIGIN), 'ticket');
+    assert.equal(classify('DELETE', 'cors', u('/api/trips/5/files/12'), ORIGIN), 'write');
+    assert.equal(classify('GET', 'cors', u('/api/trips/5/files/12/x'), ORIGIN), null);
+    assert.equal(isPersonal(TICKETS_CACHE), true);
+    assert.equal(ticketUrl(5, 12), '/api/trips/5/files/12');
+});
+
+test('Tickets einer Reise, die es nicht mehr gibt, fliegen aus dem Cache', () => {
+    const cached = ['https://app.example/api/trips/5/files/1', 'https://app.example/api/trips/5/files/2', 'https://app.example/api/trips/6/files/3'];
+    assert.deepEqual(staleTickets(cached, 5, [2, 4]), ['https://app.example/api/trips/5/files/1']);
 });

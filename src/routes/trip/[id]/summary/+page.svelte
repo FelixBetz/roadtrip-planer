@@ -1,7 +1,7 @@
 <script lang="ts">
   import BetaBadge from "$lib/components/BetaBadge.svelte";
   import type { PageData } from "./$types.js";
-  import { buildPlan, fmtKm, fmtDuration, fmtDate } from "$lib/plan.js";
+  import { buildPlan, fmtKm, fmtDuration, fmtDate, fmtDayDate, isToday } from "$lib/plan.js";
   import { SESSION_COLORS } from "$lib/colors.js";
   import { estimateTolls, tollsForLegs, fmtEuro, COUNTRY_NAME, TOLL_RULES, TOLL_SOURCES } from "$lib/tolls.js";
   import RouteStrip from "$lib/components/RouteStrip.svelte";
@@ -207,8 +207,8 @@
         {@const startNotes = day.from === stops[0] ? day.from.notes : ""}
         <article class="day" class:print-skip={skipDay(day.dayNumber)} style="--c:{color(day.colorIndex)}">
           <div class="day-head">
+            {#if day.date}<span class="day-date">{fmtDayDate(day.date)}</span>{#if isToday(day.date)}<span class="today-tag">Heute</span>{/if}{/if}
             <span class="day-no">Tag {day.dayNumber}</span>
-            {#if day.date}<span class="day-date">{fmtDate(day.date)}</span>{/if}
             <span class="day-route">{day.from.name} → {isFinal ? "🏁" : "🏨"} {day.to.name}</span>
             {#if !isFinal}
               {@const n = nights(day.to)}
@@ -315,8 +315,8 @@
       {:else}
         <article class="day rest" class:print-skip={skipDay(day.dayNumber)}>
           <div class="day-head">
+            {#if day.date}<span class="day-date">{fmtDayDate(day.date)}</span>{#if isToday(day.date)}<span class="today-tag">Heute</span>{/if}{/if}
             <span class="day-no">Tag {day.dayNumber}</span>
-            {#if day.date}<span class="day-date">{fmtDate(day.date)}</span>{/if}
             <span class="day-route">🏛️ Erkundungstag in {day.at.name}{#if day.restCount > 1} ({day.restIndex}/{day.restCount}){/if}</span>
           </div>
           {#if day.at.rest_notes && day.restIndex === 1}
@@ -671,14 +671,24 @@
     align-items: baseline;
     gap: 0.2rem 0.75rem;
   }
-  .day-no {
-    font-weight: 800;
-    min-width: 3.6rem;
-  }
   .day-date {
+    font-size: 1.1rem;
+    font-weight: 800;
+    color: var(--heading);
+    min-width: 8.5rem;
+  }
+  .day-no {
     font-size: 0.85rem;
     color: var(--muted);
-    min-width: 5.5rem;
+    min-width: 3rem;
+  }
+  .today-tag {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--link);
+    background: var(--accent-soft);
+    border-radius: 999px;
+    padding: 0.05rem 0.5rem;
   }
   .day-route {
     font-weight: 600;
@@ -905,7 +915,7 @@
       color: #000;
     }
     .day-route,
-    .day-no {
+    .day-date {
       color: #000;
     }
     .toll-card {

@@ -154,6 +154,21 @@ export function fmtDate(d: Date | null, long = false): string {
         : { weekday: 'short', day: '2-digit', month: '2-digit' });
 }
 
+/** Datum als Tagesüberschrift, z.B. „Mi, 14. Juli“ (Wochentag kurz, ohne Jahr) */
+export function fmtDayDate(d: Date | null): string {
+    if (!d) return '';
+    return d
+        .toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long' })
+        .replace(/^(\p{L}+)\./u, '$1');
+}
+
+/** Ist das Datum heute (lokale Zeit)? */
+export function isToday(d: Date | null): boolean {
+    if (!d) return false;
+    const n = new Date();
+    return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
+}
+
 export const KIND_LABEL: Record<Stop['kind'], string> = {
     stage: 'Etappenziel',
     poi: 'Zwischenziel',

@@ -8,6 +8,7 @@
   import { applyTheme, nextTheme, saveTheme, themeLabel, type Theme } from "$lib/theme.js";
   import Logo from "$lib/components/Logo.svelte";
   import EditSheet from "$lib/components/EditSheet.svelte";
+  import { confirmClick } from "$lib/confirm.svelte.js";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -42,16 +43,16 @@
   }
 
   /** Ohne Netz erfasste Ausgaben gingen beim Abmelden verloren: vorher fragen */
-  function confirmLogout(e: SubmitEvent) {
-    const list = readOutbox(localStorage);
-    const n = list.filter((p) => p.user === data.user.id).length;
+  function confirmLogout(e: MouseEvent) {
+    const n = readOutbox(localStorage).filter((p) => p.user === data.user.id).length;
     if (!n) return;
     const what = n === 1 ? "1 Ausgabe wartet" : `${n} Ausgaben warten`;
-    if (!confirm(`${what} noch auf Netz und wurde${n === 1 ? "" : "n"} noch nicht gespeichert. Beim Abmelden werden sie von diesem Gerät gelöscht. Trotzdem abmelden?`)) {
-      e.preventDefault();
-      return;
-    }
-    writeOutbox(localStorage, forgetUser(list, data.user.id));
+    confirmClick(e, {
+      title: "Trotzdem abmelden?",
+      text: `${what} noch auf Netz und wurde${n === 1 ? "" : "n"} noch nicht gespeichert. Beim Abmelden werden sie von diesem Gerät gelöscht.`,
+      ok: "Abmelden",
+      danger: true,
+    }, () => writeOutbox(localStorage, forgetUser(readOutbox(localStorage), data.user.id)));
   }
 </script>
 
@@ -70,8 +71,8 @@
         {themeLabel(theme)}
       </button>
       <a class="logout-btn" href="/account">Konto</a>
-      <form method="POST" action="/logout" onsubmit={confirmLogout}>
-        <button type="submit" class="logout-btn">Abmelden</button>
+      <form method="POST" action="/logout">
+        <button type="submit" class="logout-btn" onclick={confirmLogout}>Abmelden</button>
       </form>
     </div>
   </header>
@@ -115,14 +116,12 @@
                   type="submit"
                   class="delete-btn"
                   title="Reise löschen"
-                  onclick={(e) => {
-                    if (
-                      !confirm(
-                        "Reise wirklich löschen? Alle Daten werden entfernt, auch für alle, mit denen du sie geteilt hast.",
-                      )
-                    )
-                      e.preventDefault();
-                  }}>🗑</button
+                  onclick={(e) => confirmClick(e, {
+                    title: `Reise „${trip.name}“ löschen?`,
+                    text: "Alle Daten werden entfernt, auch für alle, mit denen du sie geteilt hast.",
+                    ok: "Löschen",
+                    danger: true,
+                  })}>🗑</button
                 >
               </form>
             {:else}
@@ -137,10 +136,11 @@
                   type="submit"
                   class="delete-btn"
                   title="Aus meiner Liste entfernen"
-                  onclick={(e) => {
-                    if (!confirm(`Geteilte Reise „${trip.name}“ verlassen? Sie bleibt bei ${trip.owner_name} erhalten.`))
-                      e.preventDefault();
-                  }}>🚪</button
+                  onclick={(e) => confirmClick(e, {
+                    title: `Geteilte Reise „${trip.name}“ verlassen?`,
+                    text: `Sie bleibt bei ${trip.owner_name} erhalten.`,
+                    ok: "Verlassen",
+                  })}>🚪</button
                 >
               </form>
             {/if}

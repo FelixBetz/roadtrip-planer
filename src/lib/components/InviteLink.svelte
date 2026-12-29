@@ -1,6 +1,7 @@
 <script lang="ts">
   // Einladungslink im Teilen-Dialog (nur für den Besitzer). Gespeichert ist nur der Hash: den Link
   // sieht man nur direkt nach dem Erzeugen; danach nur, dass einer gilt und bis wann.
+  import { ask } from "$lib/confirm.svelte.js";
   let { tripId }: { tripId: number } = $props();
 
   let active = $state<{ expires_at: string } | null>(null);
@@ -31,13 +32,13 @@
   });
 
   async function create() {
-    if (active && !confirm("Der bisherige Link gilt dann nicht mehr. Neuen Link erzeugen?")) return;
+    if (active && !(await ask({ title: "Neuen Einladungslink erzeugen?", text: "Der bisherige Link gilt dann nicht mehr.", ok: "Neu erzeugen", danger: true }))) return;
     const r = await call("POST");
     if (r) { link = r.url; active = { expires_at: r.expires_at }; copied = false; }
   }
 
   async function revoke() {
-    if (!confirm("Link zurückziehen? Wer ihn noch nicht geöffnet hat, kann damit nicht mehr beitreten.")) return;
+    if (!(await ask({ title: "Einladungslink zurückziehen?", text: "Wer ihn noch nicht geöffnet hat, kann damit nicht mehr beitreten.", ok: "Zurückziehen", danger: true }))) return;
     if ((await call("DELETE")) !== undefined) { active = null; link = null; }
   }
 

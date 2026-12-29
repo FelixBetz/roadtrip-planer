@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ActionData, PageData } from "./$types.js";
+  import { confirmClick } from "$lib/confirm.svelte.js";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -9,9 +10,13 @@
     copied = true;
   }
 
-  function confirmReset(e: SubmitEvent, username: string) {
-    if (!confirm(`Für „${username}“ ein vorläufiges Passwort setzen? Alle Geräte von ${username} werden abgemeldet.`)) e.preventDefault();
-    copied = false;
+  function confirmReset(e: MouseEvent, username: string) {
+    confirmClick(e, {
+      title: `Passwort von „${username}“ zurücksetzen?`,
+      text: `${username} bekommt ein vorläufiges Passwort, alle Geräte von ${username} werden abgemeldet.`,
+      ok: "Zurücksetzen",
+      danger: true,
+    }, () => (copied = false));
   }
 
   const date = (s: string) => new Date(s).toLocaleDateString("de-DE");
@@ -43,9 +48,9 @@
           <small>seit {date(u.created_at)} · {u.trips} {u.trips === 1 ? "Reise" : "Reisen"}{u.must_change_password ? " · vorläufiges Passwort" : ""}</small>
         </div>
         {#if u.id !== data.me}
-          <form method="POST" action="?/reset" onsubmit={(e) => confirmReset(e, u.username)}>
+          <form method="POST" action="?/reset">
             <input type="hidden" name="user" value={u.id} />
-            <button type="submit">Passwort zurücksetzen</button>
+            <button type="submit" onclick={(e) => confirmReset(e, u.username)}>Passwort zurücksetzen</button>
           </form>
         {/if}
       </li>

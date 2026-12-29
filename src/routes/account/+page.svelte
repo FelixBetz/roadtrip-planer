@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ActionData, PageData } from "./$types.js";
   import { readOutbox, writeOutbox, forgetUser } from "$lib/outbox.js";
+  import { confirmClick } from "$lib/confirm.svelte.js";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -14,14 +15,15 @@
   $effect(() => { if (del) deleteOpen = true; });
 
   /** Letzte Rückfrage; wie beim Abmelden fallen noch nicht gesendete Ausgaben dieses Geräts weg */
-  function confirmDelete(e: SubmitEvent) {
+  function confirmDelete(e: MouseEvent) {
     const n = readOutbox(localStorage).filter((p) => p.user === data.user.id).length;
     const outbox = n ? ` ${n} ohne Netz erfasste Ausgabe${n === 1 ? "" : "n"} auf diesem Gerät gehen verloren.` : "";
-    if (!confirm(`Konto „${data.user.username}“ endgültig löschen? Das lässt sich nicht rückgängig machen.${outbox}`)) {
-      e.preventDefault();
-      return;
-    }
-    writeOutbox(localStorage, forgetUser(readOutbox(localStorage), data.user.id));
+    confirmClick(e, {
+      title: `Konto „${data.user.username}“ endgültig löschen?`,
+      text: `Das lässt sich nicht rückgängig machen.${outbox}`,
+      ok: "Konto löschen",
+      danger: true,
+    }, () => writeOutbox(localStorage, forgetUser(readOutbox(localStorage), data.user.id)));
   }
 </script>
 
@@ -77,7 +79,7 @@
         Konto löschen {deleteOpen ? "▴" : "▾"}
       </button>
       {#if deleteOpen}
-        <form method="POST" action="?/delete" onsubmit={confirmDelete}>
+        <form method="POST" action="?/delete">
           <p>Das passiert mit deinen Reisen:</p>
           <ul class="fates">
             {#each data.plan as p (p.trip_id)}
@@ -124,7 +126,7 @@
               <input type="checkbox" name="sure" required />
               Ich will mein Konto und alles oben Genannte endgültig löschen.
             </label>
-            <button type="submit" class="danger">Konto endgültig löschen</button>
+            <button type="submit" class="danger" onclick={confirmDelete}>Konto endgültig löschen</button>
           {/if}
         </form>
       {/if}

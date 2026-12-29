@@ -4,9 +4,10 @@
 	import 'leaflet/dist/leaflet.css';
 	import '../app.css';
 	import { applyTheme } from '$lib/theme.js';
-	import { undoState, runUndo, dismissUndo } from '$lib/undoToast.svelte.js';
+	import UndoToast from '$lib/components/UndoToast.svelte';
 	import { onMount } from 'svelte';
-	import { updated } from '$app/state';
+	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+	import { page, updated } from '$app/state';
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { net, isReadonly, checkCached, watchNetwork } from '$lib/offline.svelte.js';
 
@@ -60,13 +61,9 @@
 
 {@render children()}
 
-{#if undoState.run}
-	<div class="undo-toast" role="status">
-		<span>{undoState.text}</span>
-		<button type="button" class="undo-btn" onclick={runUndo}>Rückgängig</button>
-		<button type="button" class="undo-x" onclick={dismissUndo} aria-label="Hinweis schließen">✕</button>
-	</div>
-{/if}
+<ConfirmDialog />
+
+{#if !page.state.editSheet}<UndoToast />{/if}
 <style>
 	.pwa-bar {
 		position: sticky;
@@ -115,51 +112,7 @@
 	:global(html.readonly :is(input, textarea, select):not(.offline-ok *)) {
 		opacity: 0.65;
 	}
-	.undo-toast {
-		position: fixed;
-		left: 50%;
-		transform: translateX(-50%);
-		bottom: calc(16px + env(safe-area-inset-bottom));
-		z-index: 2100;
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		max-width: calc(100vw - 24px);
-		padding: 0.35rem 0.4rem 0.35rem 1rem;
-		border-radius: var(--radius);
-		background: var(--text);
-		color: var(--bg);
-		box-shadow: var(--shadow-lg);
-		font: 0.95rem/1.3 var(--font);
-	}
-	/* über der Leiste unten am Handy */
-	@media screen and (max-width: 760px) {
-		:global(html.has-tabbar) .undo-toast {
-			bottom: calc(68px + env(safe-area-inset-bottom));
-		}
-	}
-	.undo-toast button {
-		font: inherit;
-		border: none;
-		background: none;
-		color: inherit;
-		cursor: pointer;
-		min-height: var(--tap);
-		border-radius: var(--radius-sm);
-	}
-	.undo-btn {
-		font-weight: 700 !important;
-		padding: 0 0.8rem;
-		color: color-mix(in srgb, var(--accent) 45%, var(--bg)) !important;
-	}
-	.undo-x {
-		min-width: var(--tap);
-		opacity: 0.8;
-	}
 	@media print {
-		.undo-toast {
-			display: none;
-		}
 		.pwa-bar {
 			display: none;
 		}

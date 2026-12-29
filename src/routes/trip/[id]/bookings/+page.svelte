@@ -7,6 +7,8 @@
   import BookingList from "$lib/components/BookingList.svelte";
   import MailImport from "$lib/components/MailImport.svelte";
   import { isReadonly } from "$lib/offline.svelte.js";
+  import { lodgingEntries } from "$lib/lodgingEntries.js";
+  import { bookingCounts, bookingCountLabel } from "$lib/bookingCounts.js";
 
   let { data }: { data: PageData } = $props();
 
@@ -28,7 +30,8 @@
   const stopFilter = $derived(Number(page.url.searchParams.get("stop")) || null);
   const filterStop = $derived(stopFilter ? stops.find((s) => s.id === stopFilter) : undefined);
   const shown = $derived(filterStop ? bookings.filter((b) => b.stop_id === filterStop.id) : bookings);
-  const open = $derived(bookings.filter((b) => b.status !== "booked").length);
+  // Buchungen und Hotels, passend zum Filter
+  const counts = $derived(bookingCounts(bookings, lodgingEntries(stops), filterStop?.id ?? null));
 
   const saved = (b: Booking) => {
     error = null;
@@ -52,7 +55,7 @@
   </div>
 
   <p class="summary">
-    {bookings.length} {bookings.length === 1 ? "Buchung" : "Buchungen"}{#if open}, davon <strong>{open} offen</strong> (Idee oder noch buchen){/if}
+    {bookingCountLabel(counts) || "Noch keine Buchungen"}{#if counts.open}, davon <strong>{counts.open} offen</strong> (Idee oder noch buchen){/if}
   </p>
 
   {#if filterStop}

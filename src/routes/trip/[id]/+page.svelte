@@ -9,7 +9,8 @@
   import { SESSION_COLORS } from "$lib/colors.js";
   import { estimateTolls, tollsForLegs, fmtEuro } from "$lib/tolls.js";
   import { lodgingNavUrl } from "$lib/gmaps.js";
-  import { lodgingHref, lodgingLine, lodgingFilesToRestore } from "$lib/lodgingEntries.js";
+  import { lodgingHref, lodgingLine, lodgingFilesToRestore, lodgingEntries } from "$lib/lodgingEntries.js";
+  import { bookingCounts, bookingCountLabel } from "$lib/bookingCounts.js";
   import InviteLink from "$lib/components/InviteLink.svelte";
   import TripMap from "$lib/components/TripMap.svelte";
   import RouteStrip from "$lib/components/RouteStrip.svelte";
@@ -264,7 +265,9 @@
   }
 
 
-  const bookingsAt = (stopId: number) => bookings.filter((b) => b.stop_id === stopId);
+  // Buchungen und Hotel eines Orts (Hotel = eingetragene Unterkunft, wie auf der Buchungsseite)
+  const lodging = $derived(lodgingEntries(stops));
+  const countsAt = (stopId: number) => bookingCounts(bookings, lodging, stopId);
 
   const currentDrafts = () => stops.map((s) => draft(s));
 
@@ -870,7 +873,7 @@
                     {#if s.kind === "stage" && !isFirst}· {dayLabelFor(s)}{/if}
                     {#if s.kind === "stage" && s.rest_days > 0 && !isLast}· +{s.rest_days} Erkundungstag{s.rest_days > 1 ? "e" : ""}{/if}
                     {#if s.notes}· 📝{/if}
-                    {#if bookingsAt(s.id).length}· 🎫 {bookingsAt(s.id).length}{/if}
+                    {#if countsAt(s.id).total}· 🎫 {countsAt(s.id).total}{/if}
                   </span>
                 </button>
                 <div class="stop-actions">
@@ -950,8 +953,8 @@
                       </label>
                     {/if}
                   {/if}
-                  <a class="bookings-link" href="/trip/{trip.id}/bookings{bookingsAt(s.id).length ? `?stop=${s.id}` : ''}">
-                    🎫 {bookingsAt(s.id).length ? `${bookingsAt(s.id).length} ${bookingsAt(s.id).length === 1 ? "Buchung" : "Buchungen"}` : "Buchungen"} →
+                  <a class="bookings-link" href="/trip/{trip.id}/bookings{countsAt(s.id).total ? `?stop=${s.id}` : ''}">
+                    🎫 {bookingCountLabel(countsAt(s.id)) || "Buchungen"} →
                   </a>
                 </div>
               {/if}

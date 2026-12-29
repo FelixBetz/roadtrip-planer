@@ -19,11 +19,13 @@
     closeLabel?: string;
     /** schon etwas eingegeben, das beim Schließen verloren ginge */
     dirty?: boolean;
+    /** Rückfrage beim Schließen mit dirty, z.B. „Änderungen verwerfen?“ */
+    askText?: string;
     children: Snippet;
     /** Fuß mit dem Hauptknopf; bekommt die Funktion zum Schließen (mit Rückfrage bei dirty) */
     footer?: Snippet<[() => void]>;
   }
-  let { title, onClose, closeLabel = "✕", dirty = false, children, footer }: Props = $props();
+  let { title, onClose, closeLabel = "✕", dirty = false, askText = "Eingaben verwerfen?", children, footer }: Props = $props();
 
   let dialog: HTMLDialogElement;
   let opened = false;
@@ -104,7 +106,7 @@
   </header>
   {#if asking}
     <div class="ask" role="alert">
-      <span>Eingaben verwerfen?</span>
+      <span>{askText}</span>
       <button type="button" class="ask-no" onclick={() => (asking = false)}>Weiter bearbeiten</button>
       <button type="button" class="ask-yes" onclick={discard}>Verwerfen</button>
     </div>

@@ -153,6 +153,10 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
   täglichen Aufräumlauf im Speicher.
 - 2026-12-29: Liegt ein Adressvorschlag für Unterkunft oder Parkplatz weit vom Ort entfernt, steht ein Hinweis mit
   „Trotzdem übernehmen“ unter dem Feld statt einer Rückfrage.
+- 2026-12-29: Bearbeiten im Popup (Buchung, Unterkunft mit Parken und ZTL, Ort, Reise-Einstellungen) ändert erst
+  einen Entwurf: „Speichern“ schickt nur die geänderten Felder, „Abbrechen“, ✕, Esc und „Zurück“ verwerfen sie (mit
+  Rückfrage, wenn etwas geändert wurde). Neu hochgeladene Tickets werden beim Verwerfen wieder entfernt; Löschen
+  eines Tickets gilt sofort, mit „Rückgängig“.
 
 ### Behoben
 

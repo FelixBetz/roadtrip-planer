@@ -17,6 +17,7 @@
   import GapsCard from "$lib/components/GapsCard.svelte";
   import EditSheet from "$lib/components/EditSheet.svelte";
   import { ask } from "$lib/confirm.svelte.js";
+  import { changedFields } from "$lib/draft.js";
   import { highlight } from "$lib/reveal.js";
   import { nextSheet, stepSheet, snapSheet, type Sheet } from "$lib/sheet.js";
   import { offerUndo } from "$lib/undoToast.svelte.js";
@@ -45,10 +46,50 @@
   /** Ort im Popup „Ort bearbeiten“ */
   let editStopId = $state<number | null>(null);
   const editStop = $derived(editStopId === null ? undefined : stops.find((x) => x.id === editStopId));
+  /** Entwurf im Popup: „Speichern“ schickt nur die geänderten Felder, „Abbrechen“ verwirft */
+  let stopStart: Stop | null = null;
+  let stopDraft = $state<Stop | null>(null);
+  const stopChanges = $derived(stopDraft && stopStart ? changedFields(stopStart, stopDraft) : {});
+  function openStopSheet(s: Stop) {
+    stopStart = $state.snapshot(s) as Stop;
+    stopDraft = { ...stopStart };
+    editStopId = s.id;
+  }
+  const editStopDraft = (fields: Partial<Stop>) => { if (stopDraft) stopDraft = { ...stopDraft, ...fields }; };
   function closeStopSheet() {
     const id = editStopId;
     editStopId = null;
+    stopStart = stopDraft = null;
     if (id !== null) tick().then(() => highlight(`stop-${id}`));
+  }
+  async function saveStopSheet() {
+    const s = editStop;
+    const changes = stopChanges;
+    if (s && Object.keys(changes).length) {
+      await patchStop(s, changes);
+      // neue Art: mit Unterkunft ändert sich die Route, also den ganzen Stand neu laden
+      if ("kind" in changes && s.lodging_lat !== null) await reloadState();
+    }
+    closeStopSheet();
+  }
+
+  /** Reise-Einstellungen im Popup (Handy): ebenfalls als Entwurf */
+  type TripOpts = { start_date: string; avoid_highways: boolean; avoid_tolls: boolean };
+  let optsStart: TripOpts | null = null;
+  let optsDraft = $state<TripOpts | null>(null);
+  const optsChanges = $derived(optsDraft && optsStart ? changedFields(optsStart, optsDraft) : {});
+  function openOpts() {
+    optsStart = { start_date: trip.start_date ?? "", avoid_highways: Boolean(trip.avoid_highways), avoid_tolls: Boolean(trip.avoid_tolls) };
+    optsDraft = { ...optsStart };
+    optsOpen = true;
+  }
+  function closeOpts() {
+    optsOpen = false;
+    optsStart = optsDraft = null;
+  }
+  async function saveOpts() {
+    if (Object.keys(optsChanges).length) await patchTrip(optsChanges);
+    closeOpts();
   }
 
   let mapRef: TripMap | undefined = $state();
@@ -628,11 +669,6 @@
   }
 
   /** Nur Etappenziele werden an der Unterkunft angefahren: mit Koordinaten ändert die Art die Route */
-  async function changeKind(s: Stop, kind: StopKind) {
-    await patchStop(s, { kind });
-    if (s.lodging_lat !== null) await reloadState();
-  }
-
   // ── Anzeige-Helfer ────────────────────────────────────────
 
   function legBetween(i: number) {
@@ -667,30 +703,30 @@
   <title>{trip.name} – Roadtrip-Planer</title>
 </svelte:head>
 
-{#snippet tripOptions()}
+{#snippet tripOptions(t: { start_date: string | null; avoid_highways: unknown; avoid_tolls: unknown }, set: (f: Record<string, unknown>) => void)}
   <label class="opt">
     Start
     <input
       type="date"
-      value={trip.start_date}
-      onchange={(e) => patchTrip({ start_date: e.currentTarget.value })}
+      value={t.start_date}
+      onchange={(e) => set({ start_date: e.currentTarget.value })}
     />
   </label>
   <label class="opt check">
     <input
       type="checkbox"
-      checked={Boolean(trip.avoid_highways)}
+      checked={Boolean(t.avoid_highways)}
       disabled={busy}
-      onchange={(e) => patchTrip({ avoid_highways: e.currentTarget.checked })}
+      onchange={(e) => set({ avoid_highways: e.currentTarget.checked })}
     />
     Autobahn meiden
   </label>
   <label class="opt check">
     <input
       type="checkbox"
-      checked={Boolean(trip.avoid_tolls)}
+      checked={Boolean(t.avoid_tolls)}
       disabled={busy}
-      onchange={(e) => patchTrip({ avoid_tolls: e.currentTarget.checked })}
+      onchange={(e) => set({ avoid_tolls: e.currentTarget.checked })}
     />
     Maut meiden
   </label>
@@ -728,12 +764,12 @@
   </header>
 
   <!-- Handy: Einstellungen in einer Zeile, damit die Karte Platz hat -->
-  <button type="button" class="opts-toggle no-print" aria-haspopup="dialog" onclick={() => (optsOpen = true)}>
+  <button type="button" class="opts-toggle no-print" aria-haspopup="dialog" onclick={openOpts}>
     <span>{[trip.start_date ? `Start ${trip.start_date.split("-").reverse().join(".")}` : "Kein Startdatum", route ? fmtKm(plan.distance) : "", route ? fmtDuration(plan.duration) : ""].filter(Boolean).join(" · ")}</span>
     <span class="opts-more">⚙️ Einstellungen</span>
   </button>
   <!-- PC: in der Seite; Handy: im Popup „Reise-Einstellungen“ -->
-  <section class="options no-print">{@render tripOptions()}</section>
+  <section class="options no-print">{@render tripOptions(trip, patchTrip)}</section>
 
   <!-- Auf Papier: die Orte als Liste statt Karte und Bearbeitung -->
   <section class="print-only print-plan">
@@ -892,7 +928,7 @@
                     <a class="bookings-link" href="/trip/{trip.id}/bookings{countsAt(s.id).total ? `?stop=${s.id}` : ''}">
                       🎫 {bookingCountLabel(countsAt(s.id)) || "Buchungen"} →
                     </a>
-                    <button type="button" class="edit-stop-btn" disabled={isReadonly()} onclick={() => (editStopId = s.id)}>✏️ Bearbeiten</button>
+                    <button type="button" class="edit-stop-btn" disabled={isReadonly()} onclick={() => openStopSheet(s)}>✏️ Bearbeiten</button>
                   </div>
                 </div>
               {/if}
@@ -988,28 +1024,27 @@
   </EditSheet>
 {/if}
 
-{#if optsOpen}
-  <EditSheet title="⚙️ Reise-Einstellungen" closeLabel="✓ Fertig" onClose={() => (optsOpen = false)}>
-    <div class="options in-sheet">{@render tripOptions()}</div>
-    <p class="saved-hint">Jede Änderung ist schon gespeichert.</p>
+{#if optsOpen && optsDraft}
+  <EditSheet title="⚙️ Reise-Einstellungen" dirty={Object.keys(optsChanges).length > 0} askText="Änderungen verwerfen?" onClose={closeOpts} footer={optsFooter}>
+    <div class="options in-sheet">{@render tripOptions(optsDraft!, (f) => optsDraft && (optsDraft = { ...optsDraft, ...f }))}</div>
   </EditSheet>
 {/if}
 
-{#if editStop}
-  {@const s = editStop}
-  {@const ei = stops.findIndex((x) => x.id === s.id)}
+{#if editStop && stopDraft}
+  {@const s = stopDraft}
+  {@const ei = stops.findIndex((x) => x.id === editStop.id)}
   {@const isFirst = ei === 0}
   {@const isLast = ei === stops.length - 1 && stops.length > 1}
-  <EditSheet title="✏️ Du bearbeitest: {s.name || 'Ort'}" closeLabel="✓ Fertig" onClose={closeStopSheet}>
+  <EditSheet title="✏️ Du bearbeitest: {editStop.name || 'Ort'}" dirty={Object.keys(stopChanges).length > 0} askText="Änderungen verwerfen?" onClose={closeStopSheet} footer={stopFooter}>
     <div class="stop-edit">
       <label>
         Name
-        <input value={s.name} onchange={(e) => patchStop(s, { name: e.currentTarget.value })} />
+        <input value={s.name} onchange={(e) => editStopDraft({ name: e.currentTarget.value })} />
       </label>
       {#if !isFirst && !isLast}
         <label>
           Art
-          <select value={s.kind} onchange={(e) => changeKind(s, e.currentTarget.value as StopKind)}>
+          <select value={s.kind} onchange={(e) => editStopDraft({ kind: e.currentTarget.value as StopKind })}>
             {#each kindOptions as k}
               <option value={k}>{KIND_LABEL[k]}{k === "stage" ? " (Übernachtung)" : k === "poi" ? " (Sehenswürdigkeit)" : " (nur Routing)"}</option>
             {/each}
@@ -1022,7 +1057,7 @@
           <input
             type="number" min="0" step="15" inputmode="numeric"
             value={s.visit_minutes}
-            onchange={(e) => patchStop(s, { visit_minutes: Number(e.currentTarget.value) })}
+            onchange={(e) => editStopDraft({ visit_minutes: Number(e.currentTarget.value) })}
           />
         </label>
       {/if}
@@ -1032,7 +1067,7 @@
           rows="4"
           placeholder={s.kind === "poi" ? "Was willst du dir anschauen? Parken, Eintritt…" : "Check-in, Parken, Tipps…"}
           value={s.notes}
-          onchange={(e) => patchStop(s, { notes: e.currentTarget.value })}
+          onchange={(e) => editStopDraft({ notes: e.currentTarget.value })}
         ></textarea>
       </label>
       {#if s.kind === "stage" && !isLast}
@@ -1041,7 +1076,7 @@
           <input
             type="number" min="0" max="30" inputmode="numeric"
             value={s.rest_days}
-            onchange={(e) => patchStop(s, { rest_days: Number(e.currentTarget.value) })}
+            onchange={(e) => editStopDraft({ rest_days: Number(e.currentTarget.value) })}
           />
         </label>
         {#if s.rest_days > 0}
@@ -1051,15 +1086,23 @@
               rows="3"
               placeholder="z.B. Altstadt anschauen, Ötzi-Museum…"
               value={s.rest_notes}
-              onchange={(e) => patchStop(s, { rest_notes: e.currentTarget.value })}
+              onchange={(e) => editStopDraft({ rest_notes: e.currentTarget.value })}
             ></textarea>
           </label>
         {/if}
       {/if}
     </div>
-    <p class="saved-hint">Jede Änderung ist schon gespeichert.</p>
   </EditSheet>
 {/if}
+
+{#snippet stopFooter(close: () => void)}
+  <button type="button" class="foot-btn cancel" onclick={close}>Abbrechen</button>
+  <button type="button" class="foot-btn primary" disabled={!Object.keys(stopChanges).length} onclick={saveStopSheet}>Speichern</button>
+{/snippet}
+{#snippet optsFooter(close: () => void)}
+  <button type="button" class="foot-btn cancel" onclick={close}>Abbrechen</button>
+  <button type="button" class="foot-btn primary" disabled={!Object.keys(optsChanges).length || busy} onclick={saveOpts}>Speichern</button>
+{/snippet}
 
 <style>
   :global(*, *::before, *::after) {
@@ -1471,11 +1514,28 @@
     flex-direction: column;
     gap: 0.6rem;
   }
-  .saved-hint {
-    margin: 0.6rem 0 0;
-    text-align: center;
-    font-size: 0.75rem;
-    color: var(--muted);
+  .foot-btn {
+    flex: 1;
+    min-height: var(--tap, 44px);
+    padding: 0 1rem;
+    border-radius: 8px;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .foot-btn.primary {
+    border: none;
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .foot-btn.cancel {
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+  }
+  .foot-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
   }
   /* ausgewählter Ort in der Liste: lesen, Bearbeiten öffnet das Popup */
   .stop-view {

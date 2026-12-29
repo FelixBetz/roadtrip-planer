@@ -19,6 +19,7 @@
   import { reveal, highlight } from "$lib/reveal.js";
   import EditSheet from "./EditSheet.svelte";
   import MailImport from "./MailImport.svelte";
+  import { changedFields, hasChanges } from "$lib/draft.js";
   import { lodgingEntries, type LodgingEntry } from "$lib/lodgingEntries.js";
   import { ticketRestores, filesOf } from "$lib/tickets.js";
   import { restoreTickets } from "$lib/ticketRestore.js";
@@ -82,15 +83,96 @@
     onError(text);
     if (sheet) sheetError = text;
   }
-  function openSheet(s: Sheet) {
+  /**
+   * Bearbeiten arbeitet auf einem Entwurf (Kopie beim Öffnen); „Speichern“ schickt nur die geänderten Felder,
+   * „Abbrechen“ verwirft sie. Tickets: Löschen gilt sofort (mit „Rückgängig“), neue werden beim Verwerfen wieder entfernt.
+   */
+  let bStart: Booking | null = null;
+  let bDraft = $state<Booking | null>(null);
+  let sStart: Stop | null = null;
+  let sDraft = $state<Stop | null>(null);
+  /** in diesem Popup neu hochgeladene Tickets */
+  let newTickets = $state<number[]>([]);
+  const sheetChanges = $derived(
+    bDraft && bStart ? changedFields(bStart, bDraft) : sDraft && sStart ? changedFields(sStart, sDraft) : {},
+  );
+  const sheetDirty = $derived(Object.keys(sheetChanges).length > 0 || newTickets.length > 0);
+
+  function openSheet(s: Sheet, obj?: Booking | Stop) {
     sheetError = null;
+    newTickets = [];
+    bStart = bDraft = sStart = sDraft = null;
+    if (s.kind === "booking") {
+      const b = (obj as Booking | undefined) ?? bookings.find((x) => x.id === s.id);
+      if (b) { bStart = $state.snapshot(b) as Booking; bDraft = { ...bStart }; }
+    } else if (s.kind === "lodging") {
+      const st = (obj as Stop | undefined) ?? lodging.find((l) => l.stop.id === s.stopId)?.stop;
+      if (st) { sStart = $state.snapshot(st) as Stop; sDraft = { ...sStart }; }
+    }
     sheet = s;
   }
+  /** Feld im Entwurf ändern (im Popup) */
+  function edit(b: Booking, fields: Partial<Booking>) {
+    if (bDraft && bDraft.id === b.id) bDraft = { ...bDraft, ...fields };
+    else patch(b, fields);
+  }
+  const editStop = (fields: Partial<Stop>) => { if (sDraft) sDraft = { ...sDraft, ...fields }; };
+  const sheetTicketAdded = (f: BookingFile) => { newTickets = [...newTickets, f.id]; onTicketAdded(f); };
+
+  let savingSheet = $state(false);
+  /** letzte Feldänderung im Popup: Adressfelder übernehmen getippten Text erst kurz danach (PICK_GRACE_MS) */
+  let lastChange = 0;
+  async function saveSheet() {
+    if (savingSheet) return;
+    savingSheet = true;
+    try {
+      const wait = PICK_GRACE_MS + 100 - (Date.now() - lastChange);
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      if (bDraft && Object.keys(sheetChanges).length) {
+        const live = bookings.find((x) => x.id === bDraft!.id);
+        if (!live || !(await patch(live, sheetChanges))) return;
+      } else if (sDraft && Object.keys(sheetChanges).length) {
+        if (!(await saveStop(sDraft.id, sheetChanges as Partial<Stop>))) return;
+      }
+      newTickets = [];
+      closeSheet();
+    } finally {
+      savingSheet = false;
+    }
+  }
+  async function saveStop(id: number, fields: Partial<Stop>): Promise<boolean> {
+    try {
+      const res = await fetch(`/api/trips/${tripId}/stops/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(fields),
+      });
+      if (res.ok) { onStopSaved((await res.json()) as Stop); return true; }
+      fail(res.status === 404 ? "Dieser Ort wurde inzwischen von jemand anderem gelöscht. Bitte die Seite neu laden." : "Die Unterkunft konnte nicht gespeichert werden.");
+    } catch {
+      fail("Die Unterkunft konnte nicht gespeichert werden: keine Verbindung.");
+    }
+    return false;
+  }
+  /** Abbrechen, ✕, Esc, „Zurück“: Entwurf verwerfen, neue Tickets wieder entfernen */
+  async function discardSheet() {
+    const added = newTickets;
+    newTickets = [];
+    closeSheet();
+    for (const id of added) {
+      try {
+        const res = await fetch(ticketUrl(tripId, id), { method: "DELETE" });
+        if (res.ok || res.status === 404) onTicketRemoved(id);
+      } catch { /* bleibt eingetragen */ }
+    }
+  }
+
   /** Popup zu; danach zum Eintrag scrollen und ihn kurz hervorheben */
   function closeSheet() {
     const s = sheet;
     sheet = null;
     sheetError = null;
+    bStart = bDraft = sStart = sDraft = null;
     const id = s?.kind === "booking" ? `booking-${s.id}` : s?.kind === "lodging" ? `lodging-${s.stopId}` : lastAdded;
     lastAdded = null;
     if (id) tick().then(() => highlight(id));
@@ -183,12 +265,13 @@
     newTitle = "";
     openId = b.id;
     // gleich weiter im selben Popup: alle Angaben der neuen Buchung
-    openSheet({ kind: "booking", id: b.id });
+    openSheet({ kind: "booking", id: b.id }, b);
   }
 
-  async function patch(b: Booking, fields: Record<string, unknown>) {
+  async function patch(b: Booking, fields: Record<string, unknown>): Promise<boolean> {
     const res = await call("PATCH", `/${b.id}`, fields);
     if (res) onSaved((await res.json()) as Booking);
+    return !!res;
   }
 
   async function remove(b: Booking) {
@@ -243,7 +326,7 @@
   function onAddrChange(b: Booking, text: string) {
     const seq = pickSeq;
     setTimeout(() => {
-      if (seq === pickSeq && text !== b.address) patch(b, { address: text, lat: null, lon: null });
+      if (seq === pickSeq && text !== b.address) edit(b, { address: text, lat: null, lon: null });
     }, PICK_GRACE_MS);
   }
 
@@ -259,7 +342,7 @@
     const input = document.activeElement instanceof HTMLInputElement ? document.activeElement : null;
     if (input) input.value = r.label;
     input?.blur();
-    patch(b, { address: r.label, lat: r.lat, lon: r.lon });
+    edit(b, { address: r.label, lat: r.lat, lon: r.lon });
   }
 </script>
 
@@ -281,19 +364,19 @@
   <div class="edit">
     <label>
       Name
-      <input value={b.title} onchange={(e) => e.currentTarget.value.trim() && patch(b, { title: e.currentTarget.value })} />
+      <input value={b.title} onchange={(e) => e.currentTarget.value.trim() && edit(b, { title: e.currentTarget.value })} />
     </label>
     <div class="statuses" role="group" aria-label="Status">
       {#each BOOKING_STATUSES as st}
         <button type="button" class="st s-{st}" class:on={b.status === st} aria-pressed={b.status === st}
-          disabled={readonly} onclick={() => b.status !== st && patch(b, { status: st as BookingStatus })}>{BOOKING_STATUS_LABEL[st]}</button>
+          disabled={readonly} onclick={() => b.status !== st && edit(b, { status: st as BookingStatus })}>{BOOKING_STATUS_LABEL[st]}</button>
       {/each}
     </div>
     <label>
       Tag
       <select value={bd?.dayNumber ?? 0} onchange={(e) => {
         const d = days.find((x) => x.dayNumber === Number(e.currentTarget.value));
-        if (d) patch(b, { stop_id: d.places[0].stop_id, day_offset: d.places[0].day_offset });
+        if (d) edit(b, { stop_id: d.places[0].stop_id, day_offset: d.places[0].day_offset });
       }}>
         {#each days as d (d.dayNumber)}<option value={d.dayNumber}>{d.label}</option>{/each}
         {#if !bd}<option value={0}>Tag nicht mehr im Plan</option>{/if}
@@ -304,7 +387,7 @@
         Ort an diesem Tag
         <select value={placeKey(b)} onchange={(e) => {
           const p = bd.places.find((x) => placeKey(x) === e.currentTarget.value);
-          if (p) patch(b, { stop_id: p.stop_id, day_offset: p.day_offset });
+          if (p) edit(b, { stop_id: p.stop_id, day_offset: p.day_offset });
         }}>
           {#each bd.places as p}<option value={placeKey(p)}>{p.name} ({p.role})</option>{/each}
         </select>
@@ -313,7 +396,7 @@
     <div class="field-row">
       <label>
         Art
-        <select value={b.kind} onchange={(e) => patch(b, { kind: e.currentTarget.value as BookingKind })}>
+        <select value={b.kind} onchange={(e) => edit(b, { kind: e.currentTarget.value as BookingKind })}>
           {#each BOOKING_KINDS as k}<option value={k}>{BOOKING_KIND_ICON[k]} {BOOKING_KIND_LABEL[k]}</option>{/each}
         </select>
       </label>
@@ -321,33 +404,33 @@
     <div class="field-row">
       <label>
         Von
-        <input type="time" value={b.start_time} onchange={(e) => patch(b, { start_time: e.currentTarget.value })} />
+        <input type="time" value={b.start_time} onchange={(e) => edit(b, { start_time: e.currentTarget.value })} />
       </label>
       <label>
         Bis
-        <input type="time" value={b.end_time} onchange={(e) => patch(b, { end_time: e.currentTarget.value })} />
+        <input type="time" value={b.end_time} onchange={(e) => edit(b, { end_time: e.currentTarget.value })} />
       </label>
     </div>
     <div class="field-row">
       <label>
         Personen
         <input type="number" min="0" max="99" inputmode="numeric" value={b.people || ""}
-          onchange={(e) => patch(b, { people: Number(e.currentTarget.value) || 0 })} />
+          onchange={(e) => edit(b, { people: Number(e.currentTarget.value) || 0 })} />
       </label>
       <label>
         Preis gesamt (€)
         <input type="text" inputmode="decimal" value={euros(b.price_cents)}
-          onchange={(e) => patch(b, { price_cents: cents(e.currentTarget.value) })} />
+          onchange={(e) => edit(b, { price_cents: cents(e.currentTarget.value) })} />
       </label>
     </div>
     <label>
       Buchungsnummer
-      <input value={b.booking_ref} onchange={(e) => patch(b, { booking_ref: e.currentTarget.value })} />
+      <input value={b.booking_ref} onchange={(e) => edit(b, { booking_ref: e.currentTarget.value })} />
     </label>
     <label>
       Link
       <input type="url" placeholder="https://…" value={b.url}
-        onchange={(e) => patch(b, { url: normalizeUrl(e.currentTarget.value) })} />
+        onchange={(e) => edit(b, { url: normalizeUrl(e.currentTarget.value) })} />
     </label>
     <div class="addr-box">
       <label>
@@ -371,10 +454,11 @@
     </div>
     <label>
       Notiz
-      <textarea rows="3" value={b.notes} onchange={(e) => patch(b, { notes: e.currentTarget.value })}></textarea>
+      <textarea rows="3" value={b.notes} onchange={(e) => edit(b, { notes: e.currentTarget.value })}></textarea>
     </label>
     {#if ticketsOn}
-      <TicketFiles {tripId} target={{ bookingId: b.id }} title={b.title} tickets={ticketsOf(b.id)} {readonly} onAdded={onTicketAdded} onRemoved={onTicketRemoved} />
+      <TicketFiles {tripId} target={{ bookingId: b.id }} title={b.title} tickets={ticketsOf(b.id)} {readonly} onAdded={sheetTicketAdded} onRemoved={onTicketRemoved} />
+      <p class="hint">Neue Tickets bleiben nur mit „Speichern“; Löschen gilt sofort (mit „Rückgängig“).</p>
     {:else}
       <p class="no-tickets">Tickets hochladen ist auf diesem Server nicht eingerichtet.</p>
     {/if}
@@ -385,7 +469,6 @@
       {#if b.url}<a class="ext" href={b.url} target="_blank" rel="noopener">Buchung öffnen ↗</a>{/if}
       <button type="button" class="delete" disabled={readonly} onclick={() => remove(b)}>🗑 Löschen</button>
     </div>
-    <p class="saved-hint">Jede Änderung ist schon gespeichert.</p>
   </div>
 {/snippet}
 
@@ -481,20 +564,20 @@
     title={sheet.kind === "booking" ? `✏️ Du bearbeitest: ${sheetBooking?.title ?? "Buchung"}`
       : sheet.kind === "lodging" ? `✏️ Du bearbeitest: ${sheetLodging?.stop.lodging_name || `Unterkunft in ${sheetLodging?.stop.name ?? ""}`}`
       : sheet.step === "mail" ? "✉ Neue Buchung aus Mail" : "➕ Neue Buchung"}
-    closeLabel={sheet.kind === "add" ? "✕" : "✓ Fertig"}
-    dirty={sheet.kind === "add" && sheet.step === "manual" && !!newTitle.trim()}
-    onClose={closeSheet}
-    footer={sheet.kind === "add" && sheet.step === "manual" ? addFooter : undefined}
+    dirty={sheet.kind === "add" ? sheet.step === "manual" && !!newTitle.trim() : sheetDirty}
+    askText={sheet.kind === "add" ? undefined : "Änderungen verwerfen?"}
+    onClose={sheet.kind === "add" ? closeSheet : discardSheet}
+    footer={sheet.kind === "add" ? (sheet.step === "manual" ? addFooter : undefined) : editFooter}
   >
     {#if sheetError}<p class="sheet-error" role="alert">⚠️ {sheetError}</p>{/if}
-    {#if sheet.kind === "booking" && sheetBooking}
-      {@render bookingForm(sheetBooking)}
-    {:else if sheet.kind === "lodging" && sheetLodging}
-      {@const l = sheetLodging}
+    <div class="sheet-content" onchangecapture={() => (lastChange = Date.now())}>
+    {#if sheet.kind === "booking" && bDraft}
+      {@render bookingForm(bDraft)}
+    {:else if sheet.kind === "lodging" && sDraft}
       <div class="edit">
-        <LodgingForm {tripId} stop={l.stop} {readonly} onSaved={onStopSaved} onError={fail}
-          tickets={lodgingFiles(l.stop.id)} {ticketsOn} {lodgingFilesOn} {onTicketAdded} {onTicketRemoved} />
-        <p class="saved-hint">Jede Änderung ist schon gespeichert.</p>
+        <LodgingForm {tripId} stop={sDraft} {readonly} onSaved={onStopSaved} onError={fail} onEdit={editStop}
+          tickets={lodgingFiles(sDraft.id)} {ticketsOn} {lodgingFilesOn} onTicketAdded={sheetTicketAdded} {onTicketRemoved} />
+        {#if ticketsOn && lodgingFilesOn}<p class="hint">Neue Tickets bleiben nur mit „Speichern“; Löschen gilt sofort (mit „Rückgängig“).</p>{/if}
       </div>
     {:else if sheet.kind === "add" && sheet.step === "choose"}
       <div class="choices">
@@ -538,8 +621,14 @@
         onSaved={(b) => { lastAdded = `booking-${b.id}`; openId = b.id; onSaved(b); }}
         {onTicketAdded} onError={fail} onClose={closeSheet} />
     {/if}
+    </div>
   </EditSheet>
 {/if}
+
+{#snippet editFooter(close: () => void)}
+  <button type="button" class="foot-btn cancel" onclick={close}>Abbrechen</button>
+  <button type="button" class="foot-btn primary" disabled={!sheetDirty || savingSheet || readonly} onclick={saveSheet}>Speichern</button>
+{/snippet}
 
 {#snippet addFooter(close: () => void)}
   <button type="button" class="foot-btn cancel" onclick={close}>Abbrechen</button>
@@ -627,12 +716,6 @@
     color: var(--on-accent);
     font-weight: 700;
     cursor: pointer;
-  }
-  .saved-hint {
-    margin: -0.3rem 0 0;
-    text-align: center;
-    font-size: 0.75rem;
-    color: var(--muted);
   }
   .hint {
     margin: 0;

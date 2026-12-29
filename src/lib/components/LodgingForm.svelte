@@ -1,7 +1,8 @@
 <script lang="ts">
   /**
    * Unterkunft eines Etappenziels bearbeiten (Buchungsseite). Gespeichert wird am Ort (PATCH …/stops/<id>),
-   * weil Route, Navigieren, Parken und ZTL daran hängen. Jedes Feld speichert beim Verlassen.
+   * weil Route, Navigieren, Parken und ZTL daran hängen. Mit onEdit (Popup) ändert jedes Feld nur den Entwurf,
+   * gespeichert wird dann mit „Speichern“; ohne onEdit speichert jedes Feld beim Verlassen.
    * Eine Adresse aus der Adresssuche hat Koordinaten: dann führt die Route bis zur Unterkunft
    * (neu berechnet beim nächsten Laden der Reise).
    */
@@ -28,16 +29,19 @@
     lodgingFilesOn?: boolean;
     onTicketAdded?: (f: BookingFile) => void;
     onTicketRemoved?: (id: number) => void;
+    /** Entwurf: Änderungen nur hierhin, nicht zum Server */
+    onEdit?: (fields: Partial<Stop>) => void;
   }
   let {
     tripId, stop: s, readonly = false, onSaved, onError,
-    tickets = [], ticketsOn = false, lodgingFilesOn = false, onTicketAdded = () => {}, onTicketRemoved = () => {},
+    tickets = [], ticketsOn = false, lodgingFilesOn = false, onTicketAdded = () => {}, onTicketRemoved = () => {}, onEdit,
   }: Props = $props();
 
   const n = $derived(nights(s));
 
   async function patch(fields: Partial<Stop>): Promise<void> {
     if (readonly) return;
+    if (onEdit) return onEdit(fields);
     onSaved({ ...s, ...fields });
     try {
       const res = await fetch(`/api/trips/${tripId}/stops/${s.id}`, {

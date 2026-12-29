@@ -10,6 +10,7 @@
   import { pushState } from "$app/navigation";
   import { page } from "$app/state";
   import UndoToast from "./UndoToast.svelte";
+  import { enterNext } from "$lib/enterNext.js";
 
   interface Props {
     /** z.B. „✏ Du bearbeitest: Uffizien“ oder „➕ Neue Buchung“ */
@@ -111,7 +112,7 @@
       <button type="button" class="ask-yes" onclick={discard}>Verwerfen</button>
     </div>
   {/if}
-  <div class="body">
+  <div class="body" use:enterNext>
     {@render children()}
   </div>
   {#if footer}

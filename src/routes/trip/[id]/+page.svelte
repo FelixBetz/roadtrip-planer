@@ -1012,7 +1012,7 @@
       {/each}
     </ul>
     {#if isOwner}
-      <form class="share-form" onsubmit={addMember}>
+      <form class="share-form" data-enter-submit onsubmit={addMember}>
         <input bind:value={shareName} placeholder="Benutzername" aria-label="Benutzername" autocapitalize="none" autocomplete="off" spellcheck="false" />
         <button type="submit">Hinzufügen</button>
       </form>

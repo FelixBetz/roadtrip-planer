@@ -159,6 +159,9 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
   eines Tickets gilt sofort, mit „Rückgängig“.
 - 2026-12-29: Im Popup steht der Name einer Buchung (neu, bearbeiten, aus Mail), einer Unterkunft und einer Ausgabe
   immer in einer eigenen Zeile über die ganze Breite; ein langer Name bricht um, das Feld wächst mit.
+- 2026-12-30: In Popups springt Enter (am Handy „Weiter“) zum nächsten Feld in der sichtbaren Reihenfolge; beim
+  letzten Feld schließt sich die Tastatur, gespeichert wird nichts. Nur „Teilen“ fügt mit Enter wie bisher hinzu.
+  Mehrzeilige Notizen behalten Enter als Zeilenumbruch.
 
 ### Behoben
 

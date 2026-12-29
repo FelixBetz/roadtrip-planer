@@ -1,0 +1,53 @@
+[README](../README.md) > Plan
+
+# Plan
+
+## Aktueller Stand / Nächster Schritt
+
+Stand 2026-12-29: Der Planer läuft auf Vercel (Deploy aus `main`), mit Planung, Karte, Tagesübersicht,
+Unterkünften, Kostenrechner und als installierbare App (PWA) mit Offline-Lesen und Offline-Erfassen neuer
+Ausgaben. Zuletzt dazugekommen: Unterkünfte als Vorschlag in die Kosten übernehmen.
+
+Nächster Schritt: offen; Kandidaten stehen unter „Offene Punkte“. Felix testet gerade am Handy: PWA im
+Flugmodus, Ausgaben offline erfassen, Unterkunft übernehmen, Navigieren aus der installierten App, Strecke mit
+dem Finger verlegen.
+
+## Schritte
+
+Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../CHANGELOG.md).
+
+| Bereich                                         | Status   |
+|-------------------------------------------------|----------|
+| Reisen, Stopps, Route, Tagesübersicht, Teilen   | erledigt |
+| Maut (Beta), Ladestationen, Google Maps, ADAC   | erledigt |
+| Unterkunft je Etappenziel, Navigieren dorthin   | erledigt |
+| Kostenrechner                                   | erledigt |
+| Bedienung am Handy                              | erledigt |
+| PWA, offline lesen, Ausgaben offline erfassen   | erledigt |
+| Unterkünfte in die Kosten übernehmen            | erledigt |
+
+## Entscheidungen
+
+- Nach jedem Commit gleich pushen. (Felix, 2026-12-09)
+- Bei den Kosten nur Mitglieder der Reise mit Login, keine frei eingetragenen Namen. (Felix, 2026-12-27)
+- Aufteilung in Prozent statt in Anteilen. (Felix, 2026-12-27)
+- Datum einer neuen Ausgabe ist standardmäßig heute. (Felix, 2026-12-27)
+- Alles muss am Handy bedienbar sein; die Strecke lässt sich mit dem Finger verlegen. (Felix, 2026-12-27)
+- Offline nur neue Ausgaben erfassen (Warteschlange auf dem Gerät); gespeicherte Ausgaben bearbeiten, löschen
+  oder als bezahlt markieren nur mit Netz. (Felix, 2026-12-29)
+- Braucht eine Änderung eine neue Spalte, läuft `npm run setup-db` immer vor dem Push, und nur mit Felix'
+  ausdrücklichem OK. (Felix, 2026-12-29)
+
+## Offene Punkte
+
+- Maut als Ausgabe in die Kosten übernehmen.
+- Warnung bei zu später Ankunft an der Unterkunft; braucht eine Abfahrtszeit je Fahrtag und den spätesten
+  Check-in.
+- Kartenkacheln über `tile.openstreetmap.org` laden statt über `a.`/`b.`/`c.` davor, wie OpenStreetMap es
+  empfiehlt.
+- Beim Bearbeiten einer Ausgabe mit ✎ gleich ins Titelfeld springen.
+
+## Siehe auch
+
+- [README](../README.md)
+- [CHANGELOG](../CHANGELOG.md)

@@ -4,6 +4,11 @@ Planer für mehrtägige Auto-Roadtrips (z.B. Ulm → Bozen → Bologna → Rom �
 Gleicher Tech-Stack wie der [Routenplaner](https://github.com/FelixBetz/Routenplaner):
 SvelteKit 5 + TypeScript, Leaflet/OpenStreetMap, Neon Postgres, Hosting auf Vercel.
 
+## Wo finde ich was
+
+- [docs/plan.md](docs/plan.md): aktueller Stand, Entscheidungen, offene Punkte
+- [CHANGELOG.md](CHANGELOG.md): was sich wann geändert hat
+
 ## Features
 
 - **Strecke von A nach B (und zurück)**: Orte suchen und anhängen, die Autoroute wird automatisch berechnet

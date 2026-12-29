@@ -1,0 +1,49 @@
+[README](README.md) > Änderungen
+
+# Änderungen
+
+Alle wichtigen Änderungen am Roadtrip-Planer, im Format von [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
+Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Einträge sind nach Datum gruppiert
+(nachgetragen aus der Git-Historie am 2026-12-29).
+
+## [Unreleased]
+
+### Hinzugefügt
+
+- 2026-10-06: Erste Fassung: Reisen anlegen, Stopps auf der Karte, Route mit OpenRouteService, Tagesübersicht.
+- 2026-10-08: Reisen mit anderen teilen, kompakte Routenübersicht, Erkundungstage.
+- 2026-10-09: Mautstrecken mit geschätzten Kosten (Beta).
+- 2026-11-01: Reise und jeden Fahrtag in Google Maps öffnen; Links zum ADAC für die Maut.
+- 2026-11-01: Stopps per Drag and Drop umsortieren.
+- 2026-11-01: Ladestationen entlang der Route (Open Charge Map), Schnelllader mit Link zu Google Maps.
+- 2026-12-09: Anzahl der Nächte je Aufenthalt in der Tagesübersicht.
+- 2026-12-09: Unterkunft je Etappenziel: Name, Adresse, Buchungslink, Check-in und -out, Preis, Buchungsnummer,
+  Telefon.
+- 2026-12-26: Kostenrechner für gemeinsame Ausgaben einer Reise.
+- 2026-12-27: Strecke auf Touch-Geräten mit dem Finger verlegen.
+- 2026-12-27: Button „Navigieren“ zur Unterkunft mit Google Maps.
+- 2026-12-29: Als App installierbar (PWA); zuvor geöffnete Seiten bleiben ohne Netz lesbar.
+- 2026-12-29: Neue Ausgaben auch ohne Netz erfassen; sie warten auf dem Gerät und werden genau einmal gesendet.
+- 2026-12-29: Unterkünfte mit Preis als Vorschlag in die Kosten übernehmen.
+
+### Geändert
+
+- 2026-11-01: Mautschätzung robuster und am ADAC kalibriert.
+- 2026-11-02: Ladestationen zeigen standardmäßig nur Schnelllader (ab 50 kW).
+- 2026-12-09: OpenRouteService wird über api.heigit.org abgefragt.
+- 2026-12-27: Kosten werden zwischen den Mitgliedern der Reise (mit Login) abgerechnet statt mit frei
+  eingetragenen Namen.
+- 2026-12-27: Kosten: Datum einer neuen Ausgabe ist heute; Aufteilung in Prozent statt in Anteilen; kompakteres
+  Layout; Formular wird beim Öffnen angesprungen.
+- 2026-12-27: Planung und alle anderen Seiten am Handy bedienbar (größere Tippflächen und Eingabefelder).
+- 2026-12-27: Die Route führt bis zur Unterkunft statt in die Ortsmitte.
+
+### Behoben
+
+- 2026-10-08: Routing mit OpenRouteService schlug mit „unerwartete Antwort“ fehl.
+- 2026-12-27: Ein angetippter Adressvorschlag der Unterkunft wurde am Handy vom getippten Text überschrieben.
+
+## Siehe auch
+
+- [README](README.md)
+- [Plan](docs/plan.md)

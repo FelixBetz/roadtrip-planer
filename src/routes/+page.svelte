@@ -65,6 +65,7 @@
       <button type="button" class="logout-btn" onclick={switchTheme} title="Darstellung: Automatisch (wie das System), Hell oder Dunkel">
         {themeLabel(theme)}
       </button>
+      <a class="logout-btn" href="/account">Konto</a>
       <form method="POST" action="/logout" onsubmit={confirmLogout}>
         <button type="submit" class="logout-btn">Abmelden</button>
       </form>
@@ -231,6 +232,11 @@
     cursor: pointer;
     font-size: 0.9rem;
     transition: background 0.15s;
+  }
+  a.logout-btn {
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
   }
   .logout-btn:hover {
     background: var(--border);

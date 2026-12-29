@@ -1,12 +1,11 @@
 <script lang="ts">
   /**
    * Tickets einer Buchung in der Planung: hinzufügen (Datei oder Kamera), öffnen, löschen.
-   * Die Datei geht direkt vom Gerät in den privaten Speicher; der Server gibt dafür ein kurzes
-   * Token für genau einen Pfad und trägt das Ticket danach erst nach einer Prüfung ein.
+   * Die Datei geht direkt vom Gerät in den privaten Speicher (uploadTicket).
    */
-  import { put } from "@vercel/blob/client";
   import type { Booking, BookingFile } from "$lib/types.js";
-  import { checkUpload, uploadError, TICKET_ACCEPT, MAX_FILES_PER_BOOKING } from "$lib/tickets.js";
+  import { TICKET_ACCEPT, MAX_FILES_PER_BOOKING } from "$lib/tickets.js";
+  import { uploadTicket } from "$lib/ticketUpload.js";
   import { ticketUrl } from "$lib/pwa.js";
   import { openTickets } from "$lib/ticketViewer.svelte.js";
 
@@ -40,42 +39,11 @@
     // Ohne Typ (manche Handys): nach der Endung
     const mime = file.type || (/\.pdf$/i.test(file.name) ? "application/pdf" : /\.png$/i.test(file.name) ? "image/png" : /\.jpe?g$/i.test(file.name) ? "image/jpeg" : "");
     // vorab dieselbe Prüfung wie auf dem Server (ohne Kontingente der Reise), damit nichts unnötig hochgeht
-    const problem = checkUpload({ mime, size: file.size }, { bookingFiles: tickets.length, tripBytes: 0, ownerBytes: 0 });
-    if (problem) {
-      error = problem;
-      return;
-    }
-    const base = `/api/trips/${tripId}/bookings/${booking.id}/files`;
     try {
       busy = `${file.name} wird hochgeladen …`;
-      const t = await fetch(`${base}/token`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ filename: file.name, mime, size: file.size }),
-      });
-      if (!t.ok) {
-        error = await message(t, "Das Ticket wurde nicht hochgeladen.");
-        return;
-      }
-      const { pathname, token } = (await t.json()) as { pathname: string; token: string };
-      try {
-        await put(pathname, file, { access: "private", token, contentType: mime });
-      } catch (err) {
-        error = uploadError(err instanceof Error ? err.message : "");
-        return;
-      }
-      const done = await fetch(base, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pathname, filename: file.name }),
-      });
-      if (!done.ok) {
-        error = await message(done, "Das Ticket wurde nicht gespeichert.");
-        return;
-      }
-      onAdded((await done.json()) as BookingFile);
-    } catch {
-      error = "Das Ticket wurde nicht hochgeladen: keine Verbindung.";
+      onAdded(await uploadTicket(tripId, booking.id, file, file.name, mime, tickets.length));
+    } catch (err) {
+      error = err instanceof Error ? err.message : "Das Ticket wurde nicht hochgeladen.";
     } finally {
       busy = null;
     }

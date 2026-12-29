@@ -1,5 +1,6 @@
 <script lang="ts">
   import BetaBadge from "$lib/components/BetaBadge.svelte";
+  import Logo from "$lib/components/Logo.svelte";
   import { onMount, untrack } from "svelte";
   import { isReadonly } from "$lib/offline.svelte.js";
   import type { PageData } from "./$types.js";
@@ -701,7 +702,7 @@
 
 <div class="page">
   <header class="top no-print">
-    <a href="/" class="back">← Meine Reisen</a>
+    <a href="/" class="back"><span class="back-logo"><Logo size={24} /></span>← Meine Reisen</a>
     <input
       class="trip-name"
       value={trip.name}
@@ -1164,6 +1165,17 @@
     text-decoration: none;
     font-size: 0.9rem;
     white-space: nowrap;
+  }
+  .back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  /* Narrow phones: the trip name needs the room */
+  @media (max-width: 420px) {
+    .back-logo {
+      display: none;
+    }
   }
   .summary-link {
     margin-left: auto;

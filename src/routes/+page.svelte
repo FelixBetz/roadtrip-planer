@@ -6,6 +6,7 @@
   import { afterNavigate, goto, preloadData } from "$app/navigation";
   import { localIso, runningTripId } from "$lib/today.js";
   import { applyTheme, nextTheme, saveTheme, themeLabel, type Theme } from "$lib/theme.js";
+  import Logo from "$lib/components/Logo.svelte";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -57,7 +58,7 @@
 <div class="dashboard">
   <header class="dash-header">
     <div class="dash-header-left">
-      <h1>🚗 Roadtrip-Planer</h1>
+      <h1><Logo size={32} />Roadtrip-Planer</h1>
       <p class="welcome">Hallo, <strong>{data.user.username}</strong></p>
     </div>
     <div class="dash-actions">
@@ -201,6 +202,9 @@
   }
 
   .dash-header-left h1 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
     margin: 0;
     font-size: 1.6rem;
     color: var(--heading);

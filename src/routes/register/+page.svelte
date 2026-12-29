@@ -2,6 +2,7 @@
   import type { ActionData } from "./$types.js";
   import { onMount } from "svelte";
   import { clearPersonalCaches } from "$lib/offline.svelte.js";
+  import Logo from "$lib/components/Logo.svelte";
 
   let { form }: { form: ActionData } = $props();
 
@@ -15,7 +16,7 @@
 
 <div class="auth-wrap">
   <div class="auth-box">
-    <div class="auth-icon">🚗</div>
+    <div class="auth-icon"><Logo size={64} /></div>
     <h1>Konto erstellen</h1>
     <p class="subtitle">Registriere dich, um Roadtrips zu planen.</p>
 
@@ -83,8 +84,9 @@
   }
 
   .auth-icon {
-    font-size: 2.5rem;
-    margin-bottom: 0.5rem;
+    display: flex;
+    justify-content: center;
+    margin-bottom: 0.75rem;
   }
 
   h1 {

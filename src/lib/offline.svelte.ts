@@ -41,7 +41,9 @@ export async function clearPersonalCaches() {
 export function watchNetwork(): () => void {
     net.online = navigator.onLine;
     const update = () => (net.online = navigator.onLine);
-    const block = (e: Event) => { if (isReadonly()) e.preventDefault(); };
+    const block = (e: Event) => {
+        if (isReadonly() && !(e.target instanceof Element && e.target.closest('.offline-ok'))) e.preventDefault();
+    };
     window.addEventListener('online', update);
     window.addEventListener('offline', update);
     document.addEventListener('beforeinput', block, true);

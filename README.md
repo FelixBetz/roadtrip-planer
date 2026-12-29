@@ -26,6 +26,8 @@ SvelteKit 5 + TypeScript, Leaflet/OpenStreetMap, Neon Postgres, Hosting auf Verc
 - **Als App installierbar (PWA)**: iPhone in Safari über Teilen → „Zum Home-Bildschirm“, Android in Chrome
   über das Menü → „App installieren“. Ohne Netz bleiben zuvor geöffnete Seiten lesbar, mit dem Hinweis
   „Offline, Stand von …“; Bearbeiten ist dann gesperrt. Beim Abmelden werden die gespeicherten Seiten gelöscht.
+  Neue Ausgaben lassen sich auch ohne Netz erfassen: sie warten auf dem Gerät („⏳ Wartet auf Netz“) und
+  werden gesendet, sobald wieder Netz da ist; der Server legt jede nur einmal an.
 
 ## Einrichtung
 

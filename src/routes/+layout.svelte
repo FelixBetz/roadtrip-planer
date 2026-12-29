@@ -36,7 +36,7 @@
 	<div class="pwa-bar offline" role="status">
 		<span>
 			{net.online ? '📡 Keine Verbindung zum Server' : '📡 Offline'}{#if net.cachedAt}, Stand von {fmtStand(net.cachedAt)}{/if}.
-			Nur ansehen, Änderungen werden nicht gespeichert.
+			Bearbeiten erst wieder mit Netz; neue Ausgaben werden auf dem Gerät gemerkt.
 		</span>
 		{#if net.online}<button type="button" onclick={() => location.reload()}>Neu laden</button>{/if}
 	</div>
@@ -89,11 +89,12 @@
 			padding: 0 1rem;
 		}
 	}
-	/* Nur ansehen: Eingabefelder lassen sich nicht antippen (Tastatur sperrt watchNetwork) */
-	:global(html.readonly :is(input, textarea, select, label:has(input, textarea, select))) {
+	/* Nur ansehen: Eingabefelder lassen sich nicht antippen (Tastatur sperrt watchNetwork).
+	   Ausnahme .offline-ok: dort wird ohne Netz auf dem Gerät gemerkt (neue Ausgaben). */
+	:global(html.readonly :is(input, textarea, select, label:has(input, textarea, select)):not(.offline-ok *)) {
 		pointer-events: none;
 	}
-	:global(html.readonly :is(input, textarea, select)) {
+	:global(html.readonly :is(input, textarea, select):not(.offline-ok *)) {
 		opacity: 0.65;
 	}
 	@media print {

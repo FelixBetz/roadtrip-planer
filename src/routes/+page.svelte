@@ -1,11 +1,25 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
   import type { PageData, ActionData } from "./$types.js";
+  import { readOutbox, writeOutbox, forgetUser } from "$lib/outbox.js";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
   let showCreate = $state(false);
   let creating = $state(false);
+
+  /** Ohne Netz erfasste Ausgaben gingen beim Abmelden verloren: vorher fragen */
+  function confirmLogout(e: SubmitEvent) {
+    const list = readOutbox(localStorage);
+    const n = list.filter((p) => p.user === data.user.id).length;
+    if (!n) return;
+    const what = n === 1 ? "1 Ausgabe wartet" : `${n} Ausgaben warten`;
+    if (!confirm(`${what} noch auf Netz und wurde${n === 1 ? "" : "n"} noch nicht gespeichert. Beim Abmelden werden sie von diesem Gerät gelöscht. Trotzdem abmelden?`)) {
+      e.preventDefault();
+      return;
+    }
+    writeOutbox(localStorage, forgetUser(list, data.user.id));
+  }
 </script>
 
 <svelte:head>
@@ -18,7 +32,7 @@
       <h1>🚗 Roadtrip-Planer</h1>
       <p class="welcome">Hallo, <strong>{data.user.username}</strong></p>
     </div>
-    <form method="POST" action="/logout">
+    <form method="POST" action="/logout" onsubmit={confirmLogout}>
       <button type="submit" class="logout-btn">Abmelden</button>
     </form>
   </header>

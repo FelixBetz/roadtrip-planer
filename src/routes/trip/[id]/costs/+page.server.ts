@@ -6,6 +6,7 @@ import type { Actions, PageServerLoad } from './$types.js';
 
 const MAX_EXPENSES = 1000;
 const MAX_CENTS = 100_000_000; // 1 Mio. €
+const CLIENT_ID = /^[0-9a-f-]{36}$/;
 
 export const load: PageServerLoad = async ({ locals, params }) => {
     const trip = await requireTrip(locals.user, params.id);
@@ -59,7 +60,9 @@ export const actions: Actions = {
             if (!(await updateExpense(trip.id, id, e))) return fail(404, { error: 'Diese Ausgabe wurde inzwischen gelöscht.' });
         } else {
             if ((await getExpenses(trip.id)).length >= MAX_EXPENSES) return fail(400, { error: 'Zu viele Ausgaben.' });
-            await createExpense(trip.id, e, locals.user!.id);
+            // ID vom Gerät: doppelt gesendet (Antwort verloren, zwei Tabs) wird nur einmal angelegt
+            const cid = String(f.get('cid') ?? '');
+            await createExpense(trip.id, e, locals.user!.id, CLIENT_ID.test(cid) ? cid : null);
         }
         return { saved: true };
     },

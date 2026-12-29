@@ -9,6 +9,11 @@
     type Expense, type SplitMode,
   } from "$lib/costs.js";
   import { fmtDate } from "$lib/plan.js";
+  import { isReadonly } from "$lib/offline.svelte.js";
+  import {
+    readOutbox, writeOutbox, putPending, removePending, pendingFor, outcomeOf,
+    type Outcome, type PendingExpense,
+  } from "$lib/outbox.js";
 
   let { data }: { data: PageData } = $props();
 
@@ -54,12 +59,88 @@
     }
   }
 
-  // Live: Änderungen der anderen alle 15 s holen, solange die Seite sichtbar ist
+  // ── Warteschlange: neue Ausgaben ohne Netz ─────────────
+  // Jede neue Ausgabe kommt zuerst hierher (localStorage) und wird von hier gesendet; so geht
+  // nichts verloren, wenn das Netz fehlt oder hängt. Die cid sorgt dafür, dass der Server sie nur
+  // einmal anlegt, auch wenn sie doppelt ankommt.
+
+  let outbox = $state<PendingExpense[]>([]);
+  const pending = $derived(pendingFor(outbox, data.me, trip.id));
+  const pendingTotal = $derived(pending.reduce((a, p) => a + p.preview.amount_cents, 0));
+
+  const loadOutbox = () => (outbox = readOutbox(localStorage));
+  function updateOutbox(change: (list: PendingExpense[]) => PendingExpense[]) {
+    const list = change(readOutbox(localStorage)); // frisch lesen: ein anderer Tab kann gesendet haben
+    writeOutbox(localStorage, list);
+    outbox = list;
+  }
+
+  /** Neue Ausgabe an die Form-Action senden, ohne neu zu laden */
+  async function sendFields(fields: Record<string, string>): Promise<Outcome> {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries(fields)) fd.set(k, v);
+    try {
+      const res = await fetch(`/trip/${trip.id}/costs?/saveExpense`, { method: "POST", body: fd, headers: { "x-sveltekit-action": "true" } });
+      if (res.redirected && new URL(res.url).pathname.startsWith("/login")) return "login";
+      return outcomeOf(res.status, deserialize(await res.text()) as Parameters<typeof outcomeOf>[1]);
+    } catch {
+      return "retry"; // kein Netz oder keine lesbare Antwort: später nochmal
+    }
+  }
+
+  let syncing = false;
+  async function syncOutbox() {
+    if (syncing || !navigator.onLine) return;
+    syncing = true;
+    let saved = false;
+    try {
+      for (const p of pendingFor(readOutbox(localStorage), data.me, trip.id)) {
+        if (p.error) continue; // abgelehnt: wartet, bis du sie änderst oder verwirfst
+        const out = await sendFields(p.fields);
+        if (out === "saved") {
+          updateOutbox((l) => removePending(l, p.cid));
+          saved = true;
+        } else if (out === "retry") {
+          break;
+        } else if (out === "login") {
+          error = "Anmeldung abgelaufen. Bitte neu anmelden, danach werden die wartenden Ausgaben gesendet.";
+          break;
+        } else {
+          updateOutbox((l) => putPending(l, { ...p, error: out.rejected }));
+        }
+      }
+    } finally {
+      syncing = false;
+      if (saved) await invalidateAll();
+    }
+  }
+
+  function discardPending(p: PendingExpense) {
+    if (!confirm(`„${p.preview.title}“ über ${fmtCents(p.preview.amount_cents)} verwerfen? Sie wurde noch nicht gespeichert.`)) return;
+    updateOutbox((l) => removePending(l, p.cid));
+    if (draft.cid === p.cid) cancelEdit();
+  }
+
   onMount(() => {
+    loadOutbox();
+    syncOutbox();
+    const onVisible = () => { if (document.visibilityState === "visible") syncOutbox(); };
+    const onStorage = (e: StorageEvent) => { if (e.key === null || e.key.startsWith("roadtrip.outbox")) loadOutbox(); };
+    window.addEventListener("online", syncOutbox);
+    window.addEventListener("storage", onStorage);
+    document.addEventListener("visibilitychange", onVisible);
+    // Live: Änderungen der anderen alle 15 s holen, solange die Seite sichtbar ist
     const t = setInterval(() => {
-      if (document.visibilityState === "visible" && !busy) invalidateAll();
+      if (document.visibilityState !== "visible" || busy) return;
+      invalidateAll();
+      syncOutbox();
     }, 15000);
-    return () => clearInterval(t);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("online", syncOutbox);
+      window.removeEventListener("storage", onStorage);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   });
 
   /** aktuelle Mitglieder der Reise (ehemalige nur, solange sie noch in Ausgaben stehen) */
@@ -68,6 +149,8 @@
   // ── Ausgabe erfassen / bearbeiten ─────────────────────
   type Draft = {
     id: number | null;
+    /** ID einer neuen Ausgabe, auf dem Gerät erzeugt (auch für wartende); null beim Bearbeiten gespeicherter */
+    cid: string | null;
     title: string;
     amount: string;
     date: string;
@@ -86,7 +169,7 @@
 
   function emptyDraft(): Draft {
     return {
-      id: null, title: "", amount: "", date: today(), split_mode: "equal",
+      id: null, cid: crypto.randomUUID(), title: "", amount: "", date: today(), split_mode: "equal",
       paid_by: members.some((p) => p.id === data.me) ? data.me : (members[0]?.id ?? 0),
       in: Object.fromEntries(people.map((p) => [p.id, !p.former])),
       pct: {},
@@ -112,7 +195,7 @@
     const pct = sharePercents(e);
     const asPercent = e.split_mode === "shares" || e.split_mode === "percent";
     draft = {
-      id: e.id, title: e.title, amount: centsToInput(e.amount_cents), date: e.date, paid_by: e.paid_by,
+      id: e.id, cid: null, title: e.title, amount: centsToInput(e.amount_cents), date: e.date, paid_by: e.paid_by,
       split_mode: asPercent ? "percent" : e.split_mode,
       in: Object.fromEntries(people.map((p) => [p.id, sh.has(p.id)])),
       pct: Object.fromEntries(people.map((p) => [p.id, asPercent && pct.has(p.id) ? percentToInput(pct.get(p.id)!) : ""])),
@@ -184,21 +267,56 @@
     draft.split_mode === "percent" && people.some((p) => draft.in[p.id] && (draft.pct[p.id] ?? "") !== "" && parsePercent(draft.pct[p.id]) === null),
   );
 
-  async function saveExpense(e: SubmitEvent) {
-    e.preventDefault();
-    const fields: Record<string, string | number | boolean> = {
-      title: draft.title, amount: draft.amount, date: draft.date, paid_by: draft.paid_by, split_mode: draft.split_mode,
+  /** Formularfelder der Form-Action saveExpense (Häkchen als "on", ohne Häkchen fehlt das Feld) */
+  function draftFields(): Record<string, string> {
+    const fields: Record<string, string> = {
+      title: draft.title, amount: draft.amount, date: draft.date, paid_by: String(draft.paid_by), split_mode: draft.split_mode,
     };
-    if (draft.id) fields.id = draft.id;
+    if (draft.id) fields.id = String(draft.id);
+    if (draft.cid) fields.cid = draft.cid;
     for (const p of people) {
-      fields[`in_${p.id}`] = !!draft.in[p.id];
+      if (draft.in[p.id]) fields[`in_${p.id}`] = "on";
       fields[`p_${p.id}`] = draft.pct[p.id] ?? "";
       fields[`a_${p.id}`] = draft.fixed[p.id] ?? "";
     }
-    if (await act("saveExpense", fields)) {
-      draft = emptyDraft();
-      formOpen = false;
+    return fields;
+  }
+
+  async function saveExpense(e: SubmitEvent) {
+    e.preventDefault();
+    if (draft.id) {
+      // gespeicherte Ausgabe ändern: nur mit Netz
+      if (await act("saveExpense", draftFields())) {
+        draft = emptyDraft();
+        formOpen = false;
+      }
+      return;
     }
+    // neue (oder wartende) Ausgabe: erst auf dem Gerät merken, dann senden
+    const { id: _, kind: __, ...shown } = preview;
+    updateOutbox((l) => putPending(l, {
+      cid: draft.cid!, user: data.me, trip: trip.id, queuedAt: Date.now(), error: null,
+      fields: draftFields(),
+      preview: { ...shown, title: draft.title.trim().slice(0, 120) || "Ausgabe" },
+    }));
+    draft = emptyDraft();
+    formOpen = false;
+    error = null;
+    await syncOutbox();
+  }
+
+  /** wartende Ausgabe zurück ins Formular (gleiche cid: Speichern ersetzt sie) */
+  function editPending(p: PendingExpense) {
+    const f = p.fields;
+    draft = {
+      id: null, cid: p.cid, title: f.title ?? "", amount: f.amount ?? "", date: f.date ?? "",
+      paid_by: Number(f.paid_by), split_mode: (f.split_mode as SplitMode) ?? "equal",
+      in: Object.fromEntries(people.map((x) => [x.id, f[`in_${x.id}`] === "on"])),
+      pct: Object.fromEntries(people.map((x) => [x.id, f[`p_${x.id}`] ?? ""])),
+      fixed: Object.fromEntries(people.map((x) => [x.id, f[`a_${x.id}`] ?? ""])),
+    };
+    error = null;
+    openForm(false);
   }
 
   function deleteExpense(e: Expense) {
@@ -270,12 +388,16 @@
           <li>
             <span class="tx"><strong>{nameOf(t.from)}</strong> → <strong>{nameOf(t.to)}</strong></span>
             <span class="amt">{fmtCents(t.cents)}</span>
-            <button class="paid" disabled={busy} onclick={() => markPaid(t)}>✓ Bezahlt</button>
+            <button class="paid" disabled={busy || isReadonly()} onclick={() => markPaid(t)}>✓ Bezahlt</button>
           </li>
         {/each}
       </ul>
     {:else if expenses.length}
       <p class="even">Alles ausgeglichen 🎉</p>
+    {/if}
+    {#if pending.length}
+      <p class="hint waiting">⏳ {pending.length === 1 ? "1 Ausgabe" : `${pending.length} Ausgaben`} über {fmtCents(pendingTotal)}
+        {pending.length === 1 ? "wartet" : "warten"} noch auf Netz und {pending.length === 1 ? "ist" : "sind"} hier noch nicht eingerechnet.</p>
     {/if}
     {#if members.length < 2}
       <p class="hint">Abgerechnet wird zwischen allen, die die Reise planen. Teile sie in der <a href="/trip/{trip.id}">Planung</a>, damit andere mitrechnen.</p>
@@ -287,10 +409,17 @@
       <button class="primary add" onclick={() => openForm(true)}>➕ Ausgabe</button>
     {:else}
       <div class="card-head">
-        <h2>{draft.id ? "✏️ Ausgabe bearbeiten" : "➕ Neue Ausgabe"}</h2>
+        <h2>{draft.id ? "✏️ Ausgabe bearbeiten" : pending.some((p) => p.cid === draft.cid) ? "⏳ Wartende Ausgabe ändern" : "➕ Neue Ausgabe"}</h2>
         <button type="button" class="link" onclick={cancelEdit}>schließen</button>
       </div>
-      <form class="expense" onsubmit={saveExpense}>
+      {#if isReadonly()}
+        <p class="hint waiting">
+          {draft.id ? "Gespeicherte Ausgaben lassen sich erst wieder mit Netz ändern."
+            : "Ohne Netz: Die Ausgabe wird auf diesem Gerät gemerkt und gespeichert, sobald wieder Netz da ist."}
+        </p>
+      {/if}
+      <!-- offline-ok: neue Ausgaben lassen sich auch ohne Netz erfassen (Sperre im Layout gilt hier nicht) -->
+      <form class="expense offline-ok" onsubmit={saveExpense}>
         <div class="fields">
           <label class="f-title">Wofür
             <input id="expense-title" bind:value={draft.title} placeholder="z.B. Tanken" maxlength="120" />
@@ -332,7 +461,7 @@
         </div>
 
         <div class="actions">
-          <button type="submit" class="primary" disabled={busy || !!previewProblem || pctInvalid || !draft.amount}>
+          <button type="submit" class="primary" disabled={busy || !!previewProblem || pctInvalid || !draft.amount || (!!draft.id && isReadonly())}>
             {draft.id ? "Speichern" : "Hinzufügen"}
           </button>
           {#if draft.split_mode === "percent"}
@@ -352,6 +481,28 @@
     {/if}
   </section>
 
+  {#if pending.length}
+    <section class="card">
+      <h2>⏳ Wartet auf Netz</h2>
+      <ul class="list">
+        {#each pending as p (p.cid)}
+          <li class="pending" class:editing={draft.cid === p.cid} class:rejected={p.error}>
+            <div class="line">
+              <span class="when">{shortDate(p.preview.date)}</span>
+              <span class="what">{p.preview.title}</span>
+              <span class="amt">{fmtCents(p.preview.amount_cents)}</span>
+              <button class="icon" title="Ändern" aria-label="Ändern" onclick={() => editPending(p)}>✎</button>
+              <button class="icon" title="Verwerfen" aria-label="Verwerfen" onclick={() => discardPending(p)}>✕</button>
+            </div>
+            <div class="meta">
+              {nameOf(p.preview.paid_by)} · {p.error ? `⚠️ nicht gespeichert: ${p.error} Bitte ändern oder verwerfen.` : "noch nicht gespeichert"}
+            </div>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
+
   {#if expenses.length}
     <section class="card">
       <h2>🧾 Ausgaben</h2>
@@ -362,8 +513,8 @@
               <span class="when" title={date(e.date)}>{shortDate(e.date)}</span>
               <span class="what">{e.kind === "transfer" ? `↔ ${nameOf(e.paid_by)} → ${nameOf(e.shares[0]?.person_id)}` : e.title}</span>
               <span class="amt">{fmtCents(e.amount_cents)}</span>
-              {#if e.kind === "expense"}<button class="icon" title="Bearbeiten" aria-label="Bearbeiten" onclick={() => editExpense(e)}>✎</button>{/if}
-              <button class="icon" title="Löschen" aria-label="Löschen" disabled={busy} onclick={() => deleteExpense(e)}>✕</button>
+              {#if e.kind === "expense"}<button class="icon" title="Bearbeiten" aria-label="Bearbeiten" disabled={isReadonly()} onclick={() => editExpense(e)}>✎</button>{/if}
+              <button class="icon" title="Löschen" aria-label="Löschen" disabled={busy || isReadonly()} onclick={() => deleteExpense(e)}>✕</button>
             </div>
             <div class="meta">
               {e.kind === "transfer" ? "Ausgleich" : `${nameOf(e.paid_by)} · für ${splitLabel(e)}`}
@@ -699,6 +850,15 @@
   }
   .list li.editing {
     background: #eff6ff;
+  }
+  .list li.pending .what {
+    font-style: italic;
+  }
+  .list li.rejected .meta {
+    color: #b91c1c;
+  }
+  .hint.waiting {
+    color: #92400e;
   }
   .list li.transfer .what {
     font-weight: 400;

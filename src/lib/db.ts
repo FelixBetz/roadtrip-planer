@@ -327,12 +327,16 @@ type ExpenseInput = Omit<Expense, 'id'>;
 
 const shareArrays = (shares: ExpenseShare[]) => [shares.map((s) => s.person_id), shares.map((s) => s.value)];
 
-export async function createExpense(tripId: number, e: ExpenseInput, userId: number): Promise<void> {
+/**
+ * clientId: auf dem Gerät erzeugte ID. Gibt es sie in der Reise schon (doppelt gesendet), passiert nichts.
+ */
+export async function createExpense(tripId: number, e: ExpenseInput, userId: number, clientId: string | null = null): Promise<void> {
     const [pids, vals] = shareArrays(e.shares);
     await sql`
         WITH ins AS (
-            INSERT INTO trip_expenses (trip_id, kind, title, amount_cents, date, paid_by, split_mode, created_by)
-            VALUES (${tripId}, ${e.kind}, ${e.title}, ${e.amount_cents}, ${e.date}, ${e.paid_by}, ${e.split_mode}, ${userId})
+            INSERT INTO trip_expenses (trip_id, kind, title, amount_cents, date, paid_by, split_mode, created_by, client_id)
+            VALUES (${tripId}, ${e.kind}, ${e.title}, ${e.amount_cents}, ${e.date}, ${e.paid_by}, ${e.split_mode}, ${userId}, ${clientId})
+            ON CONFLICT (trip_id, client_id) DO NOTHING
             RETURNING id
         )
         INSERT INTO trip_expense_shares (expense_id, person_id, value)

@@ -142,4 +142,9 @@ await sql.transaction([
         FOREIGN KEY (person_id) REFERENCES users(id) ON DELETE CASCADE`,
 ]);
 
+// Auf dem Gerät erzeugte ID einer neuen Ausgabe: wird sie (z.B. nach Offline-Erfassung) doppelt
+// gesendet, legt der Server sie nur einmal an. Ohne ID (NULL) gilt keine Einschränkung.
+await sql`ALTER TABLE trip_expenses ADD COLUMN IF NOT EXISTS client_id TEXT`;
+await sql`CREATE UNIQUE INDEX IF NOT EXISTS trip_expenses_client_id ON trip_expenses (trip_id, client_id)`;
+
 console.log('Database schema created successfully.');

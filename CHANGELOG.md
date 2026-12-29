@@ -63,6 +63,10 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 - 2026-12-29: Tickets öffnen sich in der App statt als Download, auch auf Android und offline: PDFs (pdf.js) und
   Bilder, Zoom mit zwei Fingern, Doppeltipp oder + und −, wischen zum nächsten Ticket, „Hell“ für QR-Codes an der
   Kasse (weißer Hintergrund, Bildschirm bleibt an), Teilen oder Herunterladen. „Zurück“ schließt die Ansicht.
+- 2026-12-29: Buchung aus einer Bestätigungsmail anlegen: auf der Buchungsseite „✉ Aus Mail importieren“, eine
+  .eml-Datei wählen oder hineinziehen oder den Text einfügen. Die App schlägt Name, Tag, Uhrzeit, Personen, Preis,
+  Buchungsnummer, Link, Adresse und Notiz vor; PDF-Anhänge und Bilder mit QR- oder Barcode werden als Tickets
+  vorgeschlagen (Codes scharf neu gezeichnet). Gespeichert wird erst nach dem Prüfen, die Mail verlässt das Gerät nicht.
 - 2026-12-29: Parken und ZTL bei der Unterkunft: Art des Parkplatzes, Kosten pro Nacht, eigene Parkadresse (Route und
   „Navigieren“ führen dann dorthin) und Notiz; ZTL-Hinweis für Etappenziele in Italien, „Kennzeichen noch nicht
   gemeldet“ unter „Was fehlt noch?“. Braucht neue Spalten (`npm run setup-db`).

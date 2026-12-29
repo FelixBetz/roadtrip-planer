@@ -29,6 +29,8 @@
     "@neondatabase/serverless": "^0.10.4",
     "@sveltejs/adapter-vercel": "^5.7.3",
     "@vercel/blob": "^3.0.1",
-    "pdfjs-dist": "^6.5.438"
+    "jsqr": "^1.4.0",
+    "pdfjs-dist": "^6.5.438",
+    "postal-mime": "^4.3.1"
   }
 }

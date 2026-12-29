@@ -44,6 +44,19 @@ Der Tag wird wie heute aus Startdatum, Etappen und Ruhetagen berechnet (`plan.ts
   und `CRON_SECRET`. Ohne Token läuft die App ohne Tickets.
 - Hängt am Sicherheitskonzept (Zugriffsschutz), wird dort mit besprochen.
 
+## Import aus Bestätigungsmails
+- Auf der Buchungsseite „✉ Aus Mail importieren“: .eml wählen oder hineinziehen, oder den Mailtext einfügen.
+- Gelesen wird nur im Browser (`postal-mime`, MIT-0); die Mail geht nicht an den Server. Das HTML der Mail wird nie
+  als HTML eingesetzt, sondern nur als Text gelesen; externe Bilder und Links werden nicht geladen.
+- Vorschläge (`mailImport.ts`), was nicht eindeutig ist, bleibt leer: Name aus dem Betreff ohne WG:/AW: und ohne
+  „Buchungsbestätigung“; das erste Datum, das in der Reise liegt (bei 05/01 zuerst Tag vor Monat); als Beginn die
+  Uhrzeit in der Zeile des Datums, sonst die früheste, die übrigen in die Notiz; Personen, Preis (nur mit Währung neben
+  „Gesamt“/„Total“), Buchungsnummer, Link, Adresse (nur mit „Adresse:“), Hinweise wie Treffpunkt in die Notiz.
+- Tickets (`mailTickets.ts`): PDF-Anhänge, und Bilder nur mit QR- oder Barcode (BarcodeDetector, sonst `jsqr`,
+  Apache-2.0). Ein Code wird ausgeschnitten, schwarz-weiß und vergrößert als PNG neu gezeichnet. Hochgeladen wird
+  über denselben Weg wie sonst, mit denselben Grenzen; jedes Ticket ist abwählbar.
+- Gespeichert wird als „gebucht“, erst nach „Speichern“.
+
 ## Offline
 - Beim Öffnen einer Reise legt der Service Worker alle Tickets dieser Reise auf dem Gerät ab (Cache `tickets-v1`,
   beim Abmelden geleert wie die übrigen Reisedaten).

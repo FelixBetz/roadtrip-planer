@@ -5,6 +5,7 @@
   import type { PageData } from "./$types.js";
   import type { Booking, BookingFile, Stop } from "$lib/types.js";
   import BookingList from "$lib/components/BookingList.svelte";
+  import MailImport from "$lib/components/MailImport.svelte";
   import { isReadonly } from "$lib/offline.svelte.js";
 
   let { data }: { data: PageData } = $props();
@@ -21,6 +22,7 @@
     stops = data.stops;
   });
   let error = $state<string | null>(null);
+  let importing = $state(false);
 
   // ?stop=<id> aus der Planung: nur die Buchungen dieses Orts
   const stopFilter = $derived(Number(page.url.searchParams.get("stop")) || null);
@@ -60,6 +62,20 @@
   {/if}
 
   {#if error}<p class="alert" role="alert">⚠️ {error}</p>{/if}
+
+  {#if importing}
+    <MailImport
+      tripId={trip.id}
+      stops={data.stops}
+      startDate={trip.start_date}
+      onSaved={saved}
+      onTicketAdded={(f) => (tickets = [...tickets.filter((x) => x.id !== f.id), f])}
+      onError={(t) => (error = t)}
+      onClose={() => (importing = false)}
+    />
+  {:else if !isReadonly()}
+    <button type="button" class="import-btn" onclick={() => { error = null; importing = true; }}>✉ Aus Mail importieren</button>
+  {/if}
 
   <BookingList
     tripId={trip.id}
@@ -118,6 +134,19 @@
   }
   .filter a {
     color: var(--link);
+  }
+  .import-btn {
+    align-self: flex-start;
+    min-height: var(--tap);
+    margin: 0 0 0.6rem;
+    padding: 0 0.9rem;
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-sm);
+    background: var(--accent-soft);
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
   }
   .alert {
     margin: 0 0 0.6rem;

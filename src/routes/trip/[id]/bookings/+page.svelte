@@ -25,6 +25,7 @@
   });
   let error = $state<string | null>(null);
   let importing = $state(false);
+  let adding = $state(false);
 
   // ?stop=<id> aus der Planung: nur die Buchungen dieses Orts
   const stopFilter = $derived(Number(page.url.searchParams.get("stop")) || null);
@@ -76,11 +77,15 @@
       onError={(t) => (error = t)}
       onClose={() => (importing = false)}
     />
-  {:else if !isReadonly()}
-    <button type="button" class="import-btn" onclick={() => { error = null; importing = true; }}>✉ Aus Mail importieren</button>
+  {:else if !isReadonly() && !adding}
+    <div class="add-row">
+      <button type="button" class="add-btn" onclick={() => { error = null; adding = true; }}>+ Buchung</button>
+      <button type="button" class="import-btn" onclick={() => { error = null; importing = true; }}>✉ Mail-Import</button>
+    </div>
   {/if}
 
   <BookingList
+    bind:adding
     tripId={trip.id}
     {stops}
     onlyStop={filterStop?.id ?? null}
@@ -139,10 +144,15 @@
   .filter a {
     color: var(--link);
   }
-  .import-btn {
-    align-self: flex-start;
-    min-height: var(--tap);
+  .add-row {
+    display: flex;
+    gap: 0.5rem;
     margin: 0 0 0.6rem;
+  }
+  .add-btn,
+  .import-btn {
+    flex: 1;
+    min-height: var(--tap);
     padding: 0 0.9rem;
     border: 1px solid var(--accent-border);
     border-radius: var(--radius-sm);
@@ -151,6 +161,11 @@
     font: inherit;
     font-weight: 600;
     cursor: pointer;
+  }
+  .add-btn {
+    border-color: transparent;
+    background: var(--accent);
+    color: var(--on-accent);
   }
   .alert {
     margin: 0 0 0.6rem;

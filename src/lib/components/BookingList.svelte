@@ -50,11 +50,13 @@
     onStopSaved?: (s: Stop) => void;
     /** Bestätigungen für Unterkünfte möglich (Datenbank mit setup-db) */
     lodgingFilesOn?: boolean;
+    /** Formular zum Anlegen offen (Knopf „+ Buchung“ auf der Seite) */
+    adding?: boolean;
   }
   let {
     tripId, stops, startDate, bookings, readonly = false, tickets = [], ticketsOn = false,
     onTicketAdded = () => {}, onTicketRemoved = () => {}, onSaved, onRemoved, onError,
-    onlyStop = null, onStopSaved = () => {}, lodgingFilesOn = false,
+    onlyStop = null, onStopSaved = () => {}, lodgingFilesOn = false, adding = $bindable(false),
   }: Props = $props();
   const ticketsOf = (id: number) => filesOf(tickets, { bookingId: id });
   const lodgingFiles = (stopId: number) => filesOf(tickets, { stopId });
@@ -130,8 +132,10 @@
     const b = (await res.json()) as Booking;
     onSaved(b);
     newTitle = "";
+    adding = false;
     openId = b.id;
     editId = b.id;
+    setTimeout(() => document.getElementById(`booking-${b.id}`)?.scrollIntoView({ block: "center" }), 50);
   }
 
   async function patch(b: Booking, fields: Record<string, unknown>) {
@@ -224,8 +228,10 @@
 {/snippet}
 
 <section class="bookings">
+  {#if adding}
   <form class="add" onsubmit={create}>
-    <input bind:value={newTitle} placeholder="Name, z.B. Uffizien" aria-label="Name der neuen Buchung" maxlength="200" />
+    <!-- svelte-ignore a11y_autofocus -->
+    <input bind:value={newTitle} placeholder="Name, z.B. Uffizien" aria-label="Name der neuen Buchung" maxlength="200" autofocus />
     {#if days.length}
       <select bind:value={newDay} onchange={() => (newPlace = 0)} aria-label="Tag der neuen Buchung">
         {#each days as d (d.dayNumber)}<option value={d.dayNumber}>{d.label}</option>{/each}
@@ -238,8 +244,12 @@
     {:else}
       <p class="hint">Erst Start und Ziel der Reise anlegen, dann gibt es Reisetage.</p>
     {/if}
-    <button type="submit" disabled={!newTitle.trim() || saving || readonly || !days.length}>+ Buchung anlegen</button>
+    <div class="add-actions">
+      <button type="button" class="cancel" onclick={() => { adding = false; newTitle = ""; }}>Abbrechen</button>
+      <button type="submit" disabled={!newTitle.trim() || saving || readonly || !days.length}>+ Buchung anlegen</button>
+    </div>
   </form>
+  {/if}
 
   {#each groups as g (g.day?.dayNumber ?? "none")}
     <h3 class="day-head" class:gone={!g.day}>
@@ -440,7 +450,7 @@
       {/each}
     </ul>
   {:else}
-    <p class="hint">Noch keine Buchungen. Museen, Führungen, Fähren oder Restaurants oben anlegen.</p>
+    {#if !adding}<p class="empty">Noch keine Buchungen. Museen, Führungen, Fähren oder Restaurants über „+ Buchung“ anlegen.</p>{/if}
   {/each}
 </section>
 
@@ -795,6 +805,26 @@
     color: var(--on-accent);
     font-weight: 600;
     cursor: pointer;
+  }
+  .add-actions {
+    display: flex;
+    gap: 0.4rem;
+  }
+  .add-actions > button {
+    flex: 1;
+  }
+  .add .cancel {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+  }
+  .empty {
+    margin: 0.5rem 0;
+    padding: 1rem;
+    text-align: center;
+    color: var(--muted);
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-sm);
   }
   .add button:disabled {
     opacity: 0.5;

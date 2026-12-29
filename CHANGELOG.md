@@ -127,6 +127,8 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
   Unterkunft öffnen gleich das Formular. Löschen und „Unterkunft leeren“ gibt es nur beim Bearbeiten.
 - 2026-12-29: Tagesköpfe auf der Buchungsseite und in der Tagesübersicht: das Datum groß („Mi, 14. Juli“), „Tag 3 ·
   Ort“ klein darunter oder daneben, am heutigen Tag ein Etikett „Heute“.
+- 2026-12-29: Buchungsseite: das Formular zum Anlegen ist zugeklappt; „+ Buchung“ (neben „✉ Mail-Import“) öffnet es,
+  „Abbrechen“ oder Anlegen klappt es wieder zu, die neue Buchung steht dann offen in der Liste.
 
 ### Behoben
 

@@ -32,7 +32,7 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
 | Ausgaben schneller eintragen                    | erledigt |
 | Druckansicht und Auswahl beim Drucken           | erledigt |
 | „Was fehlt noch?“                               | erledigt |
-| Karte groß mit Ortsliste (eigener Branch)       | auf Branch `g-map-sheet`, wartet auf Felix' Test |
+| Karte groß mit Ortsliste (eigener Branch)       | erledigt |
 | Buchungen (Events, Tickets)                     | geplant, siehe [buchungen.md](buchungen.md) |
 
 ## Entscheidungen

@@ -45,4 +45,7 @@ test('Dateiname zum Teilen und Herunterladen mit passender Endung', () => {
     assert.equal(downloadName('foto.JPG', 'image/jpeg'), 'foto.JPG');
     assert.equal(downloadName('', 'image/png'), 'Ticket.png');
     assert.equal(downloadName('a/b\\c:d.pdf', 'application/pdf'), 'a_b_c_d.pdf');
+    // Steuerzeichen (z.B. Zeilenumbruch aus einem Mail-Betreff) und Punkte am Anfang nicht im Dateinamen
+    assert.equal(downloadName('Hotel\nBestätigung\u0000', 'application/pdf'), 'Hotel Bestätigung.pdf');
+    assert.equal(downloadName('..hidden', 'image/png'), 'hidden.png');
 });

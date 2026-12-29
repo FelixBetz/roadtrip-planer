@@ -36,7 +36,12 @@ const EXT: Record<string, string> = { 'application/pdf': '.pdf', 'image/png': '.
 
 /** Dateiname zum Teilen/Herunterladen: ohne Pfadzeichen, mit Endung */
 export function downloadName(filename: string, mime: string): string {
-    const base = filename.replace(/[\\/:*?"<>|]/g, '_').trim() || 'Ticket';
+    const base = filename
+        .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+        .replace(/[\\/:*?"<>|]/g, '_')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(/^\.+/, '') || 'Ticket';
     const ext = EXT[mime] ?? '';
     return ext && !/\.[a-z0-9]{2,5}$/i.test(base) ? base + ext : base;
 }

@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { flushSync, onMount } from "svelte";
+  import { flushSync, onMount, tick } from "svelte";
+  import EditSheet from "$lib/components/EditSheet.svelte";
+  import { highlight } from "$lib/reveal.js";
   import { deserialize } from "$app/forms";
   import { invalidateAll } from "$app/navigation";
   import type { PageData } from "./$types.js";
@@ -279,18 +281,29 @@
     openForm(false);
   }
 
+  /** Stand des Entwurfs beim Öffnen: geändert = beim Schließen nachfragen */
+  let draftStart = "";
+  const dirty = $derived(formOpen && JSON.stringify(draft) !== draftStart);
+  /** Titel des Popups: was gerade bearbeitet wird (Name wie gespeichert, nicht wie gerade getippt) */
+  const formTitle = $derived.by(() => {
+    if (draft.id) return `✏️ Du bearbeitest: ${expenses.find((x) => x.id === draft.id)?.title || "Ausgabe"}`;
+    const waiting = pending.find((p) => p.cid === draft.cid);
+    return waiting ? `✏️ Du bearbeitest: ${waiting.preview.title} (wartet auf Netz)` : "➕ Neue Ausgabe";
+  });
+
   /**
-   * Formular aufklappen und hinscrollen, wenn es nicht ganz zu sehen ist. focus: erstes Feld
-   * fokussieren; das muss direkt in der Tipp-Aktion passieren, sonst öffnet iOS die Tastatur nicht.
+   * Popup öffnen. focus: erstes Feld fokussieren; das muss direkt in der Tipp-Aktion passieren,
+   * sonst öffnet iOS die Tastatur nicht.
    */
   function openForm(focus: boolean) {
+    draftStart = JSON.stringify(draft);
     flushSync(() => (formOpen = true));
-    const form = document.getElementById("expense-form");
     if (focus) document.getElementById("expense-amount")?.focus({ preventScroll: true });
-    const r = form?.getBoundingClientRect();
-    if (!form || !r || (r.top >= 0 && r.bottom <= window.innerHeight)) return;
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    form.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  }
+  /** Popup zu; danach zur gespeicherten Ausgabe scrollen und sie kurz hervorheben */
+  function closeForm(target: string | null) {
+    formOpen = false;
+    if (target) tick().then(() => highlight(target));
   }
 
   /** Neue Ausgabe beginnen; ein unberührter Entwurf übernimmt dabei die neueste Ausgabe als Vorschlag */
@@ -300,8 +313,9 @@
   }
 
   function cancelEdit() {
+    const target = draft.id ? `expense-${draft.id}` : null;
     draft = emptyDraft();
-    formOpen = false;
+    closeForm(target);
     error = null;
   }
 
@@ -366,9 +380,10 @@
     e.preventDefault();
     if (draft.id) {
       // gespeicherte Ausgabe ändern: nur mit Netz
+      const id = draft.id;
       if (await act("saveExpense", draftFields())) {
         draft = emptyDraft();
-        formOpen = false;
+        closeForm(`expense-${id}`);
       }
       return;
     }
@@ -379,8 +394,9 @@
       fields: draftFields(),
       preview: { ...shown, title: draft.title.trim().slice(0, 120) || "Ausgabe" },
     }));
+    const target = `pending-${draft.cid}`;
     draft = emptyDraft();
-    formOpen = false;
+    closeForm(target);
     error = null;
     await syncOutbox();
   }
@@ -484,14 +500,13 @@
     {/if}
   </section>
 
-  <section class="card no-print" id="expense-form">
-    {#if !formOpen}
-      <button class="primary add" onclick={() => newExpense(true)}>➕ Ausgabe</button>
-    {:else}
-      <div class="card-head">
-        <h2>{draft.id ? "✏️ Ausgabe bearbeiten" : pending.some((p) => p.cid === draft.cid) ? "⏳ Wartende Ausgabe ändern" : "➕ Neue Ausgabe"}</h2>
-        <button type="button" class="link" onclick={cancelEdit}>schließen</button>
-      </div>
+  <section class="card no-print">
+    <button class="primary add" onclick={() => newExpense(true)}>➕ Ausgabe</button>
+  </section>
+
+  {#if formOpen}
+    <EditSheet title={formTitle} {dirty} onClose={cancelEdit} footer={expenseFooter}>
+      {#if error}<p class="alert">⚠️ {error}</p>{/if}
       {#if isReadonly()}
         <p class="hint waiting">
           {draft.id ? "Gespeicherte Ausgaben lassen sich erst wieder mit Netz ändern."
@@ -499,7 +514,7 @@
         </p>
       {/if}
       <!-- offline-ok: neue Ausgaben lassen sich auch ohne Netz erfassen (Sperre im Layout gilt hier nicht) -->
-      <form class="expense offline-ok" onsubmit={saveExpense}>
+      <form id="expense-form-el" class="expense offline-ok" onsubmit={saveExpense}>
         <div class="fields">
           <label class="f-amount">Betrag €
             <input id="expense-amount" bind:value={draft.amount} inputmode="decimal" placeholder="0,00" required />
@@ -550,10 +565,8 @@
           {/each}
         </div>
 
+      </form>
         <div class="actions">
-          <button type="submit" class="primary" disabled={busy || !!previewProblem || pctInvalid || !draft.amount || (!!draft.id && isReadonly())}>
-            {draft.id ? "Speichern" : "Hinzufügen"}
-          </button>
           {#if draft.split_mode === "percent"}
             <span class="rest" class:bad={pctRest !== 0 || pctInvalid}>
               {pctInvalid ? "Prozent mit max. 2 Nachkommastellen, z.B. 33,34"
@@ -567,10 +580,15 @@
             <span class="rest bad">{previewProblem}</span>
           {/if}
         </div>
-      </form>
-    {/if}
-  </section>
+    </EditSheet>
+  {/if}
 
+  {#snippet expenseFooter(close: () => void)}
+    <button type="button" class="foot-cancel" onclick={close}>Abbrechen</button>
+          <button type="submit" form="expense-form-el" class="primary foot-main" disabled={busy || !!previewProblem || pctInvalid || !draft.amount || (!!draft.id && isReadonly())}>
+            {draft.id ? "Speichern" : "Hinzufügen"}
+          </button>
+  {/snippet}
   {#if suggestions.visible.length || hiddenCount || bookingSugg.visible.length}
     <section class="card suggestions no-print">
       {#if suggestions.visible.length || bookingSugg.visible.length}
@@ -633,7 +651,7 @@
       <h2>⏳ Wartet auf Netz</h2>
       <ul class="list">
         {#each pending as p (p.cid)}
-          <li class="pending" class:editing={draft.cid === p.cid} class:rejected={p.error}>
+          <li id="pending-{p.cid}" class="pending" class:rejected={p.error}>
             <div class="line">
               <span class="what">{p.preview.title}</span>
               <span class="amt">{fmtCents(p.preview.amount_cents)}</span>
@@ -656,7 +674,7 @@
       <h2>🧾 Ausgaben</h2>
       <ul class="list no-print">
         {#each expenses as e (e.id)}
-          <li class:transfer={e.kind === "transfer"} class:editing={draft.id === e.id}>
+          <li id="expense-{e.id}" class:transfer={e.kind === "transfer"}>
             <div class="line">
               <span class="what">{e.kind === "transfer" ? `↔ ${nameOf(e.paid_by)} → ${nameOf(e.shares[0]?.person_id)}` : e.title}</span>
               <span class="amt">{fmtCents(e.amount_cents)}</span>
@@ -1031,9 +1049,6 @@
     padding: 0.15rem 0;
     border-bottom: 1px solid var(--border);
   }
-  .list li.editing {
-    background: var(--accent-soft);
-  }
   .list li.pending .what {
     font-style: italic;
   }
@@ -1148,7 +1163,23 @@
       font-size: 0.8rem;
     }
   }
-  #expense-form {
+  /* Fuß des Popups: Abbrechen und Speichern, groß genug für den Daumen */
+  .foot-cancel,
+  .foot-main {
+    flex: 1;
+    min-height: var(--tap);
+    font-weight: 700;
+  }
+  .foot-cancel {
+    font: inherit;
+    font-weight: 700;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+  }
+  .list li {
     scroll-margin-top: 0.75rem;
   }
 

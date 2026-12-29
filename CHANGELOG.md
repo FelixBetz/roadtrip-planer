@@ -139,7 +139,7 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
   Dialog. Oben steht „✏️ Du bearbeitest: …“ oder „➕ Neue …“ mit „✓ Fertig“ oder „✕“; „Zurück“ und Esc schließen,
   Tippen daneben nicht. Wer Eingaben verwerfen würde, wird kurz gefragt. Danach springt die Liste zum Eintrag und
   hebt ihn kurz hervor. Buchungsseite: „+ Buchung“ (von Hand oder aus Mail), Buchung bearbeiten, Unterkunft
-  bearbeiten.
+  bearbeiten. Kosten: neue, wartende und gespeicherte Ausgaben.
 
 ### Behoben
 

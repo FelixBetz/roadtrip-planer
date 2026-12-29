@@ -26,6 +26,8 @@
   let error = $state<string | null>(null);
   let importing = $state(false);
   let adding = $state(false);
+  // "+ Buchung" klappt die Auswahl auf: von Hand oder aus einer Mail
+  let choosing = $state(false);
 
   // ?stop=<id> aus der Planung: nur die Buchungen dieses Orts
   const stopFilter = $derived(Number(page.url.searchParams.get("stop")) || null);
@@ -78,10 +80,21 @@
       onClose={() => (importing = false)}
     />
   {:else if !isReadonly() && !adding}
-    <div class="add-row">
-      <button type="button" class="add-btn" onclick={() => { error = null; adding = true; }}>+ Buchung</button>
-      <button type="button" class="import-btn" onclick={() => { error = null; importing = true; }}>✉ Mail-Import</button>
-    </div>
+    <button type="button" class="add-btn" aria-expanded={choosing} onclick={() => { error = null; choosing = !choosing; }}>
+      + Buchung
+    </button>
+    {#if choosing}
+      <div class="choices">
+        <button type="button" class="choice" onclick={() => { choosing = false; adding = true; }}>
+          <span class="choice-title">✏️ Von Hand eintragen</span>
+        </button>
+        <button type="button" class="choice" onclick={() => { choosing = false; importing = true; }}>
+          <span class="choice-title">✉️ Aus Mail importieren</span>
+          <span class="choice-sub">.eml-Datei wählen oder Text einfügen</span>
+        </button>
+        <button type="button" class="cancel" onclick={() => (choosing = false)}>Abbrechen</button>
+      </div>
+    {/if}
   {/if}
 
   <BookingList
@@ -144,14 +157,10 @@
   .filter a {
     color: var(--link);
   }
-  .add-row {
-    display: flex;
-    gap: 0.5rem;
-    margin: 0 0 0.6rem;
-  }
   .add-btn,
-  .import-btn {
-    flex: 1;
+  .choice,
+  .cancel {
+    width: 100%;
     min-height: var(--tap);
     padding: 0 0.9rem;
     border: 1px solid var(--accent-border);
@@ -163,9 +172,41 @@
     cursor: pointer;
   }
   .add-btn {
+    display: block;
+    margin: 0 0 0.6rem;
     border-color: transparent;
     background: var(--accent);
     color: var(--on-accent);
+  }
+  .choices {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0 0 0.8rem;
+  }
+  .choice {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 0.15rem;
+    min-height: 3.5rem;
+    padding: 0.6rem 0.9rem;
+    text-align: left;
+  }
+  .choice-title {
+    font-size: 1rem;
+  }
+  .choice-sub {
+    color: var(--text-2);
+    font-size: 0.8rem;
+    font-weight: 400;
+  }
+  .cancel {
+    border-color: var(--border);
+    background: transparent;
+    color: var(--text-2);
+    font-weight: 400;
   }
   .alert {
     margin: 0 0 0.6rem;

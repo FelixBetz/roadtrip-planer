@@ -129,6 +129,8 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
   Ort“ klein darunter oder daneben, am heutigen Tag ein Etikett „Heute“.
 - 2026-12-29: Buchungsseite: das Formular zum Anlegen ist zugeklappt; „+ Buchung“ (neben „✉ Mail-Import“) öffnet es,
   „Abbrechen“ oder Anlegen klappt es wieder zu, die neue Buchung steht dann offen in der Liste.
+- 2026-12-29: Buchungsseite: nur noch ein Knopf „+ Buchung“; er klappt die Auswahl „✏️ Von Hand eintragen“ oder
+  „✉️ Aus Mail importieren“ auf. Der eigene Knopf „✉ Mail-Import“ entfällt.
 
 ### Behoben
 

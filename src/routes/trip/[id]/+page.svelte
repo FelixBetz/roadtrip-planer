@@ -990,7 +990,9 @@
                         </ul>
                       {/if}
                       </div>
-                      {#if s.lodging_lat !== null && s.lodging_lon !== null}
+                      {#if s.parking_lat !== null && s.parking_lon !== null}
+                        <small class="addr-hint ok">🅿️ Route führt bis zum Parkplatz</small>
+                      {:else if s.lodging_lat !== null && s.lodging_lon !== null}
                         <small class="addr-hint ok">🛏️ Route führt bis zur Unterkunft</small>
                       {:else if s.lodging_address}
                         <small class="addr-hint">Route endet in der Ortsmitte. Für die Route zur Unterkunft einen Vorschlag auswählen.</small>

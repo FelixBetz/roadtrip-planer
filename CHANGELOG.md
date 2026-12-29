@@ -95,6 +95,7 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 
 - 2026-10-08: Routing mit OpenRouteService schlug mit „unerwartete Antwort“ fehl.
 - 2026-12-27: Ein angetippter Adressvorschlag der Unterkunft wurde am Handy vom getippten Text überschrieben.
+- 2026-12-29: Mit Parkplatz sagt die Planung „Route führt bis zum Parkplatz“ statt „bis zur Unterkunft“.
 
 ## Siehe auch
 

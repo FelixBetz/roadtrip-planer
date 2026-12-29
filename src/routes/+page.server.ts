@@ -1,11 +1,21 @@
 import { redirect, fail } from '@sveltejs/kit';
-import { getUserTrips, createTrip, deleteTrip, getTrip, removeTripMember } from '$lib/db.js';
+import { getUserTrips, createTrip, deleteTrip, getTrip, removeTripMember, getAllStops } from '$lib/db.js';
+import { tripRange, type TripRange } from '$lib/today.js';
 import type { PageServerLoad, Actions } from './$types.js';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const user = locals.user!;
 	const trips = await getUserTrips(user.id);
-	return { user, trips };
+	// Zeitraum der Reisen mit Startdatum: das Gerät prüft mit seinem Datum, ob eine gerade läuft
+	const ranges = (
+		await Promise.all(
+			trips.filter((t) => t.start_date).map(async (t) => {
+				const r = tripRange(await getAllStops(t.id), t.start_date);
+				return r ? { id: t.id, ...r } : null;
+			}),
+		)
+	).filter((r): r is TripRange & { id: number } => r !== null);
+	return { user, trips, ranges };
 };
 
 export const actions: Actions = {

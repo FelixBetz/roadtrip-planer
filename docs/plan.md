@@ -27,7 +27,11 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
 | Unterkünfte in die Kosten übernehmen            | erledigt |
 | Gestaltung und Dunkelmodus                      | erledigt |
 | Leiste unten am Handy                           | erledigt |
-| 
+| „Heute“-Ansicht                                 | erledigt |
+| Rückgängig nach Löschen und Verschieben         | offen    |
+| Ausgaben schneller eintragen                    | offen    |
+| „Was fehlt noch?“                               | offen    |
+| Karte groß mit Ortsliste (eigener Branch)       | offen    |
 
 ## Entscheidungen
 

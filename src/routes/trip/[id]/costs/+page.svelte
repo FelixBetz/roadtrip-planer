@@ -146,6 +146,8 @@
     loadOutbox();
     try { hiddenStops = new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? "[]")); } catch { /* egal */ }
     syncOutbox();
+    // Von „Heute“: gleich das Formular für eine neue Ausgabe öffnen
+    if (new URL(location.href).searchParams.has("neu")) openForm(false);
     const onVisible = () => { if (document.visibilityState === "visible") syncOutbox(); };
     const onStorage = (e: StorageEvent) => { if (e.key === null || e.key.startsWith("roadtrip.outbox")) loadOutbox(); };
     window.addEventListener("online", syncOutbox);

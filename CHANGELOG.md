@@ -28,6 +28,8 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 - 2026-12-29: Dunkelmodus nach Systemeinstellung, umschaltbar (Automatisch, Hell, Dunkel) auf „Meine Reisen“.
 - 2026-12-29: Feste Leiste unten am Handy (Planung, Tage, Kosten), mit dem Daumen erreichbar; sie macht der
   Tastatur Platz. Am PC bleiben die Links oben.
+- 2026-12-29: „Heute“-Ansicht während der Reise: Ziel, Strecke, Unterkunft mit Check-in, Buchungsnummer, Telefon,
+  „Navigieren“, „Ausgabe eintragen“ und ein Ausblick auf morgen. Läuft eine Reise, öffnet die App beim Start dort.
 
 ### Geändert
 

@@ -1,0 +1,277 @@
+<script lang="ts">
+  // „Heute“ während der Reise: alles für den Tag auf einen Blick, mit einer Hand bedienbar.
+  import { onMount } from "svelte";
+  import type { PageData } from "./$types.js";
+  import { buildPlan, fmtKm, fmtDuration, fmtDate, type PlanDay } from "$lib/plan.js";
+  import { googleMapsUrl, lodgingNavUrl } from "$lib/gmaps.js";
+  import { addressUrl, nights } from "$lib/lodging.js";
+  import { localIso, todayInPlan, tripRange, addDays } from "$lib/today.js";
+  import { fmtEuro } from "$lib/tolls.js";
+  import type { Stop } from "$lib/types.js";
+
+  let { data }: { data: PageData } = $props();
+
+  const trip = $derived(data.trip);
+  const plan = $derived(buildPlan(data.stops, data.route, data.trip.start_date));
+  // Datum des Geräts, erst im Browser (der Server kennt die Zeitzone nicht)
+  let today = $state("");
+  onMount(() => {
+    today = localIso(new Date());
+    // Tageswechsel bei offener App
+    const t = setInterval(() => (today = localIso(new Date())), 60_000);
+    return () => clearInterval(t);
+  });
+  const found = $derived(today ? todayInPlan(plan, today) : null);
+  const range = $derived(tripRange(data.stops, data.trip.start_date));
+
+  /** Übernachtung heute: Ziel des Fahrtags bzw. Ort des Ruhetags (nicht am letzten Ziel) */
+  const sleepAt = (d: PlanDay): Stop | null => {
+    const s = d.type === "drive" ? d.to : d.at;
+    return s === data.stops[data.stops.length - 1] ? null : s;
+  };
+  const dayStops = (legs: number[]) => data.stops.slice(legs[0], legs[legs.length - 1] + 2);
+  const phoneHref = (p: string) => `tel:${p.replace(/[^\d+]/g, "")}`;
+  const daysUntil = (from: string, to: string) =>
+    Math.round((Date.parse(to + "T00:00:00Z") - Date.parse(from + "T00:00:00Z")) / 86_400_000);
+</script>
+
+<svelte:head>
+  <title>{trip.name} – Heute</title>
+</svelte:head>
+
+<div class="today-page">
+  <header class="top">
+    <a href="/" class="back">← Meine Reisen</a>
+    <h1>📍 {trip.name}</h1>
+  </header>
+
+  {#if !today}
+    <p class="muted">Lade …</p>
+  {:else if !found}
+    <section class="card">
+      <h2>Heute ist kein Reisetag</h2>
+      {#if !range}
+        <p class="muted">Für die Reise ist noch kein Startdatum eingetragen.</p>
+        <a class="btn" href="/trip/{trip.id}">Startdatum in der Planung setzen</a>
+      {:else if today < range.first}
+        {@const n = daysUntil(today, range.first)}
+        <p>Es geht {n === 1 ? "morgen" : `in ${n} Tagen`} los: {fmtDate(new Date(range.first + "T00:00:00"), true)}.</p>
+        <a class="btn" href="/trip/{trip.id}/summary">📅 Tagesübersicht ansehen</a>
+      {:else}
+        <p class="muted">Die Reise endete am {fmtDate(new Date(range.last + "T00:00:00"), true)}.</p>
+        <a class="btn" href="/trip/{trip.id}/costs">💶 Kosten abrechnen</a>
+      {/if}
+    </section>
+  {:else}
+    {@const day = found.today}
+    {@const stay = sleepAt(day)}
+    <section class="card hero">
+      <p class="when">Tag {day.dayNumber} von {plan.days.length} · {fmtDate(day.date, true)}</p>
+      {#if day.type === "drive"}
+        <h2>{day.from.name} → {day.to.name}</h2>
+        {#if data.route}
+          <p class="stats">
+            <strong>{fmtKm(day.distance)}</strong> · 🚗 <strong>{fmtDuration(day.duration)}</strong>
+            {#if day.visitMinutes > 0}<span class="muted"> + {fmtDuration(day.visitMinutes * 60)} Besichtigung</span>{/if}
+          </p>
+        {/if}
+        {#if day.pois.length}
+          <ul class="pois">
+            {#each day.pois as p}
+              <li>📍 {p.stop.name} <span class="muted">· nach {fmtDuration(p.fromDayStartDuration)}{#if p.stop.visit_minutes}, {fmtDuration(p.stop.visit_minutes * 60)} Aufenthalt{/if}</span></li>
+            {/each}
+          </ul>
+        {/if}
+        <a class="btn ghost" href={googleMapsUrl(dayStops(day.legIndices))} target="_blank" rel="noopener">🧭 Ganze Tagesstrecke in Google Maps</a>
+      {:else}
+        <h2>🏛️ Erkundungstag in {day.at.name}</h2>
+        {#if day.at.rest_notes}<p class="notes">{day.at.rest_notes}</p>{/if}
+      {/if}
+    </section>
+
+    {#if stay}
+      <section class="card">
+        <h2>🛏️ {stay.lodging_name || `Unterkunft in ${stay.name}`}</h2>
+        {#if lodgingNavUrl(stay)}
+          <a class="btn big nav" href={lodgingNavUrl(stay)} target="_blank" rel="noopener">🚘 Navigieren</a>
+        {/if}
+        <dl class="facts">
+          {#if stay.lodging_address}
+            <dt>Adresse</dt>
+            <dd><a href={addressUrl(stay.lodging_address)} target="_blank" rel="noopener">{stay.lodging_address}</a></dd>
+          {/if}
+          {#if stay.lodging_checkin && day.type === "drive"}<dt>Check-in</dt><dd>ab {stay.lodging_checkin}</dd>{/if}
+          {#if stay.lodging_checkout}<dt>Check-out</dt><dd>bis {stay.lodging_checkout}</dd>{/if}
+          {#if stay.lodging_booking_ref}<dt>Buchung</dt><dd class="mono">{stay.lodging_booking_ref}</dd>{/if}
+          {#if stay.lodging_price}
+            {@const n = nights(stay)}
+            <dt>Preis</dt><dd>{fmtEuro(stay.lodging_price, true)}{#if n > 1} für {n} Nächte{/if}</dd>
+          {/if}
+        </dl>
+        <div class="row">
+          {#if stay.lodging_phone}<a class="btn ghost" href={phoneHref(stay.lodging_phone)}>📞 Anrufen</a>{/if}
+          {#if stay.lodging_url}<a class="btn ghost" href={stay.lodging_url} target="_blank" rel="noopener">Buchung öffnen ↗</a>{/if}
+        </div>
+        {#if !stay.lodging_name && !stay.lodging_address}
+          <p class="muted">Noch keine Unterkunft eingetragen. <a href="/trip/{trip.id}">In der Planung eintragen</a></p>
+        {/if}
+      </section>
+    {/if}
+
+    <a class="btn big add" href="/trip/{trip.id}/costs?neu">➕ Ausgabe eintragen</a>
+
+    {#if found.tomorrow}
+      {@const next = found.tomorrow}
+      <section class="card soft">
+        <h2>Morgen · {fmtDate(next.date)}</h2>
+        {#if next.type === "drive"}
+          <p>
+            {next.from.name} → <strong>{next.to.name}</strong>
+            {#if data.route}<span class="muted"> · {fmtKm(next.distance)} · {fmtDuration(next.duration)}</span>{/if}
+          </p>
+          {#if day.type === "drive" || day.type === "rest"}
+            {@const s = sleepAt(day)}
+            {#if s?.lodging_checkout}<p class="muted">Check-out bis {s.lodging_checkout}</p>{/if}
+          {/if}
+        {:else}
+          <p>🏛️ Erkundungstag in {next.at.name}</p>
+        {/if}
+      </section>
+    {:else}
+      <p class="muted end">🏁 Heute ist der letzte Tag der Reise.</p>
+    {/if}
+  {/if}
+  {#if today && range && found}<p class="muted small">Reise vom {fmtDate(new Date(range.first + "T00:00:00"))} bis {fmtDate(new Date(addDays(range.last, 0) + "T00:00:00"))}</p>{/if}
+</div>
+
+<style>
+  .today-page {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 1rem 0.9rem 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+  }
+  .top {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+  .back {
+    font-size: 0.9rem;
+    text-decoration: none;
+    align-self: flex-start;
+    padding: 0.4rem 0;
+  }
+  h1 {
+    margin: 0;
+    font-size: 1.35rem;
+    color: var(--heading);
+  }
+  .card {
+    background: var(--surface);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow);
+    padding: 1rem;
+  }
+  .card.soft {
+    background: var(--surface-2);
+    box-shadow: none;
+    border: 1px solid var(--border);
+  }
+  h2 {
+    margin: 0 0 0.5rem;
+    font-size: 1.15rem;
+  }
+  .soft h2 {
+    font-size: 1rem;
+    color: var(--muted);
+  }
+  .when {
+    margin: 0 0 0.25rem;
+    font-size: 0.85rem;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .hero h2 {
+    font-size: 1.4rem;
+  }
+  .stats {
+    margin: 0 0 0.6rem;
+    font-size: 1.05rem;
+  }
+  .pois {
+    list-style: none;
+    margin: 0 0 0.7rem;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+  .notes {
+    white-space: pre-wrap;
+    margin: 0;
+  }
+  .muted {
+    color: var(--muted);
+  }
+  .small {
+    font-size: 0.8rem;
+    text-align: center;
+  }
+  .end {
+    text-align: center;
+    margin: 0.4rem 0;
+  }
+  .facts {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.35rem 0.9rem;
+    margin: 0.7rem 0;
+  }
+  dt {
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+  dd {
+    margin: 0;
+    font-weight: 600;
+  }
+  .mono {
+    font-family: ui-monospace, monospace;
+    user-select: all; /* zum Kopieren mit einem Tippen markieren */
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: var(--tap);
+    padding: 0 1rem;
+    border-radius: var(--radius);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .btn.ghost {
+    background: var(--surface-2);
+    color: var(--link);
+    border: 1px solid var(--border);
+  }
+  .btn.big {
+    width: 100%;
+    min-height: 56px;
+    font-size: 1.1rem;
+  }
+  .btn.nav {
+    background: var(--success-bg);
+    color: var(--on-accent);
+  }
+</style>

@@ -3,6 +3,8 @@
   import type { PageData, ActionData } from "./$types.js";
   import { readOutbox, writeOutbox, forgetUser } from "$lib/outbox.js";
   import { onMount } from "svelte";
+  import { afterNavigate, goto, preloadData } from "$app/navigation";
+  import { localIso, runningTripId } from "$lib/today.js";
   import { applyTheme, nextTheme, saveTheme, themeLabel, type Theme } from "$lib/theme.js";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -12,6 +14,23 @@
 
   let theme = $state<Theme>("auto");
   onMount(() => (theme = applyTheme()));
+  // Läuft gerade eine Reise, öffnet die App beim Start gleich deren „Heute“. Nur einmal je Sitzung,
+  // damit „Meine Reisen“ erreichbar bleibt (auch nach Neuladen) und es keine Schleife gibt.
+  const OPENED_KEY = "roadtrip.todayOpened";
+  const running = $derived(runningTripId(data.ranges, localIso(new Date())));
+  afterNavigate(({ type }) => {
+    if (running === null) return;
+    preloadData(`/trip/${running}/today`).catch(() => {}); // auch offline verfügbar
+    if (type !== "enter") return;
+    try {
+      if (sessionStorage.getItem(OPENED_KEY)) return;
+      sessionStorage.setItem(OPENED_KEY, "1");
+    } catch {
+      return;
+    }
+    goto(`/trip/${running}/today`, { replaceState: false });
+  });
+
   function switchTheme() {
     theme = nextTheme(theme);
     saveTheme(theme);
@@ -102,8 +121,8 @@
       <ul class="tour-list">
         {#each data.trips as trip (trip.id)}
           <li class="tour-card">
-            <a class="tour-link" href="/trip/{trip.id}">
-              <span class="tour-name">{trip.name}</span>
+            <a class="tour-link" href={trip.id === running ? `/trip/${trip.id}/today` : `/trip/${trip.id}`}>
+              <span class="tour-name">{trip.name}{#if trip.id === running}<span class="running">📍 läuft gerade</span>{/if}</span>
               {#if trip.description}
                 <span class="tour-desc">{trip.description}</span>
               {/if}
@@ -328,6 +347,12 @@
   .tour-name {
     font-weight: 600;
     font-size: 1rem;
+  }
+  .running {
+    margin-left: 0.5rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--success);
   }
   .tour-desc {
     font-size: 0.85rem;

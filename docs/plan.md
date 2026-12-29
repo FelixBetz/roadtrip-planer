@@ -29,7 +29,7 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
 | Leiste unten am Handy                           | erledigt |
 | „Heute“-Ansicht                                 | erledigt |
 | Rückgängig nach Löschen und Verschieben         | erledigt |
-| Ausgaben schneller eintragen                    | offen    |
+| Ausgaben schneller eintragen                    | erledigt |
 | „Was fehlt noch?“                               | offen    |
 | Karte groß mit Ortsliste (eigener Branch)       | offen    |
 

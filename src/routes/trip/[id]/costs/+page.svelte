@@ -12,6 +12,7 @@
   import { isReadonly } from "$lib/offline.svelte.js";
   import { offerUndo } from "$lib/undoToast.svelte.js";
   import { restorePayload } from "$lib/undo.js";
+  import { lastSplit, QUICK_TITLES } from "$lib/quickExpense.js";
   import { lodgingSuggestions, plannedPriceDiffers, type LodgingSuggestion } from "$lib/lodgingCosts.js";
   import {
     readOutbox, writeOutbox, putPending, removePending, pendingFor, outcomeOf,
@@ -149,7 +150,7 @@
     try { hiddenStops = new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? "[]")); } catch { /* egal */ }
     syncOutbox();
     // Von „Heute“: gleich das Formular für eine neue Ausgabe öffnen
-    if (new URL(location.href).searchParams.has("neu")) openForm(false);
+    if (new URL(location.href).searchParams.has("neu")) newExpense(false);
     const onVisible = () => { if (document.visibilityState === "visible") syncOutbox(); };
     const onStorage = (e: StorageEvent) => { if (e.key === null || e.key.startsWith("roadtrip.outbox")) loadOutbox(); };
     window.addEventListener("online", syncOutbox);
@@ -193,15 +194,21 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }
 
+  /** Neue Ausgabe; wer ausgelegt hat und die Aufteilung wie beim letzten Mal (sichtbar und änderbar) */
   function emptyDraft(): Draft {
+    const last = lastSplit(expenses, members.map((p) => p.id));
+    const fallbackPayer = members.some((p) => p.id === data.me) ? data.me : (members[0]?.id ?? 0);
     return {
-      id: null, cid: crypto.randomUUID(), title: "", amount: "", date: today(), split_mode: "equal",
-      paid_by: members.some((p) => p.id === data.me) ? data.me : (members[0]?.id ?? 0),
-      in: Object.fromEntries(people.map((p) => [p.id, !p.former])),
-      pct: {},
+      id: null, cid: crypto.randomUUID(), title: "", amount: "", date: today(),
+      split_mode: last?.split_mode ?? "equal",
+      paid_by: last?.paid_by ?? fallbackPayer,
+      in: Object.fromEntries(people.map((p) => [p.id, last ? last.in.includes(p.id) : !p.former])),
+      pct: last?.pct ? Object.fromEntries([...last.pct].map(([id, v]) => [id, percentToInput(v)])) : {},
       fixed: {},
     };
   }
+  /** Hinweis im Formular, dass Ausgelegt von und Aufteilung von der letzten Ausgabe stammen */
+  const likeLast = $derived(!!lastSplit(expenses, members.map((p) => p.id)));
 
   let draft = $state<Draft>(emptyDraft());
   /** Formular „Ausgabe erfassen“ aufgeklappt */
@@ -238,11 +245,17 @@
   function openForm(focus: boolean) {
     flushSync(() => (formOpen = true));
     const form = document.getElementById("expense-form");
-    if (focus) document.getElementById("expense-title")?.focus({ preventScroll: true });
+    if (focus) document.getElementById("expense-amount")?.focus({ preventScroll: true });
     const r = form?.getBoundingClientRect();
     if (!form || !r || (r.top >= 0 && r.bottom <= window.innerHeight)) return;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     form.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  }
+
+  /** Neue Ausgabe beginnen; ein unberührter Entwurf übernimmt dabei die neueste Ausgabe als Vorschlag */
+  function newExpense(focus: boolean) {
+    if (!draft.id && !draft.amount && !draft.title) draft = emptyDraft();
+    openForm(focus);
   }
 
   function cancelEdit() {
@@ -434,7 +447,7 @@
 
   <section class="card" id="expense-form">
     {#if !formOpen}
-      <button class="primary add" onclick={() => openForm(true)}>➕ Ausgabe</button>
+      <button class="primary add" onclick={() => newExpense(true)}>➕ Ausgabe</button>
     {:else}
       <div class="card-head">
         <h2>{draft.id ? "✏️ Ausgabe bearbeiten" : pending.some((p) => p.cid === draft.cid) ? "⏳ Wartende Ausgabe ändern" : "➕ Neue Ausgabe"}</h2>
@@ -449,12 +462,19 @@
       <!-- offline-ok: neue Ausgaben lassen sich auch ohne Netz erfassen (Sperre im Layout gilt hier nicht) -->
       <form class="expense offline-ok" onsubmit={saveExpense}>
         <div class="fields">
+          <label class="f-amount">Betrag €
+            <input id="expense-amount" bind:value={draft.amount} inputmode="decimal" placeholder="0,00" required />
+          </label>
           <label class="f-title">Wofür
             <input id="expense-title" bind:value={draft.title} placeholder="z.B. Tanken" maxlength="120" />
           </label>
-          <label class="f-amount">Betrag €
-            <input bind:value={draft.amount} inputmode="decimal" placeholder="0,00" required />
-          </label>
+          {#if !draft.id}
+            <div class="quick" role="group" aria-label="Häufige Ausgaben">
+              {#each QUICK_TITLES as q (q.title)}
+                <button type="button" class="chip" class:on={draft.title === q.title} onclick={() => (draft.title = q.title)}>{q.icon} {q.title}</button>
+              {/each}
+            </div>
+          {/if}
           <label class="f-date">Datum
             <input type="date" bind:value={draft.date} />
           </label>
@@ -465,6 +485,9 @@
           </label>
         </div>
 
+        {#if !draft.id && likeLast}
+          <p class="hint like-last">Ausgelegt von und Aufteilung wie zuletzt</p>
+        {/if}
         <div class="modes" role="radiogroup" aria-label="Aufteilung">
           {#each [["equal", "gleich"], ["percent", "in %"], ["amounts", "Beträge"]] as [m, label]}
             <label class="mode" class:on={draft.split_mode === m}
@@ -794,7 +817,7 @@
   }
   .fields {
     display: grid;
-    grid-template-columns: minmax(8rem, 1fr) 6.5rem 9.5rem 9rem;
+    grid-template-columns: 6.5rem minmax(8rem, 1fr) 9.5rem 9rem;
     gap: 0.4rem;
   }
   .fields label {
@@ -808,6 +831,37 @@
   }
   .f-amount input {
     text-align: right;
+    font-size: 1.15rem;
+    font-weight: 700;
+  }
+  /* Häufige Ausgaben: eigene Zeile unter den Feldern */
+  .quick {
+    grid-column: 1 / -1;
+    order: 10;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .chip {
+    min-height: var(--tap);
+    padding: 0 0.8rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  .chip.on {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    font-weight: 600;
+  }
+  .like-last {
+    margin: 0;
+    font-size: 0.8rem;
   }
   .modes {
     display: flex;
@@ -1011,11 +1065,20 @@
     .top-bar .back-link:last-child {
       margin-left: auto;
     }
+    /* Handy: Betrag und Datum oben, darunter Wofür mit den Vorschlägen, dann wer ausgelegt hat */
     .fields {
       grid-template-columns: 1fr 1fr;
     }
+    .f-amount { order: 1; }
+    .f-date { order: 2; }
     .f-title {
       grid-column: 1 / -1;
+      order: 3;
+    }
+    .quick { order: 4; }
+    .f-payer {
+      grid-column: 1 / -1;
+      order: 5;
     }
     .bal th:nth-child(2),
     .bal td:nth-child(2),

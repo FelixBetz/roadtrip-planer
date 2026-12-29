@@ -35,6 +35,9 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
   Aufteilung). Eine ganze Reise löschen fragt weiterhin vorher.
 - 2026-12-29: Ein wiederhergestellter Ort, dessen Unterkunft schon in die Kosten übernommen war, bekommt seine alte
   Nummer zurück; die Unterkunft erscheint so nicht noch einmal als Vorschlag.
+- 2026-12-29: Ausgaben schneller eintragen: der Betrag steht vorn und hat beim Öffnen den Cursor, Knöpfe für häufige
+  Ausgaben (Tanken, Laden, Essen, Einkauf, Parken, Eintritt) füllen „Wofür“, und wer ausgelegt hat und die
+  Aufteilung stehen wie bei der letzten Ausgabe vorausgewählt (sichtbar und änderbar).
 
 ### Geändert
 

@@ -95,6 +95,7 @@ src/lib/
   today.ts                  Welcher Reisetag ist heute, läuft gerade eine Reise
   undo.ts                   Rückgängig: alten Stand von Orten und Ausgaben wiederherstellen
   undoToast.svelte.ts       Hinweis „… gelöscht · Rückgängig“
+  quickExpense.ts           Ausgaben schneller: häufige Titel, Aufteilung wie zuletzt
 src/app.css                 Gemeinsame Gestaltung: Farben, Abstände, Radien, hell und dunkel
 src/service-worker.ts       Service Worker: App-Dateien, Seiten ohne Netz, Kartenkacheln
 src/routes/

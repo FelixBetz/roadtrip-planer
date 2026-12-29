@@ -1395,11 +1395,10 @@
     font-size: 1.2rem;
     align-self: center;
   }
+  /* ganzer Name, darf umbrechen */
   .stop-name {
     font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .stop-sub {
     font-size: 0.75rem;

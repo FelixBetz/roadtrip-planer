@@ -578,8 +578,8 @@
         <ul class="list">
           {#each suggestions.visible as s (s.stopId)}
             <li>
-              <div class="line">
-                <span class="what">{s.title}</span>
+              <div class="line"><span class="what">{s.title}</span></div>
+              <div class="sub">
                 <span class="amt">{fmtCents(s.amountCents)}</span>
                 <button class="take" onclick={() => takeOver(s)}>Übernehmen</button>
                 <button class="icon" title="Ausblenden (z.B. wenn jeder selbst zahlt)" aria-label="Ausblenden" onclick={() => hideSuggestion(s)}>✕</button>
@@ -588,8 +588,8 @@
           {/each}
           {#each bookingSugg.visible as s (s.bookingId)}
             <li>
-              <div class="line">
-                <span class="what">🎫 {s.title}</span>
+              <div class="line"><span class="what">🎫 {s.title}</span></div>
+              <div class="sub">
                 <span class="amt">{fmtCents(s.amountCents)}</span>
                 <button class="take" onclick={() => takeOver(s)}>Übernehmen</button>
                 <button class="icon" title="Ausblenden (z.B. wenn jeder selbst zahlt)" aria-label="Ausblenden" onclick={() => hideBooking(s)}>✕</button>
@@ -606,8 +606,8 @@
           <ul class="list">
             {#each suggestions.hidden as s (s.stopId)}
               <li class="hidden-sugg">
-                <div class="line">
-                  <span class="what">{s.title}</span>
+                <div class="line"><span class="what">{s.title}</span></div>
+                <div class="sub">
                   <span class="amt">{fmtCents(s.amountCents)}</span>
                   <button type="button" class="link" onclick={() => unhideSuggestion(s)}>wieder anzeigen</button>
                 </div>
@@ -615,8 +615,8 @@
             {/each}
             {#each bookingSugg.hidden as s (s.bookingId)}
               <li class="hidden-sugg">
-                <div class="line">
-                  <span class="what">🎫 {s.title}</span>
+                <div class="line"><span class="what">🎫 {s.title}</span></div>
+                <div class="sub">
                   <span class="amt">{fmtCents(s.amountCents)}</span>
                   <button type="button" class="link" onclick={() => unhideBooking(s)}>wieder anzeigen</button>
                 </div>
@@ -635,14 +635,15 @@
         {#each pending as p (p.cid)}
           <li class="pending" class:editing={draft.cid === p.cid} class:rejected={p.error}>
             <div class="line">
-              <span class="when">{shortDate(p.preview.date)}</span>
               <span class="what">{p.preview.title}</span>
               <span class="amt">{fmtCents(p.preview.amount_cents)}</span>
+            </div>
+            <div class="sub">
+              <span class="meta">
+                {shortDate(p.preview.date)} · {nameOf(p.preview.paid_by)} · {p.error ? `⚠️ nicht gespeichert: ${p.error} ${p.error.includes("übernommen") ? "Bitte verwerfen." : "Bitte ändern oder verwerfen."}` : "noch nicht gespeichert"}
+              </span>
               <button class="icon" title="Ändern" aria-label="Ändern" onclick={() => editPending(p)}>✎</button>
               <button class="icon" title="Verwerfen" aria-label="Verwerfen" onclick={() => discardPending(p)}>✕</button>
-            </div>
-            <div class="meta">
-              {nameOf(p.preview.paid_by)} · {p.error ? `⚠️ nicht gespeichert: ${p.error} ${p.error.includes("übernommen") ? "Bitte verwerfen." : "Bitte ändern oder verwerfen."}` : "noch nicht gespeichert"}
             </div>
           </li>
         {/each}
@@ -657,17 +658,18 @@
         {#each expenses as e (e.id)}
           <li class:transfer={e.kind === "transfer"} class:editing={draft.id === e.id}>
             <div class="line">
-              <span class="when" title={date(e.date)}>{shortDate(e.date)}</span>
               <span class="what">{e.kind === "transfer" ? `↔ ${nameOf(e.paid_by)} → ${nameOf(e.shares[0]?.person_id)}` : e.title}</span>
               <span class="amt">{fmtCents(e.amount_cents)}</span>
+            </div>
+            <div class="sub">
+              <span class="meta">
+                <span title={date(e.date)}>{shortDate(e.date)}</span> · {e.kind === "transfer" ? "Ausgleich" : `${nameOf(e.paid_by)} · für ${splitLabel(e)}`}
+                {#if plannedPriceDiffers(e, data.stops) !== null}
+                  <span class="price-diff">· in der Planung jetzt {fmtCents(plannedPriceDiffers(e, data.stops)!)}</span>
+                {/if}
+              </span>
               {#if e.kind === "expense"}<button class="icon" title="Bearbeiten" aria-label="Bearbeiten" disabled={isReadonly()} onclick={() => editExpense(e)}>✎</button>{/if}
               <button class="icon" title="Löschen" aria-label="Löschen" disabled={busy || isReadonly()} onclick={() => deleteExpense(e)}>✕</button>
-            </div>
-            <div class="meta">
-              {e.kind === "transfer" ? "Ausgleich" : `${nameOf(e.paid_by)} · für ${splitLabel(e)}`}
-              {#if plannedPriceDiffers(e, data.stops) !== null}
-                <span class="price-diff">· in der Planung jetzt {fmtCents(plannedPriceDiffers(e, data.stops)!)}</span>
-              {/if}
             </div>
           </li>
         {/each}
@@ -1044,10 +1046,7 @@
   .suggestions h2 {
     margin-bottom: 0.3rem;
   }
-  /* ganzer Name der Unterkunft, auch am Handy */
-  .suggestions .what {
-    white-space: normal;
-  }
+
   .take {
     font: inherit;
     font-size: 0.8rem;
@@ -1077,40 +1076,44 @@
     font-weight: 400;
     color: var(--text-2);
   }
+  /* Zeile 1: Name ganz (bricht um), Betrag rechts; Zeile 2: Datum, wer, für wen und die Knöpfe */
   .line {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding-top: 0.3rem;
+  }
+  .sub {
     display: flex;
     align-items: center;
     gap: 0.4rem;
-  }
-  .when {
-    font-size: 0.78rem;
-    color: var(--muted);
-    width: 3rem;
-    flex: none;
-    font-variant-numeric: tabular-nums;
+    min-height: var(--tap);
   }
   .what {
     flex: 1;
     min-width: 0;
     font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .list .amt {
     font-weight: 700;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
-  .line .icon {
+  .sub .icon {
     border: none;
     color: var(--muted);
+    min-width: var(--tap);
+    min-height: var(--tap);
   }
   .meta {
+    flex: 1;
+    min-width: 0;
     font-size: 0.75rem;
     color: var(--muted);
-    padding-left: 3.4rem;
-    margin-top: -0.35rem;
+  }
+  .suggestions .sub .amt {
+    flex: 1;
   }
   @media (max-width: 600px) {
     .top-bar {

@@ -133,6 +133,8 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
   „✉️ Aus Mail importieren“ auf. Der eigene Knopf „✉ Mail-Import“ entfällt.
 - 2026-12-29: Buchungsseite: eine aufgeklappte Buchung oder Unterkunft (auch im Formular oder per Sprung aus der
   Planung) wird so gescrollt, dass ihr Kopf oben steht; ist sie schon ganz zu sehen, bleibt die Seite stehen.
+- 2026-12-29: Kosten: Namen der Ausgaben und Vorschläge stehen ganz da und brechen um; Datum, wer und für wen samt
+  den Knöpfen stehen in einer zweiten Zeile. Auch die Orte in der Planung werden nicht mehr abgeschnitten.
 
 ### Behoben
 

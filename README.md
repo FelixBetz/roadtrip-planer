@@ -25,6 +25,12 @@ SvelteKit 5 + TypeScript, Leaflet/OpenStreetMap, Neon Postgres, Hosting auf Verc
   km und Fahrzeiten.
 - **Tagesübersicht** (`/trip/[id]/summary`): Tag für Tag mit Datum, Fahrtagen, Ruhetagen,
   Zwischenzielen und Notizen, druckbar.
+- **Exportieren** (Knopf in der Tagesübersicht):
+  - **Kalender (.ics)**: Fahr- und Erkundungstage als ganztägige Termine, Check-in und Check-out der Unterkunft
+    mit Uhrzeit. Auf Android und iPhone die Datei öffnen und mit der Kalender-App importieren; ein erneuter
+    Import aktualisiert die Termine statt sie zu verdoppeln. Braucht ein Startdatum.
+  - **Route fürs Navi (.gpx)**: ein Track mit einem Abschnitt je Fahrtag und alle Etappen- und Zwischenziele,
+    z.B. für OsmAnd, Garmin oder Kurviger. Mit `?tag=<n>` an der Adresse nur dieser Fahrtag.
 - **Gemeinsam planen**: „👥 Teilen“ auf der Planungsseite gibt eine Reise für andere registrierte Nutzer
   frei. Alle Mitglieder können mitplanen; die Seite holt alle paar Sekunden den aktuellen Stand.
   Ändern zwei gleichzeitig die Route, wird die zweite Änderung abgelehnt statt die erste zu überschreiben.

@@ -11,6 +11,7 @@
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import PrintDialog from "$lib/components/PrintDialog.svelte";
+  import ExportMenu from "$lib/components/ExportMenu.svelte";
   import CostsPrint from "$lib/components/CostsPrint.svelte";
   import { dayChosen, printTarget, type PrintOptions } from "$lib/printOptions.js";
   import { handOver, takeOver, printWith } from "$lib/printNow.js";
@@ -91,7 +92,10 @@
 >
   <div class="top-bar">
     <a href="/trip/{trip.id}" class="back-link tabbar-dup">← Zurück zur Planung</a>
-    <button class="print" onclick={() => (printOpen = true)}>🖨 Drucken</button>
+    <div class="actions">
+      <button class="print" onclick={() => (printOpen = true)}>🖨 Drucken</button>
+      <ExportMenu tripId={trip.id} hasStartDate={!!trip.start_date} />
+    </div>
   </div>
 
   <header class="cover">
@@ -395,6 +399,10 @@
     color: var(--link);
     text-decoration: none;
     font-size: 0.9rem;
+  }
+  .actions {
+    display: flex;
+    gap: 0.5rem;
   }
   .print {
     border: 1px solid var(--border-strong);

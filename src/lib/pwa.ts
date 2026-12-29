@@ -28,6 +28,7 @@ export function classify(method: string, mode: string, url: URL, origin: string)
     if (TILE_HOST.test(url.hostname)) return 'tile';
     if (url.origin !== origin) return null;
     if (url.pathname.endsWith('/__data.json')) return 'data';
+    if (url.pathname.includes('/export/')) return null; // Downloads (Kalender, GPX) nicht aufheben
     if (mode === 'navigate') return 'page';
     return null;
 }

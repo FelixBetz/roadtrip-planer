@@ -43,6 +43,8 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
   gerade nicht erreichbar, Ersatzdienst wird genutzt“. Bisher kam statt einer Route nur die Fehlermeldung von ORS.
 - 2026-12-29: Tests und Typprüfung (`npm test`, `npm run check`) laufen bei jedem Push auf `main` und bei Pull
   Requests auf GitHub.
+- 2026-12-29: Exportieren in der Tagesübersicht: Kalender (.ics) mit Fahr- und Erkundungstagen, Check-in und
+  Check-out; Route fürs Navi (.gpx) mit einem Abschnitt je Fahrtag und allen Zielen.
 
 ### Geändert
 

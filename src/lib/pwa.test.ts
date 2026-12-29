@@ -15,6 +15,9 @@ test('requests are sorted into what the service worker does with them', () => {
     // API reads, polling and the version check always go to the network
     assert.equal(classify('GET', 'cors', u('/api/trips/5?v=12'), ORIGIN), null);
     assert.equal(classify('GET', 'cors', u('/_app/version.json'), ORIGIN), null);
+    // Downloads (Kalender, GPX) immer frisch, nie als Seite aufheben
+    assert.equal(classify('GET', 'navigate', u('/trip/5/export/calendar.ics'), ORIGIN), null);
+    assert.equal(classify('GET', 'navigate', u('/trip/5/export/route.gpx'), ORIGIN), null);
     assert.equal(classify('GET', 'cors', u('https://api.example/x'), ORIGIN), null);
 });
 

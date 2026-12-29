@@ -1,0 +1,106 @@
+/**
+ * Reise als Kalender (iCalendar, RFC 5545): ganztägige Termine je Fahr- und Erkundungstag,
+ * dazu Check-in und Check-out der Unterkunft mit Uhrzeit, wo sie eingetragen ist.
+ *
+ * Uhrzeiten sind „floating“ (ohne Zeitzone): Check-in 15:00 gilt dort, wo die Unterkunft ist, und das
+ * Handy zeigt 15:00 in der Zeitzone, in der es gerade ist. Mit TZID wäre eine VTIMEZONE nötig, und eine
+ * Reise in eine andere Zeitzone (z.B. Portugal) zeigte falsche Uhrzeiten.
+ * Die UIDs hängen nur an Reise, Ort und Art des Termins: ein erneuter Import aktualisiert statt zu verdoppeln.
+ */
+import { buildPlan, fmtDuration, fmtKm, type DriveDay, type PlanDay } from './plan.js';
+import type { RouteData, Stop, Trip } from './types.js';
+
+export function icsEscape(s: string): string {
+    return s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+}
+
+const utf8 = new TextEncoder();
+
+/** Zeilen über 75 Oktetten falten; Fortsetzungszeilen beginnen mit einem Leerzeichen. */
+export function foldLine(line: string): string {
+    const out: string[] = [];
+    let cur = '', bytes = 0;
+    for (const ch of line) {
+        const n = utf8.encode(ch).length;
+        if (bytes + n > 75) { out.push(cur); cur = ' '; bytes = 1; }
+        cur += ch; bytes += n;
+    }
+    out.push(cur);
+    return out.join('\r\n');
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const ymd = (d: Date) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+const nextDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+const utcStamp = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+
+const lodgingName = (s: Stop) => s.lodging_name || s.name;
+const location = (s: Stop) => s.lodging_address || s.name;
+
+interface Event { uid: string; summary: string; start: string; end: string; allDay: boolean; location: string; description: string }
+
+function allDay(uid: string, date: Date, summary: string, at: Stop, description: string): Event {
+    return { uid, summary, start: ymd(date), end: ymd(nextDay(date)), allDay: true, location: location(at), description };
+}
+
+/** Termin mit Uhrzeit „HH:MM“, 30 Minuten lang */
+function timed(uid: string, date: Date, time: string, summary: string, at: Stop): Event {
+    const [h, m] = time.split(':').map(Number);
+    const end = h * 60 + m + 30;
+    const t = (min: number) => `${ymd(date)}T${pad(Math.floor(min / 60))}${pad(min % 60)}00`;
+    const description = [at.lodging_booking_ref && `Buchungsnummer: ${at.lodging_booking_ref}`, at.lodging_phone && `Telefon: ${at.lodging_phone}`]
+        .filter(Boolean).join('\n');
+    return { uid, summary, start: t(h * 60 + m), end: t(Math.min(end, 23 * 60 + 59)), allDay: false, location: location(at), description };
+}
+
+function driveDescription(d: DriveDay): string {
+    const pois = d.pois.map(({ stop }) => {
+        const visit = stop.visit_minutes ? ` (${fmtDuration(stop.visit_minutes * 60)} Aufenthalt)` : '';
+        return `Zwischenziel: ${stop.name}${visit}${stop.notes ? ` – ${stop.notes}` : ''}`;
+    });
+    const to = d.to;
+    const lodging = to.lodging_name ? `Unterkunft: ${[to.lodging_name, to.lodging_address].filter(Boolean).join(', ')}` : '';
+    return [...pois, lodging, to.notes].filter(Boolean).join('\n');
+}
+
+function eventsOf(trip: Trip, days: PlanDay[]): Event[] {
+    const uid = (s: Stop, kind: string) => `${trip.id}-${s.id}-${kind}@roadtrip-planer`;
+    const out: Event[] = [];
+    for (const d of days) {
+        if (!d.date) continue;
+        if (d.type === 'drive') {
+            if (d.from.lodging_checkout && d.from.kind === 'stage' && d.dayNumber > 1) {
+                out.push(timed(uid(d.from, 'checkout'), d.date, d.from.lodging_checkout, `Check-out ${lodgingName(d.from)}`, d.from));
+            }
+            const title = `Tag ${d.dayNumber}: ${d.from.name} → ${d.to.name}`
+                + (d.distance ? `, ${fmtKm(d.distance)}, ${fmtDuration(d.duration)}` : '');
+            out.push(allDay(uid(d.to, 'drive'), d.date, title, d.to, driveDescription(d)));
+            if (d.to.lodging_checkin) {
+                out.push(timed(uid(d.to, 'checkin'), d.date, d.to.lodging_checkin, `Check-in ${lodgingName(d.to)}`, d.to));
+            }
+        } else {
+            out.push(allDay(uid(d.at, `rest${d.restIndex}`), d.date, `Tag ${d.dayNumber}: Erkundungstag in ${d.at.name}`, d.at, d.at.rest_notes));
+        }
+    }
+    return out;
+}
+
+/** null, wenn die Reise kein Startdatum hat (dann gibt es keine Termine). */
+export function buildIcs(trip: Trip, stops: Stop[], route: RouteData | null, now: Date): string | null {
+    if (!trip.start_date) return null;
+    const plan = buildPlan(stops, route, trip.start_date);
+    if (!plan.days.length || !plan.days[0].date) return null;
+
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//roadtrip-planer//DE', 'CALSCALE:GREGORIAN',
+        'METHOD:PUBLISH', `X-WR-CALNAME:${icsEscape(trip.name)}`];
+    for (const e of eventsOf(trip, plan.days)) {
+        const kind = e.allDay ? ';VALUE=DATE' : '';
+        lines.push('BEGIN:VEVENT', `UID:${e.uid}`, `DTSTAMP:${utcStamp(now)}`,
+            `DTSTART${kind}:${e.start}`, `DTEND${kind}:${e.end}`, `SUMMARY:${icsEscape(e.summary)}`);
+        if (e.location) lines.push(`LOCATION:${icsEscape(e.location)}`);
+        if (e.description) lines.push(`DESCRIPTION:${icsEscape(e.description)}`);
+        lines.push('END:VEVENT');
+    }
+    lines.push('END:VCALENDAR');
+    return lines.map(foldLine).join('\r\n') + '\r\n';
+}

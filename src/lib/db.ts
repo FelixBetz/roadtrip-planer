@@ -42,7 +42,7 @@ export async function getUserByUsername(username: string): Promise<(User & { pas
 
 export async function getUserById(id: number): Promise<User | null> {
     const rows = await sql`
-        SELECT id, username, created_at FROM users WHERE id = ${id}
+        SELECT id, username, created_at, must_change_password FROM users WHERE id = ${id}
     `;
     return (rows[0] as User) ?? null;
 }

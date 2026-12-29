@@ -201,4 +201,29 @@ await sql`
 `;
 await sql`CREATE INDEX IF NOT EXISTS trip_booking_files_booking_id ON trip_booking_files (booking_id)`;
 
+// Sicherheit (2026-12-29), siehe README „Sicherheit“.
+// auth_sessions.token enthält seitdem den SHA-256-Hash des Cookies; ältere Sitzungen passen nicht
+// mehr (jeder meldet sich einmal neu an) und fallen mit ihrem Ablaufdatum weg.
+// Fehlversuche und Registrierungen für die Anmeldebremse (key z.B. login-user:anna, login-ip:1.2.3.4)
+await sql`
+    CREATE TABLE IF NOT EXISTS auth_attempts (
+        key TEXT        NOT NULL,
+        at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+`;
+await sql`CREATE INDEX IF NOT EXISTS auth_attempts_key_at ON auth_attempts (key, at)`;
+// Vom Admin gesetztes vorläufiges Passwort: beim nächsten Besuch muss ein eigenes her
+await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE`;
+// Einladungslink zum Mitplanen: höchstens einer je Reise, nur der Hash des Tokens
+await sql`
+    CREATE TABLE IF NOT EXISTS trip_invites (
+        id         SERIAL      PRIMARY KEY,
+        trip_id    INTEGER     NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+        token_hash TEXT        NOT NULL UNIQUE,
+        created_by INTEGER     REFERENCES users(id) ON DELETE SET NULL,
+        expires_at TIMESTAMPTZ NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+`;
+
 console.log('Database schema created successfully.');

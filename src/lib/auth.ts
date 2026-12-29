@@ -1,6 +1,7 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'crypto';
 import { promisify } from 'util';
 import { createAuthSession, deleteExpiredAuthSessions } from './db.js';
+import { hashToken } from './security.js';
 
 const scryptAsync = promisify(scrypt);
 
@@ -33,10 +34,19 @@ export function sessionExpiresAt(): string {
     return d.toISOString();
 }
 
+/** Neue Sitzung; das Cookie bekommt den Token, die Datenbank nur seinen Hash. */
 export async function startSession(userId: number): Promise<string> {
     await deleteExpiredAuthSessions();
     const token = generateSessionToken();
     const expiresAt = sessionExpiresAt();
-    await createAuthSession(token, userId, expiresAt);
+    await createAuthSession(hashToken(token), userId, expiresAt);
     return token;
+}
+
+// Für Benutzernamen, die es nicht gibt: gleich lange rechnen, damit die Antwortzeit nichts verrät
+let dummyHash: Promise<string> | null = null;
+export async function verifyNobody(password: string): Promise<false> {
+    dummyHash ??= hashPassword('nobody-' + generateSessionToken());
+    await verifyPassword(password, await dummyHash);
+    return false;
 }

@@ -1,10 +1,14 @@
 <script lang="ts">
   import type { ActionData } from "./$types.js";
+  import { page } from "$app/state";
   import { onMount } from "svelte";
   import { clearPersonalCaches } from "$lib/offline.svelte.js";
   import Logo from "$lib/components/Logo.svelte";
 
   let { form }: { form: ActionData } = $props();
+  // Zurück zur aufgerufenen Seite (z.B. Einladungslink) auch über den Umweg Registrieren/Anmelden
+  const next = $derived(page.url.searchParams.get("next"));
+  const until = (iso: string) => new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 
   // Abgemeldet oder Benutzerwechsel: gespeicherte Reisen des vorigen Benutzers vom Gerät löschen
   onMount(clearPersonalCaches);
@@ -22,7 +26,7 @@
 
     <form method="POST">
       {#if form?.error}
-        <p class="error">{form.error}</p>
+        <p class="error" role="alert">{form.error}{#if "until" in form && form.until} Wieder möglich ab {until(String(form.until))} Uhr.{/if}</p>
       {/if}
       <label>
         Benutzername
@@ -59,7 +63,7 @@
       <button type="submit">Registrieren</button>
     </form>
 
-    <p class="switch">Bereits ein Konto? <a href="/login">Anmelden</a></p>
+    <p class="switch">Bereits ein Konto? <a href={next ? `/login?next=${encodeURIComponent(next)}` : "/login"}>Anmelden</a></p>
   </div>
 </div>
 

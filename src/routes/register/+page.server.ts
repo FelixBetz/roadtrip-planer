@@ -1,14 +1,16 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { getUserByUsername, createUser } from '$lib/db.js';
 import { hashPassword, startSession } from '$lib/auth.js';
+import { REGISTER_IP, lockedUntil, safeNext } from '$lib/security.js';
+import { addAttempt, getAttempts } from '$lib/server/accounts.js';
 import type { Actions, PageServerLoad } from './$types.js';
 
-export const load: PageServerLoad = ({ locals }) => {
-    if (locals.user) redirect(303, '/');
+export const load: PageServerLoad = ({ locals, url }) => {
+    if (locals.user) redirect(303, safeNext(url.searchParams.get('next')));
 };
 
 export const actions: Actions = {
-    default: async ({ request, cookies }) => {
+    default: async ({ request, cookies, url, getClientAddress }) => {
         const data = await request.formData();
         const username = String(data.get('username') ?? '').trim();
         const password = String(data.get('password') ?? '');
@@ -27,6 +29,15 @@ export const actions: Actions = {
             return fail(400, { error: 'Passwörter stimmen nicht überein.' });
         }
 
+        // Bremse je Adresse: zählt jeden Versuch, auch mit vergebenem Namen (sonst ließen sich
+        // hier beliebig viele Namen auf ihre Existenz prüfen)
+        const ipKey = `register-ip:${getClientAddress()}`;
+        const until = lockedUntil(await getAttempts(ipKey, REGISTER_IP.windowMs), new Date(), REGISTER_IP);
+        if (until) {
+            return fail(429, { error: 'Von hier wurden in der letzten Stunde schon mehrere Konten angelegt.', until: until.toISOString() });
+        }
+        await addAttempt(ipKey);
+
         const existing = await getUserByUsername(username);
         if (existing) {
             return fail(409, { error: 'Benutzername bereits vergeben.' });
@@ -43,6 +54,6 @@ export const actions: Actions = {
             maxAge: 60 * 60 * 24 * 30,
         });
 
-        redirect(303, '/');
+        redirect(303, safeNext(url.searchParams.get('next')));
     },
 };

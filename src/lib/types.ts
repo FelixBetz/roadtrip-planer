@@ -2,6 +2,8 @@ export interface User {
     id: number;
     username: string;
     created_at: string;
+    /** Vom Admin vorläufig gesetztes Passwort: muss beim nächsten Besuch geändert werden */
+    must_change_password?: boolean;
 }
 
 export interface Trip {

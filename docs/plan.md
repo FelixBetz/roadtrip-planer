@@ -26,7 +26,7 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
 | PWA, offline lesen, Ausgaben offline erfassen   | erledigt |
 | Unterkünfte in die Kosten übernehmen            | erledigt |
 | Gestaltung und Dunkelmodus                      | erledigt |
-| Leiste unten am Handy                           | offen    |
+| Leiste unten am Handy                           | erledigt |
 | 
 
 ## Entscheidungen

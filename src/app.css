@@ -127,6 +127,16 @@ button {
 	outline-offset: 2px;
 }
 
+/* Leiste unten am Handy (TripNav): Platz lassen, damit sie nichts verdeckt; oben doppelte Links ausblenden */
+@media screen and (max-width: 760px) {
+	html.has-tabbar body {
+		padding-bottom: calc(56px + env(safe-area-inset-bottom));
+	}
+	html.has-tabbar .tabbar-dup {
+		display: none !important;
+	}
+}
+
 /* Leaflet: Bedienelemente und Popups im gleichen Look, auch dunkel; die Karte selbst bleibt hell lesbar */
 .leaflet-container {
 	font-family: var(--font);

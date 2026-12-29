@@ -374,9 +374,9 @@
 
 <div class="costs-page">
   <div class="top-bar">
-    <a href="/trip/{trip.id}" class="back-link">← Planung</a>
+    <a href="/trip/{trip.id}" class="back-link tabbar-dup">← Planung</a>
     <h1>💶 Kosten · {trip.name}</h1>
-    <a href="/trip/{trip.id}/summary" class="back-link">📅 Tagesübersicht</a>
+    <a href="/trip/{trip.id}/summary" class="back-link tabbar-dup">📅 Tagesübersicht</a>
   </div>
 
   {#if error}<p class="alert">⚠️ {error}</p>{/if}

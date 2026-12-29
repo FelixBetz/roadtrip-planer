@@ -49,7 +49,7 @@
 
 <div class="summary-page">
   <div class="top-bar">
-    <a href="/trip/{trip.id}" class="back-link">← Zurück zur Planung</a>
+    <a href="/trip/{trip.id}" class="back-link tabbar-dup">← Zurück zur Planung</a>
     <button class="print" onclick={() => window.print()}>🖨 Drucken</button>
   </div>
 

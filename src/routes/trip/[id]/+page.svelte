@@ -614,8 +614,8 @@
         </div>
       {/if}
     </div>
-    <a class="summary-link" href="/trip/{trip.id}/summary">📅 Tagesübersicht</a>
-    <a class="summary-link" href="/trip/{trip.id}/costs">💶 Kosten</a>
+    <a class="summary-link tabbar-dup" href="/trip/{trip.id}/summary">📅 Tagesübersicht</a>
+    <a class="summary-link tabbar-dup" href="/trip/{trip.id}/costs">💶 Kosten</a>
   </header>
 
   <section class="options">

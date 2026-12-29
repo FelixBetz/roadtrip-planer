@@ -48,6 +48,11 @@ SvelteKit 5 + TypeScript, Leaflet/OpenStreetMap, Neon Postgres, Hosting auf Verc
   Parkadresse mit Adresssuche und Notiz. Hat der Parkplatz Koordinaten, enden Route und „Navigieren“ dort statt an
   der Unterkunft. In Italien erklärt ein Hinweis die ZTL (Zufahrtsverbot in Altstädten); „liegt in einer ZTL“ ohne
   „Kennzeichen gemeldet“ steht unter „Was fehlt noch?“. Parken steht auch in Tagesübersicht, „Heute“ und Kalender.
+- **Mitplaner per Link einladen**: Im Teilen-Dialog erzeugt der Besitzer einen Einladungslink (7 Tage gültig,
+  für beliebig viele Personen, jederzeit zurückziehbar). Wer ihn öffnet, meldet sich an oder registriert sich
+  und plant nach einem Tipp auf „Mitplanen“ mit.
+- **Konto**: Passwort ändern (meldet alle anderen Geräte ab) und Konto löschen. Eigene Reisen gehen dabei an
+  einen Mitplaner, Reisen ohne Mitplaner werden gelöscht; vorher steht da, was mit welcher Reise passiert.
 - **Unterkünfte in die Kosten übernehmen**: Unterkünfte mit Preis erscheinen auf der Kosten-Seite als
   Vorschlag; „Übernehmen“ füllt das Formular vor. Jede Unterkunft lässt sich nur einmal übernehmen
   (feste ID je Ort), ändert sich der Preis später, zeigt die Ausgabe den neuen Preis als Hinweis.
@@ -64,11 +69,25 @@ npm run dev
 ### Datenbank
 
 Am einfachsten ein neues Neon-Projekt (oder einen neuen Branch) anlegen. Die Tabellen `users` und
-`auth_sessions` sind identisch zum Routenplaner. Wer dieselbe Datenbank verwendet, teilt sich also
-auch die Logins; die Reisedaten liegen getrennt in `trips`, `trip_stops` und `trip_members`.
+`auth_sessions` stammen vom Routenplaner, sind aber nicht mehr gleich: `auth_sessions.token` enthält hier
+den Hash des Tokens, und das Löschen eines Kontos löscht die Zeile in `users`. Darum eine eigene Datenbank
+verwenden, nicht die des Routenplaners.
 
 `npm run setup-db` kann gefahrlos erneut laufen: es legt fehlende Tabellen und Spalten an und lässt
 bestehende Daten in Ruhe. Nach einem Update (z.B. für „Gemeinsam planen“) einfach nochmal ausführen.
+
+### Sicherheit
+
+- Passwörter mit scrypt; in `auth_sessions` und `trip_invites` steht nur der SHA-256-Hash des Tokens.
+- Anmeldebremse (gezählt in `auth_attempts`, weil Vercel sich zwischen Aufrufen nichts merkt): 5 falsche
+  Passwörter sperren einen Benutzernamen 15 Minuten; 30 Fehlversuche in 15 Minuten sperren eine Adresse;
+  höchstens 5 Registrierungsversuche pro Stunde und Adresse. Die Meldung nennt die Uhrzeit, ab der es
+  wieder geht, und verrät nicht, ob es einen Benutzernamen gibt.
+- Passwort vergessen: Es gibt keine E-Mail. Admins (`ADMIN_USERNAMES` in `.env`, kommagetrennt) setzen unter
+  `/admin` ein vorläufiges Passwort; das meldet den Nutzer überall ab, und beim nächsten Besuch muss er ein
+  eigenes wählen. Für alle anderen gibt es `/admin` nicht (404).
+- Ohne Anmeldung erreichbar sind nur `/login`, `/register` und `/api/cron/` (prüft selbst `CRON_SECRET`).
+- Kein Kalender-Abo per Link; der Kalender wird heruntergeladen.
 
 ### Routing (OpenRouteService)
 

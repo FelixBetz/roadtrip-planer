@@ -26,7 +26,7 @@
 
     <form method="POST">
       {#if form?.error}
-        <p class="error" role="alert">{form.error}{#if "until" in form && form.until} Wieder möglich ab {until(String(form.until))} Uhr.{/if}</p>
+        <p class="error" role="alert">{form.error}{#if "until" in form && form.until}{" "}Wieder möglich ab {until(String(form.until))} Uhr.{/if}</p>
       {/if}
       <label>
         Benutzername

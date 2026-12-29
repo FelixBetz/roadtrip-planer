@@ -33,6 +33,7 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
 | Druckansicht und Auswahl beim Drucken           | erledigt |
 | „Was fehlt noch?“                               | erledigt |
 | Karte groß mit Ortsliste (eigener Branch)       | erledigt |
+| Sicherheit: Anmeldebremse, Konto, Admin, Einladungslink | entwickelt, Test durch Felix offen, nicht gepusht |
 | Buchungen (Events, Tickets)                     | Stufe 1 und 2 erledigt, Stufe 3 (Tickets) gebaut, wartet auf Blob-Store, siehe [buchungen.md](buchungen.md) |
 
 ## Entscheidungen
@@ -49,6 +50,15 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
   ausdrücklichem OK. (Felix, 2026-12-29)
 - Keine Abfahrtszeit je Fahrtag und keine Warnung bei später Ankunft. (Felix, 2026-12-29)
 - Maut nicht als Ausgabe übernehmen, die Werte sind nur geschätzt. (Felix, 2026-12-29)
+- Jeder darf sich registrieren. (Felix, 2026-12-29)
+- Passwort vergessen: keine E-Mail; ein Admin setzt ein vorläufiges Passwort. (Felix, 2026-12-29)
+- Kein Kalender-Abo per Link, nur der Download. (Felix, 2026-12-29)
+- Nach 5 falschen Passwörtern 15 Minuten Sperre. (Felix, 2026-12-29)
+- Passwort ändern auf einer Konto-Seite; andere Geräte werden abgemeldet. (Felix, 2026-12-29)
+- Konto löschen: eigene Reisen gehen an Mitplaner. (Felix, 2026-12-29) Ohne Mitplaner wird die Reise
+  gelöscht, mit mehreren bekommt sie der, der am längsten dabei ist (wählbar). (Vorschlag, 2026-12-29)
+- Login-Tokens gehasht speichern; alle melden sich einmal neu an. (Felix, 2026-12-29)
+- Mitplaner auch per Einladungslink. (Felix, 2026-12-29)
 
 ## Offene Punkte
 

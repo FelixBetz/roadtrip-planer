@@ -63,6 +63,14 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 - 2026-12-29: Parken und ZTL bei der Unterkunft: Art des Parkplatzes, Kosten pro Nacht, eigene Parkadresse (Route und
   „Navigieren“ führen dann dorthin) und Notiz; ZTL-Hinweis für Etappenziele in Italien, „Kennzeichen noch nicht
   gemeldet“ unter „Was fehlt noch?“. Braucht neue Spalten (`npm run setup-db`).
+- 2026-12-29: Mitplaner per Einladungslink (7 Tage, mehrfach nutzbar, zurückziehbar); nach Anmelden oder
+  Registrieren geht es zurück zum Link.
+- 2026-12-29: Konto-Seite: Passwort ändern (andere Geräte werden abgemeldet), Konto löschen mit Übergabe der
+  eigenen Reisen an einen Mitplaner. Mit eigenen Ausgaben in einer bleibenden Reise geht das Löschen nicht.
+- 2026-12-29: Admin-Seite (`ADMIN_USERNAMES`): vorläufiges Passwort für einen Nutzer setzen, der danach ein
+  eigenes wählen muss.
+- 2026-12-29: Anmeldebremse: 5 falsche Passwörter sperren einen Benutzernamen 15 Minuten, dazu Grenzen je
+  Adresse für Anmelden und Registrieren. Braucht neue Tabellen (`npm run setup-db`).
 
 ### Geändert
 
@@ -93,6 +101,8 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
   Liste. Am PC bleibt alles, wie es war.
 - 2026-12-29: Kartenkacheln kommen von `tile.openstreetmap.org` statt von `a.`/`b.`/`c.`, wie OpenStreetMap es
   empfiehlt.
+- 2026-12-29: Login-Tokens stehen nur noch als SHA-256-Hash in der Datenbank. Nach dem Update meldet sich
+  jeder einmal neu an.
 
 ### Behoben
 

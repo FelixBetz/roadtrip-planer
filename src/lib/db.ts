@@ -1,6 +1,7 @@
 import { neon } from '@neondatabase/serverless';
 import { DATABASE_URL } from '$env/static/private';
-import type { User, Trip, NewTrip, Stop, StopInput, RouteData, TripMember } from './types.js';
+import type { User, Trip, NewTrip, Stop, StopInput, RouteData, TripMember, Booking } from './types.js';
+import type { BookingInput } from './bookings.js';
 import type { Person, Expense, ExpenseShare } from './costs.js';
 import { allowedRestoreIds } from './undo.js';
 import { lodgingCid } from './lodgingCosts.js';
@@ -397,4 +398,112 @@ export async function updateExpense(tripId: number, id: number, e: ExpenseInput)
 
 export async function deleteExpense(tripId: number, id: number): Promise<void> {
     await sql`DELETE FROM trip_expenses WHERE id = ${id} AND trip_id = ${tripId}`;
+}
+
+// -- Buchungen -----------------------------------------------------------
+
+function normalizeBooking(b: Booking): Booking {
+    const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+    return { ...b, lat: num(b.lat), lon: num(b.lon) };
+}
+
+/** Alle Buchungen einer Reise, nach Ort, Tag und Uhrzeit (ohne Uhrzeit zuletzt) */
+export async function getBookings(tripId: number): Promise<Booking[]> {
+    const rows = await sql`
+        SELECT b.* FROM trip_bookings b JOIN trip_stops s ON s.id = b.stop_id
+        WHERE b.trip_id = ${tripId}
+        ORDER BY s.position, b.day_offset, NULLIF(b.start_time, '') ASC NULLS LAST, b.id
+    ` as Booking[];
+    return rows.map(normalizeBooking);
+}
+
+export async function getBooking(tripId: number, id: number): Promise<Booking | null> {
+    const rows = await sql`SELECT * FROM trip_bookings WHERE id = ${id} AND trip_id = ${tripId}` as Booking[];
+    return rows[0] ? normalizeBooking(rows[0]) : null;
+}
+
+export type NewBooking = Required<Omit<BookingInput, 'lat' | 'lon'>> & Pick<Booking, 'lat' | 'lon'>;
+
+/** Legt eine Buchung an. null = der Ort gehört nicht (mehr) zur Reise. */
+export async function createBooking(tripId: number, b: NewBooking, userId: number): Promise<Booking | null> {
+    const [rows] = await sql.transaction([
+        sql`
+            INSERT INTO trip_bookings (trip_id, stop_id, day_offset, planned_date, title, kind, start_time, end_time,
+                                       people, price_cents, booking_ref, url, notes, status, address, lat, lon, created_by)
+            SELECT ${tripId}::INTEGER, ${b.stop_id}::INTEGER, ${b.day_offset}::INTEGER, ${b.planned_date}, ${b.title}, ${b.kind},
+                   ${b.start_time}, ${b.end_time}, ${b.people}::INTEGER, ${b.price_cents}::INTEGER, ${b.booking_ref}, ${b.url},
+                   ${b.notes}, ${b.status}, ${b.address}, ${b.lat}::DOUBLE PRECISION, ${b.lon}::DOUBLE PRECISION, ${userId}::INTEGER
+            WHERE EXISTS (SELECT 1 FROM trip_stops WHERE id = ${b.stop_id} AND trip_id = ${tripId})
+            RETURNING *
+        `,
+        sql`
+            UPDATE trips
+            SET version = version + 1, updated_by = ${userId}, updated_at = NOW()::TEXT
+            WHERE id = ${tripId} AND EXISTS (SELECT 1 FROM trip_stops WHERE id = ${b.stop_id} AND trip_id = ${tripId})
+        `,
+    ]);
+    const row = (rows as Booking[])[0];
+    return row ? normalizeBooking(row) : null;
+}
+
+/**
+ * Ändert nur die übergebenen Felder. null = die Buchung gibt es nicht (mehr) oder der neue Ort
+ * gehört nicht zur Reise. Die Koordinaten werden gesetzt, sobald lat übergeben ist, auch auf null;
+ * ändert sich nur die Adresse, gehören sie nicht mehr dazu.
+ */
+export async function updateBooking(tripId: number, id: number, d: BookingInput, userId: number): Promise<Booking | null> {
+    const setCoords = 'lat' in d;
+    const newAddress = d.address ?? null;
+    const newStop = d.stop_id ?? null;
+    const [rows] = await sql.transaction([
+        sql`
+            UPDATE trip_bookings
+            SET stop_id      = COALESCE(${newStop}::INTEGER, stop_id),
+                day_offset   = COALESCE(${d.day_offset ?? null}::INTEGER, day_offset),
+                planned_date = COALESCE(${d.planned_date ?? null}, planned_date),
+                title        = COALESCE(${d.title ?? null}, title),
+                kind         = COALESCE(${d.kind ?? null}, kind),
+                start_time   = COALESCE(${d.start_time ?? null}, start_time),
+                end_time     = COALESCE(${d.end_time ?? null}, end_time),
+                people       = COALESCE(${d.people ?? null}::INTEGER, people),
+                price_cents  = COALESCE(${d.price_cents ?? null}::INTEGER, price_cents),
+                booking_ref  = COALESCE(${d.booking_ref ?? null}, booking_ref),
+                url          = COALESCE(${d.url ?? null}, url),
+                notes        = COALESCE(${d.notes ?? null}, notes),
+                status       = COALESCE(${d.status ?? null}, status),
+                address      = COALESCE(${newAddress}, address),
+                lat = CASE WHEN ${setCoords} THEN ${d.lat ?? null}::DOUBLE PRECISION
+                           WHEN ${newAddress}::TEXT IS NOT NULL AND ${newAddress}::TEXT <> address THEN NULL
+                           ELSE lat END,
+                lon = CASE WHEN ${setCoords} THEN ${d.lon ?? null}::DOUBLE PRECISION
+                           WHEN ${newAddress}::TEXT IS NOT NULL AND ${newAddress}::TEXT <> address THEN NULL
+                           ELSE lon END,
+                updated_at   = NOW()::TEXT
+            WHERE id = ${id} AND trip_id = ${tripId}
+              AND (${newStop}::INTEGER IS NULL OR EXISTS (SELECT 1 FROM trip_stops WHERE id = ${newStop}::INTEGER AND trip_id = ${tripId}))
+            RETURNING *
+        `,
+        sql`
+            UPDATE trips
+            SET version = version + 1, updated_by = ${userId}, updated_at = NOW()::TEXT
+            WHERE id = ${tripId}
+              AND EXISTS (SELECT 1 FROM trip_bookings WHERE id = ${id} AND trip_id = ${tripId})
+              AND (${newStop}::INTEGER IS NULL OR EXISTS (SELECT 1 FROM trip_stops WHERE id = ${newStop}::INTEGER AND trip_id = ${tripId}))
+        `,
+    ]);
+    const row = (rows as Booking[])[0];
+    return row ? normalizeBooking(row) : null;
+}
+
+/** false = die Buchung gab es (in dieser Reise) nicht */
+export async function deleteBooking(tripId: number, id: number, userId: number): Promise<boolean> {
+    const [, rows] = await sql.transaction([
+        sql`
+            UPDATE trips
+            SET version = version + 1, updated_by = ${userId}, updated_at = NOW()::TEXT
+            WHERE id = ${tripId} AND EXISTS (SELECT 1 FROM trip_bookings WHERE id = ${id} AND trip_id = ${tripId})
+        `,
+        sql`DELETE FROM trip_bookings WHERE id = ${id} AND trip_id = ${tripId} RETURNING id`,
+    ]);
+    return (rows as unknown[]).length > 0;
 }

@@ -147,4 +147,48 @@ await sql.transaction([
 await sql`ALTER TABLE trip_expenses ADD COLUMN IF NOT EXISTS client_id TEXT`;
 await sql`CREATE UNIQUE INDEX IF NOT EXISTS trip_expenses_client_id ON trip_expenses (trip_id, client_id)`;
 
+// Buchungen (Museen, Führungen, Fähren …) an einem Ort der Reise, siehe docs/buchungen.md.
+// day_offset: 0 = Ankunftstag am Ort, 1..n = Ruhetag n. planned_date: Datum beim Buchen (Verschiebe-Warnung).
+// lat/lon gehören zur eigenen Adresse und gelten nur für Navi und Karte, nicht für die Route.
+await sql`
+    CREATE TABLE IF NOT EXISTS trip_bookings (
+        id           SERIAL  PRIMARY KEY,
+        trip_id      INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+        stop_id      INTEGER NOT NULL REFERENCES trip_stops(id) ON DELETE CASCADE,
+        day_offset   INTEGER NOT NULL DEFAULT 0,
+        planned_date TEXT    NOT NULL DEFAULT '',
+        title        TEXT    NOT NULL DEFAULT '',
+        kind         TEXT    NOT NULL DEFAULT 'other',
+        start_time   TEXT    NOT NULL DEFAULT '',
+        end_time     TEXT    NOT NULL DEFAULT '',
+        people       INTEGER NOT NULL DEFAULT 0,
+        price_cents  INTEGER NOT NULL DEFAULT 0,
+        booking_ref  TEXT    NOT NULL DEFAULT '',
+        url          TEXT    NOT NULL DEFAULT '',
+        notes        TEXT    NOT NULL DEFAULT '',
+        status       TEXT    NOT NULL DEFAULT 'idea',
+        address      TEXT    NOT NULL DEFAULT '',
+        lat          DOUBLE PRECISION,
+        lon          DOUBLE PRECISION,
+        created_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        updated_at   TEXT    NOT NULL DEFAULT (NOW()::TEXT)
+    )
+`;
+await sql`CREATE INDEX IF NOT EXISTS trip_bookings_trip_id ON trip_bookings (trip_id)`;
+await sql`CREATE INDEX IF NOT EXISTS trip_bookings_stop_id ON trip_bookings (stop_id)`;
+
+// Ticket-Dateien einer Buchung im privaten Blob-Speicher (blob_path, keine öffentliche URL)
+await sql`
+    CREATE TABLE IF NOT EXISTS trip_booking_files (
+        id         SERIAL  PRIMARY KEY,
+        booking_id INTEGER NOT NULL REFERENCES trip_bookings(id) ON DELETE CASCADE,
+        blob_path  TEXT    NOT NULL,
+        filename   TEXT    NOT NULL DEFAULT '',
+        mime       TEXT    NOT NULL DEFAULT '',
+        size_bytes INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT    NOT NULL DEFAULT (NOW()::TEXT)
+    )
+`;
+await sql`CREATE INDEX IF NOT EXISTS trip_booking_files_booking_id ON trip_booking_files (booking_id)`;
+
 console.log('Database schema created successfully.');

@@ -71,6 +71,49 @@ export type StopInput = NewStop & {
     restore_id?: number | null;
 };
 
+/** Buchung an einem Ort der Reise (Museum, Führung, Fähre, Restaurant …) */
+export type BookingKind = 'museum' | 'tour' | 'event' | 'ferry' | 'restaurant' | 'other';
+
+/** idea = nur vorgemerkt, to_book = muss noch gebucht werden, booked = gebucht */
+export type BookingStatus = 'idea' | 'to_book' | 'booked';
+
+export interface Booking {
+    id: number;
+    trip_id: number;
+    stop_id: number;
+    /** 0 = Ankunftstag am Ort (beim Startort: erster Tag), 1..n = Ruhetag n */
+    day_offset: number;
+    /** Datum (ISO) zum Zeitpunkt der Buchung, nur für die Verschiebe-Warnung; '' = keins */
+    planned_date: string;
+    title: string;
+    kind: BookingKind;
+    start_time: string; // "HH:MM" oder ''
+    end_time: string;
+    people: number;      // 0 = keine Angabe
+    price_cents: number; // 0 = unbekannt
+    booking_ref: string;
+    url: string;
+    notes: string;
+    status: BookingStatus;
+    /** eigene Adresse, nur für Navi und Karte; ändert die Route nicht */
+    address: string;
+    lat: number | null;
+    lon: number | null;
+    created_by: number | null;
+    updated_at: string;
+}
+
+/** Ticket-Datei einer Buchung (privater Blob-Speicher) */
+export interface BookingFile {
+    id: number;
+    booking_id: number;
+    blob_path: string;
+    filename: string;
+    mime: string;
+    size_bytes: number;
+    created_at: string;
+}
+
 export interface RouteLeg {
     /** [lat, lon]-Paare, vereinfacht */
     coords: [number, number][];

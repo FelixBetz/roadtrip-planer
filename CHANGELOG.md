@@ -45,6 +45,9 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
   Requests auf GitHub.
 - 2026-12-29: Exportieren in der Tagesübersicht: Kalender (.ics) mit Fahr- und Erkundungstagen, Check-in und
   Check-out; Route fürs Navi (.gpx) mit einem Abschnitt je Fahrtag und allen Zielen.
+- 2026-12-29: Buchungen, Stufe 1 ohne Oberfläche: Tabellen `trip_bookings` und `trip_booking_files` (in
+  `setup-db`), Schnittstelle zum Laden, Anlegen, Ändern und Löschen, Tag einer Buchung aus dem Plan,
+  Verschiebe-Erkennung und offene Buchungen für „Was fehlt noch?“. Plan in [docs/buchungen.md](docs/buchungen.md).
 
 ### Geändert
 

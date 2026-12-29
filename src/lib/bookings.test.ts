@@ -1,0 +1,129 @@
+// Run with: npm test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { bookingDate, shiftedBookings, openBookings, nextPlannedDate, parseBooking } from './bookings.js';
+import type { Booking, Stop, StopKind } from './types.js';
+
+let nextId = 1;
+function stop(name: string, kind: StopKind, extra: Partial<Stop> = {}): Stop {
+    const id = nextId++;
+    return {
+        id, trip_id: 1, position: id, kind, name, lat: 0, lon: 0, notes: '',
+        rest_days: 0, rest_notes: '', visit_minutes: 0,
+        lodging_name: '', lodging_address: '', lodging_url: '', lodging_checkin: '', lodging_checkout: '',
+        lodging_price: 0, lodging_booking_ref: '', lodging_phone: '', lodging_lat: null, lodging_lon: null,
+        ...extra,
+    };
+}
+
+function booking(stopId: number, extra: Partial<Booking> = {}): Booking {
+    return {
+        id: nextId++, trip_id: 1, stop_id: stopId, day_offset: 0, planned_date: '',
+        title: 'Uffizien', kind: 'museum', start_time: '', end_time: '', people: 0, price_cents: 0,
+        booking_ref: '', url: '', notes: '', status: 'idea', address: '', lat: null, lon: null,
+        created_by: null, updated_at: '',
+        ...extra,
+    };
+}
+
+// Ulm (Start) → Verona (Zwischenziel) → Florenz (2 Ruhetage) → Rom
+const ulm = stop('Ulm', 'stage');
+const verona = stop('Verona', 'poi');
+const florenz = stop('Florenz', 'stage', { rest_days: 2 });
+const rom = stop('Rom', 'stage');
+const stops = [ulm, verona, florenz, rom];
+const START = '2026-07-13';
+
+test('Etappenziel: Ankunftstag und Ruhetage über day_offset', () => {
+    assert.equal(bookingDate(stops, START, booking(florenz.id)), '2026-07-13');
+    assert.equal(bookingDate(stops, START, booking(florenz.id, { day_offset: 1 })), '2026-07-14');
+    assert.equal(bookingDate(stops, START, booking(florenz.id, { day_offset: 2 })), '2026-07-15');
+    assert.equal(bookingDate(stops, START, booking(rom.id)), '2026-07-16');
+});
+
+test('Zwischenziel liegt am Fahrtag, der Startort am ersten Tag', () => {
+    assert.equal(bookingDate(stops, START, booking(verona.id)), '2026-07-13');
+    assert.equal(bookingDate(stops, START, booking(ulm.id)), '2026-07-13');
+});
+
+test('kein Datum ohne Startdatum, für unbekannte Orte und für Ruhetage, die es nicht mehr gibt', () => {
+    assert.equal(bookingDate(stops, '', booking(florenz.id)), null);
+    assert.equal(bookingDate(stops, START, booking(9999)), null);
+    assert.equal(bookingDate(stops, START, booking(florenz.id, { day_offset: 3 })), null);
+    assert.equal(bookingDate(stops, START, booking(verona.id, { day_offset: 1 })), null);
+});
+
+test('Verschiebe-Warnung nur für gebuchte Buchungen mit anderem Datum', () => {
+    const fine = booking(florenz.id, { day_offset: 1, status: 'booked', planned_date: '2026-07-14' });
+    const moved = booking(florenz.id, { day_offset: 1, status: 'booked', planned_date: '2026-07-15' });
+    const idea = booking(florenz.id, { day_offset: 1, status: 'idea', planned_date: '2026-07-15' });
+    const noDate = booking(florenz.id, { status: 'booked', planned_date: '' });
+    const gone = booking(florenz.id, { day_offset: 5, status: 'booked', planned_date: '2026-07-18' });
+
+    assert.deepEqual(shiftedBookings([fine, moved, idea, noDate, gone], stops, START), [
+        { booking: moved, planned: '2026-07-15', actual: '2026-07-14' },
+        { booking: gone, planned: '2026-07-18', actual: null },
+    ]);
+});
+
+test('ohne Startdatum keine Verschiebe-Warnung', () => {
+    const b = booking(florenz.id, { status: 'booked', planned_date: '2026-07-15' });
+    assert.deepEqual(shiftedBookings([b], stops, ''), []);
+});
+
+test('offene Buchungen: Idee und noch buchen', () => {
+    const a = booking(florenz.id, { status: 'idea' });
+    const b = booking(rom.id, { status: 'to_book' });
+    const c = booking(rom.id, { status: 'booked' });
+    assert.deepEqual(openBookings([a, b, c]), [a, b]);
+});
+
+test('planned_date wird beim Buchen gesetzt und bleibt danach', () => {
+    // neu als gebucht angelegt: berechnetes Datum
+    assert.equal(nextPlannedDate(null, 'booked', undefined, '2026-07-14'), '2026-07-14');
+    // von Idee auf gebucht: berechnetes Datum
+    assert.equal(nextPlannedDate({ status: 'idea', planned_date: '' }, 'booked', undefined, '2026-07-14'), '2026-07-14');
+    // bleibt gebucht: altes Datum bleibt, auch wenn der Plan sich verschoben hat
+    assert.equal(nextPlannedDate({ status: 'booked', planned_date: '2026-07-14' }, 'booked', undefined, '2026-07-15'), '2026-07-14');
+    // „Datum übernehmen“: ausdrücklich gesetzt
+    assert.equal(nextPlannedDate({ status: 'booked', planned_date: '2026-07-14' }, 'booked', '2026-07-15', '2026-07-15'), '2026-07-15');
+    // nicht gebucht: kein Datum
+    assert.equal(nextPlannedDate(null, 'idea', undefined, '2026-07-14'), '');
+    assert.equal(nextPlannedDate({ status: 'booked', planned_date: '2026-07-14' }, 'to_book', undefined, '2026-07-14'), '');
+    // ohne Startdatum
+    assert.equal(nextPlannedDate(null, 'booked', undefined, null), '');
+});
+
+test('parseBooking: Pflichtfelder beim Anlegen, Grenzen und unbekannte Werte', () => {
+    assert.deepEqual(parseBooking({ title: '  ', stop_id: 1 }, false), { error: 'Bitte einen Namen eingeben.' });
+    assert.deepEqual(parseBooking({ title: 'X' }, false), { error: 'Bitte einen Ort wählen.' });
+
+    const b = parseBooking({
+        title: 'Uffizien'.repeat(50), stop_id: 3, day_offset: 99, kind: 'zoo', status: 'gebucht',
+        start_time: '9:00', end_time: '11:30', people: 500, price_cents: 1250.4, url: 'uffizi.it',
+        address: 'Piazzale degli Uffizi', lat: 43.77, lon: 11.25, booking_ref: 'AB12',
+    }, false);
+    assert.ok(!('error' in b));
+    assert.equal(b.title!.length, 200);
+    assert.equal(b.stop_id, 3);
+    assert.equal(b.day_offset, 30);
+    assert.equal(b.kind, 'other');
+    assert.equal(b.status, 'idea');
+    assert.equal(b.start_time, '');
+    assert.equal(b.end_time, '11:30');
+    assert.equal(b.people, 99);
+    assert.equal(b.price_cents, 1250);
+    assert.equal(b.url, 'https://uffizi.it');
+    assert.equal(b.lat, 43.77);
+    assert.equal(b.lon, 11.25);
+    assert.equal(b.booking_ref, 'AB12');
+});
+
+test('parseBooking beim Ändern: nur übergebene Felder', () => {
+    assert.deepEqual(parseBooking({ status: 'booked' }, true), { status: 'booked' });
+    assert.deepEqual(parseBooking({ price_cents: -5 }, true), { price_cents: 0 });
+    assert.deepEqual(parseBooking({ lat: 'x', lon: 1 }, true), { lat: null, lon: null });
+    assert.deepEqual(parseBooking({ planned_date: '2026-7-1' }, true), { planned_date: '' });
+    assert.deepEqual(parseBooking({ planned_date: '2026-07-01' }, true), { planned_date: '2026-07-01' });
+    assert.deepEqual(parseBooking({ title: '' }, true), { error: 'Bitte einen Namen eingeben.' });
+});

@@ -41,6 +41,8 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 - 2026-12-29: Routet OpenRouteService nicht (Tageskontingent aufgebraucht, Ausfall), rechnet OSRM die Route als
   Ersatz, und die Planung sagt es: „Routing-Kontingent für heute aufgebraucht, ab 1 Uhr wieder“ bzw. „Routing
   gerade nicht erreichbar, Ersatzdienst wird genutzt“. Bisher kam statt einer Route nur die Fehlermeldung von ORS.
+- 2026-12-29: Tests und Typprüfung (`npm test`, `npm run check`) laufen bei jedem Push auf `main` und bei Pull
+  Requests auf GitHub.
 
 ### Geändert
 

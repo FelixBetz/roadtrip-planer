@@ -19,3 +19,6 @@ jobs:
         run: npm test
       - name: Typen und Svelte prüfen
         run: npm run check
+        env:
+          # db.ts liest DATABASE_URL aus $env/static/private; der Check braucht nur einen Wert, keine Datenbank
+          DATABASE_URL: postgres://ci

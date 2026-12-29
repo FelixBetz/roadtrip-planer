@@ -2,7 +2,7 @@
 
 # Plan: Buchungen (Events, Tickets)
 
-Stand 2026-12-29, mit Felix abgestimmt. Stufe 1 und Stufe 2 ohne Kalender-Export sind umgesetzt;
+Stand 2026-12-29, mit Felix abgestimmt. Stufe 1 und Stufe 2 sind umgesetzt;
 Stufe 3 (Tickets) fehlt noch.
 
 ## Ziel

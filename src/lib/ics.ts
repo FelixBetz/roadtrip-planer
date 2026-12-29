@@ -8,7 +8,8 @@
  * Die UIDs hängen nur an Reise, Ort und Art des Termins: ein erneuter Import aktualisiert statt zu verdoppeln.
  */
 import { buildPlan, fmtDuration, fmtKm, type DriveDay, type PlanDay } from './plan.js';
-import type { RouteData, Stop, Trip } from './types.js';
+import type { Booking, RouteData, Stop, Trip } from './types.js';
+import { bookingDate } from './bookings.js';
 
 export function icsEscape(s: string): string {
     return s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
@@ -37,7 +38,7 @@ const utcStamp = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d
 const lodgingName = (s: Stop) => s.lodging_name || s.name;
 const location = (s: Stop) => s.lodging_address || s.name;
 
-interface Event { uid: string; summary: string; start: string; end: string; allDay: boolean; location: string; description: string }
+interface Event { uid: string; summary: string; start: string; end: string; allDay: boolean; location: string; description: string; url?: string }
 
 function allDay(uid: string, date: Date, summary: string, at: Stop, description: string): Event {
     return { uid, summary, start: ymd(date), end: ymd(nextDay(date)), allDay: true, location: location(at), description };
@@ -85,20 +86,41 @@ function eventsOf(trip: Trip, days: PlanDay[]): Event[] {
     return out;
 }
 
+const minutes = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+
+/** Gebuchte Buchungen: mit Uhrzeit (ohne Ende eine Stunde), sonst ganztägig; ohne Tag im Plan weggelassen */
+function bookingEvents(trip: Trip, stops: Stop[], bookings: Booking[]): Event[] {
+    return bookings.flatMap((b): Event[] => {
+        const iso = b.status === 'booked' ? bookingDate(stops, trip.start_date, b) : null;
+        const at = stops.find((s) => s.id === b.stop_id);
+        if (!iso || !at) return [];
+        const date = new Date(iso + 'T00:00:00');
+        const description = [b.booking_ref && `Buchungsnummer: ${b.booking_ref}`, b.people ? `${b.people} ${b.people === 1 ? 'Person' : 'Personen'}` : '', b.url, b.notes]
+            .filter(Boolean).join('\n');
+        const base = { uid: `${trip.id}-booking-${b.id}@roadtrip-planer`, summary: b.title, location: b.address || at.name, description, url: b.url || undefined };
+        if (!b.start_time) return [{ ...base, start: ymd(date), end: ymd(nextDay(date)), allDay: true }];
+        const from = minutes(b.start_time);
+        const to = b.end_time && minutes(b.end_time) > from ? minutes(b.end_time) : Math.min(from + 60, 23 * 60 + 59);
+        const t = (min: number) => `${ymd(date)}T${pad(Math.floor(min / 60))}${pad(min % 60)}00`;
+        return [{ ...base, start: t(from), end: t(to), allDay: false }];
+    });
+}
+
 /** null, wenn die Reise kein Startdatum hat (dann gibt es keine Termine). */
-export function buildIcs(trip: Trip, stops: Stop[], route: RouteData | null, now: Date): string | null {
+export function buildIcs(trip: Trip, stops: Stop[], route: RouteData | null, now: Date, bookings: Booking[] = []): string | null {
     if (!trip.start_date) return null;
     const plan = buildPlan(stops, route, trip.start_date);
     if (!plan.days.length || !plan.days[0].date) return null;
 
     const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//roadtrip-planer//DE', 'CALSCALE:GREGORIAN',
         'METHOD:PUBLISH', `X-WR-CALNAME:${icsEscape(trip.name)}`];
-    for (const e of eventsOf(trip, plan.days)) {
+    for (const e of [...eventsOf(trip, plan.days), ...bookingEvents(trip, stops, bookings)]) {
         const kind = e.allDay ? ';VALUE=DATE' : '';
         lines.push('BEGIN:VEVENT', `UID:${e.uid}`, `DTSTAMP:${utcStamp(now)}`,
             `DTSTART${kind}:${e.start}`, `DTEND${kind}:${e.end}`, `SUMMARY:${icsEscape(e.summary)}`);
         if (e.location) lines.push(`LOCATION:${icsEscape(e.location)}`);
         if (e.description) lines.push(`DESCRIPTION:${icsEscape(e.description)}`);
+        if (e.url) lines.push(`URL:${e.url}`);
         lines.push('END:VEVENT');
     }
     lines.push('END:VCALENDAR');

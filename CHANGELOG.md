@@ -55,6 +55,8 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
   stehen in „Was fehlt noch?“, gebuchte mit Preis als Vorschlag in den Kosten, mit eigener Adresse als Pin auf der
   Karte. Sie werden mitgedruckt und sind offline lesbar. Löschen einer Buchung und „Rückgängig“ nach dem Löschen
   eines Orts stellen sie wieder her.
+- 2026-12-29: Gebuchte Buchungen stehen im Kalender-Export: mit Uhrzeit als Termin (ohne Ende eine Stunde),
+  ohne Uhrzeit ganztägig, mit Buchungsnummer, Personen, Link und Notiz.
 
 ### Geändert
 

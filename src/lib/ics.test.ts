@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildIcs, icsEscape, foldLine } from './ics.js';
 import { testTrip } from './testTrip.js';
+import type { Booking } from './types.js';
 
 const NOW = new Date('2026-12-29T14:00:00Z');
 /** Gefaltete Zeilen wieder zusammensetzen und in Termine zerlegen */
@@ -73,4 +74,53 @@ test('escaping and folding follow RFC 5545', () => {
     const folded = foldLine(long);
     for (const l of folded.split('\r\n')) assert.ok(Buffer.byteLength(l) <= 75);
     assert.equal(folded.replace(/\r\n /g, ''), long); // kein Zeichen zerschnitten
+});
+
+function booking(id: number, extra: Partial<Booking>): Booking {
+    return {
+        id, trip_id: 7, stop_id: 12, day_offset: 1, planned_date: '', title: 'Seilbahn', kind: 'tour',
+        start_time: '', end_time: '', people: 0, price_cents: 0, booking_ref: '', url: '', notes: '',
+        status: 'booked', address: '', lat: null, lon: null, created_by: null, updated_at: '',
+        ...extra,
+    };
+}
+
+test('booked bookings as events: with times, only a start (one hour), all day', () => {
+    const { trip, stops, route } = testTrip();
+    const ev = events(buildIcs(trip, stops, route, NOW, [
+        booking(1, { title: 'Ötzi-Museum', start_time: '10:00', end_time: '11:30', address: 'Museumstraße 43, Bozen',
+            booking_ref: 'OTZ-1', people: 2, url: 'https://iceman.it/tickets', notes: 'Audioguide' }),
+        booking(2, { title: 'Abendessen', day_offset: 0, start_time: '19:30' }),
+        booking(3, { title: 'Seiser Alm', day_offset: 1 }),
+    ])!).filter((e) => e.UID.includes('booking'));
+    assert.deepEqual(ev.map((e) => e.UID), ['7-booking-1@roadtrip-planer', '7-booking-2@roadtrip-planer', '7-booking-3@roadtrip-planer']);
+    assert.equal(ev[0].SUMMARY, 'Ötzi-Museum');
+    assert.equal(ev[0].DTSTART, '20260506T100000');
+    assert.equal(ev[0].DTEND, '20260506T113000');
+    assert.equal(ev[0].LOCATION, 'Museumstraße 43\\, Bozen');
+    assert.equal(ev[0].DESCRIPTION, 'Buchungsnummer: OTZ-1\\n2 Personen\\nhttps://iceman.it/tickets\\nAudioguide');
+    assert.equal(ev[0].URL, 'https://iceman.it/tickets');
+    assert.equal(ev[1].DTSTART, '20260505T193000');
+    assert.equal(ev[1].DTEND, '20260505T203000');
+    assert.equal(ev[1].LOCATION, 'Bozen');
+    assert.equal(ev[1].URL, undefined);
+    assert.equal(ev[2]['DTSTART;VALUE=DATE'], '20260506');
+    assert.equal(ev[2]['DTEND;VALUE=DATE'], '20260507');
+});
+
+test('bookings that are not booked or whose day is gone are left out', () => {
+    const { trip, stops, route } = testTrip();
+    const ev = events(buildIcs(trip, stops, route, NOW, [
+        booking(1, { status: 'idea' }),
+        booking(2, { status: 'to_book' }),
+        booking(3, { day_offset: 4 }),
+        booking(4, { stop_id: 99 }),
+    ])!);
+    assert.equal(ev.filter((e) => e.UID.includes('booking')).length, 0);
+});
+
+test('a late booking without end does not run past midnight', () => {
+    const { trip, stops, route } = testTrip();
+    const [e] = events(buildIcs(trip, stops, route, NOW, [booking(1, { start_time: '23:30' })])!).filter((x) => x.UID.includes('booking'));
+    assert.equal(e.DTEND, '20260506T235900');
 });

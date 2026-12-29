@@ -3,6 +3,7 @@
   import type { TripPlan } from "$lib/plan.js";
   import { fmtKm, fmtDuration, fmtDate } from "$lib/plan.js";
   import { SESSION_COLORS } from "$lib/colors.js";
+  import { flushSync, onMount } from "svelte";
 
   interface Props {
     stops: Stop[];
@@ -94,7 +95,20 @@
   // zu dicht beieinander, werden sie auf mehrere Zeilen verteilt.
   const PAD = 56; // Platz links/rechts für die Beschriftungen an den Enden
   let width = $state(0);
-  const trackPx = $derived(Math.max(1, width - 2 * PAD));
+  /** Beim Drucken für die Breite von A4 anordnen, nicht für die des Bildschirms (z.B. Handy) */
+  const PRINT_WIDTH = 680;
+  let printing = $state(false);
+  onMount(() => {
+    const before = () => flushSync(() => (printing = true));
+    const after = () => (printing = false);
+    addEventListener("beforeprint", before);
+    addEventListener("afterprint", after);
+    return () => {
+      removeEventListener("beforeprint", before);
+      removeEventListener("afterprint", after);
+    };
+  });
+  const trackPx = $derived(Math.max(1, (printing ? PRINT_WIDTH : width) - 2 * PAD));
 
   /** Weist jedem Punkt die erste Zeile zu, in der seine Beschriftung nicht mit der vorherigen kollidiert. */
   function assignRows(xs: number[], labelPx: number): number[] {
@@ -149,7 +163,7 @@
       <div class="labels top" style="height:{topHeight}px">
         {#each topNodes as n, k}
           <button
-            class="label poi"
+            class="label poi print-keep"
             class:selected={n.stop.id === selectedId}
             style="left:{n.x * 100}%; bottom:{2 + topRows[k] * TOP_ROW_H}px"
             onclick={() => onSelect?.(n.stop.id)}
@@ -173,7 +187,7 @@
         {/each}
         {#each nodes as n}
           <button
-            class="dot"
+            class="dot print-keep"
             class:poi={n.stop.kind === "poi" && !n.isEnd}
             class:end={n.isEnd}
             class:selected={n.stop.id === selectedId}
@@ -190,7 +204,7 @@
         {#each bottomNodes as n, k}
             {@const rest = restDaysAt(n.stop, n.index)}
             <button
-              class="label stage"
+              class="label stage print-keep"
               class:selected={n.stop.id === selectedId}
               style="left:{n.x * 100}%; top:{4 + bottomRows[k] * BOTTOM_ROW_H}px"
               onclick={() => onSelect?.(n.stop.id)}

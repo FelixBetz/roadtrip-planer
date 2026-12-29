@@ -55,6 +55,11 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 - 2026-12-27: Die Route führt bis zur Unterkunft statt in die Ortsmitte.
 - 2026-12-29: Einheitliche, ruhigere Gestaltung auf allen Seiten (gemeinsame Farben, Radien, Schatten); Texte mit
   ausreichendem Kontrast, sichtbarer Fokus bei Tastaturbedienung.
+- 2026-12-29: Druckansicht überarbeitet: immer hell mit schwarzer Schrift, ohne Knöpfe, Formulare und Leisten, Tage
+  werden nicht zerrissen. Tagesübersicht mit kompaktem Kopf und Telefon als Text statt Link; der Streckenstreifen
+  nur bei Reisen bis 7 Tage und für A4 angeordnet, auch vom Handy aus. Kosten mit Abrechnung und allen Ausgaben als
+  Tabelle (Kopf auf jeder Seite); Planung als Ortsliste statt Karte; „Heute“ ohne Knöpfe. Kosten haben jetzt
+  einen Knopf „🖨 Drucken“.
 - 2026-12-29: Kartenkacheln kommen von `tile.openstreetmap.org` statt von `a.`/`b.`/`c.`, wie OpenStreetMap es
   empfiehlt.
 

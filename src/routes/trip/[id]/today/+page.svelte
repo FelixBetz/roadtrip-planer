@@ -102,6 +102,7 @@
           {/if}
           {#if stay.lodging_checkin && day.type === "drive"}<dt>Check-in</dt><dd>ab {stay.lodging_checkin}</dd>{/if}
           {#if stay.lodging_checkout}<dt>Check-out</dt><dd>bis {stay.lodging_checkout}</dd>{/if}
+          {#if stay.lodging_phone}<dt class="print-only">Telefon</dt><dd class="print-only">{stay.lodging_phone}</dd>{/if}
           {#if stay.lodging_booking_ref}<dt>Buchung</dt><dd class="mono">{stay.lodging_booking_ref}</dd>{/if}
           {#if stay.lodging_price}
             {@const n = nights(stay)}
@@ -274,4 +275,13 @@
     background: var(--success-bg);
     color: var(--on-accent);
   }
-</style>
+  /* Auf Papier: Inhalt ohne Knöpfe (Telefon steht dann als Text in der Liste) */
+  @media print {
+    .btn,
+    .back {
+      display: none !important;
+    }
+    .card {
+      border: 1px solid var(--border);
+    }
+  }</style>

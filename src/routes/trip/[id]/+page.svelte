@@ -591,7 +591,7 @@
 </svelte:head>
 
 <div class="page">
-  <header class="top">
+  <header class="top no-print">
     <a href="/" class="back">← Meine Reisen</a>
     <input
       class="trip-name"
@@ -631,7 +631,7 @@
     <a class="summary-link tabbar-dup" href="/trip/{trip.id}/costs">💶 Kosten</a>
   </header>
 
-  <section class="options">
+  <section class="options no-print">
     <label class="opt">
       Start
       <input
@@ -674,6 +674,36 @@
     </div>
   </section>
 
+  <!-- Auf Papier: die Orte als Liste statt Karte und Bearbeitung -->
+  <section class="print-only print-plan">
+    <h1>{trip.name}</h1>
+    <p class="print-sub">
+      {[
+        trip.start_date ? `Start ${trip.start_date.split("-").reverse().join(".")}` : "",
+        `${plan.driveDays} Fahrtage`,
+        plan.restDays ? `${plan.restDays} Erkundungstag${plan.restDays > 1 ? "e" : ""}` : "",
+        route ? `${fmtKm(plan.distance)}, ${fmtDuration(plan.duration)} Fahrzeit` : "",
+      ].filter(Boolean).join(" · ")}
+    </p>
+    <table>
+      <thead><tr><th>Ort</th><th>Art</th><th>Tag</th><th>Unterkunft</th><th>Notizen</th><th class="num">bis zum nächsten</th></tr></thead>
+      <tbody>
+        {#each visibleIdx as i (stops[i].id)}
+          {@const s = stops[i]}
+          {@const leg = legToNextVisible(i)}
+          <tr>
+            <td><strong>{s.name}</strong></td>
+            <td>{KIND_LABEL[s.kind]}</td>
+            <td>{dayLabelFor(s)}{#if s.rest_days} · +{s.rest_days} Erk.{/if}</td>
+            <td>{#if s.lodging_name || s.lodging_address}{s.lodging_name}{#if s.lodging_address}<br />{s.lodging_address}{/if}{/if}</td>
+            <td class="notes">{s.notes}{#if s.rest_notes}{s.notes ? " · " : ""}{s.rest_notes}{/if}</td>
+            <td class="num">{leg ? `${fmtKm(leg.distance)} · ${fmtDuration(leg.duration)}` : ""}</td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  </section>
+
   {#if routeError}
     <p class="alert error">⚠️ {routeError}</p>
   {/if}
@@ -687,7 +717,7 @@
     <p class="alert info">{notice}</p>
   {/if}
 
-  <div class="main">
+  <div class="main no-print">
     <!-- ── Stopp-Liste ───────────────────────────── -->
     <aside class="sidebar">
       <div class="search">
@@ -950,7 +980,7 @@
   </div>
 
   <!-- ── Schematische Gesamtstrecke ───────────────── -->
-  <section class="card strip-card">
+  <section class="card strip-card no-print">
     <h2>Gesamtstrecke</h2>
     <RouteStrip {stops} {route} {plan} {selectedId} onSelect={select} />
   </section>
@@ -1585,4 +1615,44 @@
       font-size: 0.95rem;
     }
   }
-</style>
+  @media print {
+    .page {
+      height: auto;
+      padding: 0;
+    }
+    .alert {
+      display: none;
+    }
+    .print-plan h1 {
+      font-size: 16pt;
+      margin: 0;
+    }
+    .print-sub {
+      margin: 0.15rem 0 0.6rem;
+    }
+    .print-plan table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 9.5pt;
+    }
+    .print-plan th,
+    .print-plan td {
+      text-align: left;
+      vertical-align: top;
+      padding: 0.2rem 0.35rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .print-plan th {
+      border-bottom: 1.5px solid #000;
+    }
+    .print-plan .num {
+      text-align: right;
+      white-space: nowrap;
+    }
+    .print-plan td:nth-child(3) {
+      white-space: nowrap;
+    }
+    .print-plan td:nth-child(4) {
+      width: 12em;
+    }
+  }</style>

@@ -174,3 +174,80 @@ button {
 		scroll-behavior: auto !important;
 	}
 }
+
+/* ── Drucken: hell, schwarze Schrift, wenig Tinte, keine Bedienelemente ── */
+.print-only {
+	display: none;
+}
+@page {
+	size: A4;
+	margin: 12mm 12mm 14mm;
+}
+@media print {
+	:root {
+		--bg: #fff;
+		--surface: #fff;
+		--surface-2: #fff;
+		--border: #c4c4c4;
+		--border-strong: #999;
+		--text: #000;
+		--text-2: #222;
+		--muted: #333;
+		--faint: #444;
+		--heading: #000;
+		--link: #000;
+		--accent-soft: #fff;
+		--warn-soft: #fff;
+		--danger-soft: #fff;
+		--pink-soft: #fff;
+		--violet-soft: #fff;
+		--shadow: none;
+		--shadow-lg: none;
+	}
+	html,
+	body {
+		background: #fff !important;
+		color: #000;
+		font-size: 10.5pt;
+	}
+	*,
+	*::before,
+	*::after {
+		box-shadow: none !important;
+		text-shadow: none !important;
+	}
+	a {
+		color: inherit !important;
+		text-decoration: none !important;
+	}
+	/* Bedienung gibt es auf Papier nicht */
+	button:not(.print-keep),
+	input,
+	select,
+	textarea,
+	nav,
+	.no-print,
+	.leaflet-control-container {
+		display: none !important;
+	}
+	.print-only {
+		display: revert;
+	}
+	h1,
+	h2,
+	h3 {
+		break-after: avoid;
+	}
+	tr,
+	li,
+	article {
+		break-inside: avoid;
+	}
+	thead {
+		display: table-header-group;
+	}
+	img,
+	svg {
+		max-width: 100%;
+	}
+}

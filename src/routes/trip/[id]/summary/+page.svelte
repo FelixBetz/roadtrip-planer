@@ -133,7 +133,8 @@
     <p class="alert">⚠️ {data.routeError}</p>
   {/if}
 
-  <section class="strip-card">
+  <!-- Auf Papier nur bei kurzen Reisen: bei vielen Tagen überlappen die Beschriftungen -->
+  <section class="strip-card" class:print-long={plan.days.length > 7}>
     <RouteStrip {stops} route={data.route} {plan} />
   </section>
 
@@ -224,7 +225,7 @@
                     {/if}
                     {#if day.to.lodging_booking_ref}<span>Buchung {day.to.lodging_booking_ref}</span>{/if}
                     {#if day.to.lodging_phone}<a href="tel:{day.to.lodging_phone.replace(/[^\d+]/g, '')}">📞 {day.to.lodging_phone}</a>{/if}
-                    {#if day.to.lodging_url}<a href={day.to.lodging_url} target="_blank" rel="noopener">Buchung öffnen ↗</a>{/if}
+                    {#if day.to.lodging_url}<a class="no-print" href={day.to.lodging_url} target="_blank" rel="noopener">Buchung öffnen ↗</a>{/if}
                   </span>
                 </li>
               {/if}
@@ -737,20 +738,69 @@
   }
 
   @media print {
-    :global(body) {
-      background: var(--surface);
+    .summary-page {
+      max-width: none;
+      padding: 0;
     }
     .top-bar,
     .gmaps,
     .gmaps-all,
-    .nav-btn {
+    .nav-btn,
+    .adac,
+    .adac-day,
+    .strip-card.print-long {
       display: none;
     }
+    /* Kopf kompakt: Name, Zeitraum und Summen in wenigen Zeilen */
+    .cover {
+      padding: 0 0 0.5rem;
+      margin-bottom: 0.6rem;
+      border: none;
+      border-bottom: 2px solid #000;
+      border-radius: 0;
+    }
+    .trip-title {
+      font-size: 18pt;
+      margin: 0;
+    }
+    .cover-stats {
+      gap: 0.3rem 1.4rem;
+      margin: 0.35rem 0 0.1rem;
+    }
+    .cval {
+      font-size: 12pt;
+      color: #000;
+    }
+    .cover p {
+      margin: 0.15rem 0;
+    }
     .day,
-    .cover,
-    .strip-card {
-      box-shadow: none;
+    .strip-card,
+    .toll-card {
       border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0.35rem 0.6rem;
+    }
+    .day {
+      border-left: 3px solid #000;
+    }
+    .day.rest {
+      border-left: 3px dashed #000;
+    }
+    .days {
+      gap: 0.3rem;
+    }
+    .nights {
+      background: none;
+      border: 1px solid var(--border-strong);
+      color: #000;
+    }
+    .day-route,
+    .day-no {
+      color: #000;
+    }
+    .toll-card {
+      break-before: auto;
     }
   }
 </style>

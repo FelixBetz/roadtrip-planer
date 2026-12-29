@@ -396,6 +396,7 @@
     <a href="/trip/{trip.id}" class="back-link tabbar-dup">← Planung</a>
     <h1>💶 Kosten · {trip.name}</h1>
     <a href="/trip/{trip.id}/summary" class="back-link tabbar-dup">📅 Tagesübersicht</a>
+    {#if expenses.length}<button class="print-btn" onclick={() => window.print()}>🖨 Drucken</button>{/if}
   </div>
 
   {#if error}<p class="alert">⚠️ {error}</p>{/if}
@@ -437,15 +438,15 @@
       <p class="even">Alles ausgeglichen 🎉</p>
     {/if}
     {#if pending.length}
-      <p class="hint waiting">⏳ {pending.length === 1 ? "1 Ausgabe" : `${pending.length} Ausgaben`} über {fmtCents(pendingTotal)}
+      <p class="hint waiting no-print">⏳ {pending.length === 1 ? "1 Ausgabe" : `${pending.length} Ausgaben`} über {fmtCents(pendingTotal)}
         {pending.length === 1 ? "wartet" : "warten"} noch auf Netz und {pending.length === 1 ? "ist" : "sind"} hier noch nicht eingerechnet.</p>
     {/if}
     {#if members.length < 2}
-      <p class="hint">Abgerechnet wird zwischen allen, die die Reise planen. Teile sie in der <a href="/trip/{trip.id}">Planung</a>, damit andere mitrechnen.</p>
+      <p class="hint no-print">Abgerechnet wird zwischen allen, die die Reise planen. Teile sie in der <a href="/trip/{trip.id}">Planung</a>, damit andere mitrechnen.</p>
     {/if}
   </section>
 
-  <section class="card" id="expense-form">
+  <section class="card no-print" id="expense-form">
     {#if !formOpen}
       <button class="primary add" onclick={() => newExpense(true)}>➕ Ausgabe</button>
     {:else}
@@ -533,7 +534,7 @@
   </section>
 
   {#if suggestions.visible.length || suggestions.hidden.length}
-    <section class="card suggestions">
+    <section class="card suggestions no-print">
       {#if suggestions.visible.length}
         <h2>🛏️ Vorschläge aus der Planung</h2>
         <ul class="list">
@@ -571,7 +572,7 @@
   {/if}
 
   {#if pending.length}
-    <section class="card">
+    <section class="card no-print">
       <h2>⏳ Wartet auf Netz</h2>
       <ul class="list">
         {#each pending as p (p.cid)}
@@ -595,7 +596,23 @@
   {#if expenses.length}
     <section class="card">
       <h2>🧾 Ausgaben</h2>
-      <ul class="list">
+      <!-- Auf Papier als Tabelle; der Kopf wiederholt sich auf jeder Seite -->
+      <table class="print-list print-only">
+        <thead><tr><th>Datum</th><th>Wofür</th><th>Ausgelegt von</th><th>Für</th><th class="num">Betrag</th></tr></thead>
+        <tbody>
+          {#each expenses as e (e.id)}
+            <tr>
+              <td>{shortDate(e.date)}</td>
+              <td>{e.kind === "transfer" ? "Ausgleich" : e.title}</td>
+              <td>{nameOf(e.paid_by)}</td>
+              <td>{e.kind === "transfer" ? nameOf(e.shares[0]?.person_id) : splitLabel(e)}</td>
+              <td class="num">{fmtCents(e.amount_cents)}</td>
+            </tr>
+          {/each}
+        </tbody>
+        <tfoot><tr><td colspan="4">Gesamt ohne Ausgleichszahlungen</td><td class="num">{fmtCents(totalSpent)}</td></tr></tfoot>
+      </table>
+      <ul class="list no-print">
         {#each expenses as e (e.id)}
           <li class:transfer={e.kind === "transfer"} class:editing={draft.id === e.id}>
             <div class="line">
@@ -1104,4 +1121,67 @@
       min-height: 40px;
     }
   }
-</style>
+  .print-btn {
+    font: inherit;
+    font-size: 0.85rem;
+    min-height: var(--tap);
+    padding: 0 0.7rem;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  @media print {
+    .costs-page {
+      max-width: none;
+      padding: 0;
+    }
+    .back-link {
+      display: none;
+    }
+    .top-bar h1 {
+      font-size: 16pt;
+      white-space: normal;
+    }
+    .card {
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0.4rem 0.6rem;
+    }
+    .plus,
+    .minus {
+      color: #000 !important;
+      font-weight: 700;
+    }
+    .transfers li {
+      background: none;
+      border: 1px solid var(--border);
+    }
+    .print-list {
+      display: table;
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 9.5pt;
+    }
+    .print-list th,
+    .print-list td {
+      text-align: left;
+      padding: 0.15rem 0.35rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    .print-list th {
+      border-bottom: 1.5px solid #000;
+    }
+    .print-list .num {
+      text-align: right;
+      white-space: nowrap;
+    }
+    .print-list tfoot td {
+      font-weight: 700;
+      border-top: 1.5px solid #000;
+      border-bottom: none;
+    }
+  }</style>

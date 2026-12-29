@@ -2,7 +2,7 @@
   /**
    * Ticket-Ansicht über der ganzen Seite: PDFs (pdf.js, erst beim ersten PDF geladen) und Bilder,
    * Zoom mit zwei Fingern, Doppeltipp oder + und −, wischen zum nächsten Ticket, „Hell“ für
-   * QR-Codes an der Kasse (weißer Hintergrund, Bildschirm bleibt an), Teilen oder Herunterladen.
+   * QR-Codes an der Kasse (weißer Hintergrund, Bildschirm bleibt an), Teilen und Herunterladen.
    * Die Datei kommt über dieselbe geschützte Adresse wie „Ticket öffnen“, offline aus dem Ticket-Cache.
    */
   import { onDestroy, tick, untrack } from "svelte";
@@ -223,24 +223,35 @@
     if (bright && document.visibilityState === "visible") wake(true);
   }
 
-  // ── Teilen oder herunterladen ───────────────────────────────
+  // ── Teilen und herunterladen ────────────────────────────────
   let shareNote = $state<string | null>(null);
+  // Teilen nur, wo das Gerät Dateien teilen kann; sonst gibt es nur „Herunterladen“
+  const canShareFiles =
+    typeof navigator !== "undefined" &&
+    !!navigator.canShare?.({ files: [new File([new Uint8Array(1)], "t.pdf", { type: "application/pdf" })] });
+
+  const current = () => (blob && file ? new File([blob], downloadName(file.filename, file.mime), { type: file.mime }) : null);
+
   async function share() {
-    if (!blob || !file) return;
-    const name = downloadName(file.filename, file.mime);
-    const f = new File([blob], name, { type: file.mime });
+    const f = current();
+    if (!f) return;
     try {
-      if (navigator.canShare?.({ files: [f] })) {
-        await navigator.share({ files: [f], title: title || file.filename });
-        return;
-      }
+      await navigator.share({ files: [f], title: title || f.name });
     } catch (e) {
-      if (e instanceof DOMException && e.name === "AbortError") return;
+      if (!(e instanceof DOMException && e.name === "AbortError")) download();
     }
+  }
+
+  /** aus dem schon geladenen Inhalt, geht also auch offline */
+  function download() {
+    const f = current();
+    if (!f) return;
     const a = document.createElement("a");
     a.href = URL.createObjectURL(f);
-    a.download = name;
+    a.download = f.name;
+    document.body.append(a);
     a.click();
+    a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
     shareNote = "Heruntergeladen.";
     setTimeout(() => (shareNote = null), 3000);
@@ -280,7 +291,10 @@
       {#if files.length > 1}<small>Ticket {index + 1} von {files.length}</small>{:else if title}<small>{file?.filename}</small>{/if}
     </div>
     <button type="button" class="tool" class:on={bright} aria-pressed={bright} onclick={() => (bright = !bright)} title="Weißer Hintergrund, Bildschirm bleibt an">☀️ Hell</button>
-    <button type="button" class="tool" disabled={!blob} onclick={share} title="Teilen oder herunterladen">⤴ Teilen</button>
+    {#if canShareFiles}
+      <button type="button" class="tool" disabled={!blob} onclick={share} title="Mit einer anderen App teilen" aria-label="Teilen"><span aria-hidden="true">⤴</span><span class="tool-label">Teilen</span></button>
+    {/if}
+    <button type="button" class="tool" disabled={!blob} onclick={download} title="Datei auf dem Gerät speichern" aria-label="Herunterladen"><span aria-hidden="true">⬇</span><span class="tool-label">Herunterladen</span></button>
   </header>
 
   <div
@@ -379,9 +393,19 @@
     font-size: 0.8rem;
   }
   .tool {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
     padding: 0 0.6rem;
     font-size: 0.85rem;
     font-weight: 600;
+  }
+  /* schmale Handys: nur die Zeichen, damit der Titel Platz behält */
+  @media (max-width: 480px) {
+    .tool-label {
+      display: none;
+    }
   }
   .tool.on {
     background: #facc15;

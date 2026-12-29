@@ -9,7 +9,7 @@ const ORIGIN = 'https://app.example';
 test('requests are sorted into what the service worker does with them', () => {
     assert.equal(classify('GET', 'navigate', u('/trip/5'), ORIGIN), 'page');
     assert.equal(classify('GET', 'cors', u('/trip/5/__data.json?x-sveltekit-invalidated=01'), ORIGIN), 'data');
-    assert.equal(classify('GET', 'no-cors', u('https://b.tile.openstreetmap.org/12/2177/1420.png'), ORIGIN), 'tile');
+    assert.equal(classify('GET', 'no-cors', u('https://tile.openstreetmap.org/12/2177/1420.png'), ORIGIN), 'tile');
     assert.equal(classify('PATCH', 'cors', u('/api/trips/5/stops/7'), ORIGIN), 'write');
     assert.equal(classify('POST', 'navigate', u('/logout'), ORIGIN), 'write');
     // API reads, polling and the version check always go to the network

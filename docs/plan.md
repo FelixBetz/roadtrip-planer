@@ -52,8 +52,6 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
 - Maut als Ausgabe in die Kosten übernehmen.
 - Warnung bei zu später Ankunft an der Unterkunft; braucht eine Abfahrtszeit je Fahrtag und den spätesten
   Check-in.
-- Kartenkacheln über `tile.openstreetmap.org` laden statt über `a.`/`b.`/`c.` davor, wie OpenStreetMap es
-  empfiehlt.
 - Beim Bearbeiten einer Ausgabe mit ✎ gleich ins Titelfeld springen.
 
 ## Siehe auch

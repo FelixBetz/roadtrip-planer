@@ -117,7 +117,7 @@
     coarse = matchMedia("(pointer: coarse)").matches;
     L = (await import("leaflet")).default;
     map = L.map(mapEl, { doubleClickZoom: false }).setView([46.5, 11], 6);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
       // CORS statt undurchsichtiger Antworten: so kann der Service Worker angesehene Kacheln offline aufheben
       crossOrigin: true,

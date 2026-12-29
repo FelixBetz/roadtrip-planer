@@ -52,6 +52,8 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die EintrÃ
 - 2026-12-27: Die Route fÃ¼hrt bis zur Unterkunft statt in die Ortsmitte.
 - 2026-12-29: Einheitliche, ruhigere Gestaltung auf allen Seiten (gemeinsame Farben, Radien, Schatten); Texte mit
   ausreichendem Kontrast, sichtbarer Fokus bei Tastaturbedienung.
+- 2026-12-29: Kartenkacheln kommen von `tile.openstreetmap.org` statt von `a.`/`b.`/`c.`, wie OpenStreetMap es
+  empfiehlt.
 
 ### Behoben
 

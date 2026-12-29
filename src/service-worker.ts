@@ -103,7 +103,7 @@ async function page(event: FetchEvent, url: URL): Promise<Response> {
 /** Kartenkacheln: nur was angesehen wurde, höchstens MAX_TILES, nach einer Woche neu */
 let tilePuts = 0;
 async function tile(request: Request, url: URL): Promise<Response> {
-    const key = `https://tile.openstreetmap.org${url.pathname}`; // a./b./c. liefern dieselbe Kachel
+    const key = `https://tile.openstreetmap.org${url.pathname}`; // früher über a./b./c., dieselbe Kachel
     const cache = await caches.open(TILES_CACHE);
     const hit = await cache.match(key);
     if (hit && Date.now() - Number(hit.headers.get(CACHED_AT)) < TILE_MAX_AGE_MS) return hit;

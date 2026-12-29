@@ -9,7 +9,10 @@ declare global {
 			user: User | null;
 		}
 		// interface PageData {}
-		// interface PageState {}
+		/** Ticket-Ansicht offen: ein Eintrag im Verlauf, damit „Zurück“ nur sie schließt */
+		interface PageState {
+			ticketView?: true;
+		}
 		// interface Platform {}
 	}
 }

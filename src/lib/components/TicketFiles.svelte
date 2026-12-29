@@ -8,6 +8,7 @@
   import type { Booking, BookingFile } from "$lib/types.js";
   import { checkUpload, uploadError, TICKET_ACCEPT, MAX_FILES_PER_BOOKING } from "$lib/tickets.js";
   import { ticketUrl } from "$lib/pwa.js";
+  import { openTickets } from "$lib/ticketViewer.svelte.js";
 
   interface Props {
     tripId: number;
@@ -100,9 +101,10 @@
   <span class="label">Tickets</span>
   {#if tickets.length}
     <ul>
-      {#each tickets as f (f.id)}
+      {#each tickets as f, i (f.id)}
         <li>
-          <a class="open" href={ticketUrl(tripId, f.id)} target="_blank" rel="noopener">
+          <a class="open" href={ticketUrl(tripId, f.id)}
+            onclick={(e) => { if (e.ctrlKey || e.metaKey) return; e.preventDefault(); openTickets(tripId, tickets, i, booking.title); }}>
             {f.mime === "application/pdf" ? "📄" : "🖼️"} <span class="name">{f.filename}</span> <small>{kb(f.size_bytes)}</small>
           </a>
           <button type="button" class="del" disabled={readonly} aria-label="Ticket {f.filename} löschen" onclick={() => remove(f)}>🗑</button>

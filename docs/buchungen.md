@@ -48,6 +48,9 @@ Der Tag wird wie heute aus Startdatum, Etappen und Ruhetagen berechnet (`plan.ts
 - Beim Öffnen einer Reise legt der Service Worker alle Tickets dieser Reise auf dem Gerät ab (Cache `tickets-v1`,
   beim Abmelden geleert wie die übrigen Reisedaten).
 - In „Heute“ öffnet ein Tipp aufs Ticket die Datei, auch im Flugmodus.
+- Angezeigt wird in einer eigenen Ansicht in der App (`TicketViewer.svelte`), weil Chrome auf Android PDFs nur
+  herunterlädt. PDFs rendert pdf.js (`pdfjs-dist`, Apache-2.0), erst beim ersten PDF geladen; der Worker liegt bei den
+  App-Dateien und ist damit offline da. Die strenge CSP der Ticket-Route bleibt, die Ansicht holt die Datei per fetch.
 
 ## Wo Buchungen auftauchen
 - **Seite „Buchungen“** (Leiste unten, seit 2026-12-29, Felix): anlegen mit Name und Reisetag; der Ort kommt aus dem

@@ -5,6 +5,8 @@
   import { isRunning, localIso, tripRange } from "$lib/today.js";
   import type { BookingFile, Stop, Trip } from "$lib/types.js";
   import { keepTickets } from "$lib/offline.svelte.js";
+  import TicketViewer from "$lib/components/TicketViewer.svelte";
+  import { viewer } from "$lib/ticketViewer.svelte.js";
 
   let { children } = $props();
 
@@ -28,3 +30,8 @@
 {@render children()}
 
 <TripNav tripId={Number(page.params.id)} pathname={page.url.pathname} {running} />
+
+<!-- Ticket-Ansicht: offen, solange ihr Eintrag im Verlauf aktiv ist („Zurück“ schließt sie) -->
+{#if page.state.ticketView && viewer.files.length}
+  <TicketViewer tripId={viewer.tripId} files={viewer.files} bind:index={viewer.index} title={viewer.title} onClose={() => history.back()} />
+{/if}

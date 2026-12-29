@@ -5,6 +5,7 @@
    */
   import type { Booking, BookingFile, Stop } from "$lib/types.js";
   import { ticketUrl } from "$lib/pwa.js";
+  import { openTickets } from "$lib/ticketViewer.svelte.js";
   import { BOOKING_KIND_ICON, BOOKING_STATUS_LABEL, shiftedBookings, shortDate } from "$lib/bookings.js";
   import { navUrl } from "$lib/gmaps.js";
   import { fmtEuro } from "$lib/tolls.js";
@@ -71,7 +72,8 @@
         {#if nav || b.url || ticketsOf(b.id).length}
           <div class="links no-print">
             {#each ticketsOf(b.id) as f, i (f.id)}
-              <a class="ticket-btn" class:big href={ticketUrl(tripId, f.id)} target="_blank" rel="noopener" title={f.filename}>
+              <a class="ticket-btn" class:big href={ticketUrl(tripId, f.id)} title={f.filename}
+                onclick={(e) => { if (e.ctrlKey || e.metaKey) return; e.preventDefault(); openTickets(tripId, ticketsOf(b.id), i, b.title); }}>
                 🎟 Ticket öffnen{#if ticketsOf(b.id).length > 1} {i + 1}{/if}
               </a>
             {/each}

@@ -60,6 +60,9 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 - 2026-12-29: Tickets an Buchungen (PDF, JPG, PNG bis 10 MB, privat bei Vercel Blob): hochladen oder am Handy
   fotografieren, in der Tagesübersicht und in „Heute“ mit „Ticket öffnen“, auch offline. Ein täglicher
   Aufräumlauf löscht Dateien ohne Buchung nach 24 Stunden.
+- 2026-12-29: Tickets öffnen sich in der App statt als Download, auch auf Android und offline: PDFs (pdf.js) und
+  Bilder, Zoom mit zwei Fingern, Doppeltipp oder + und −, wischen zum nächsten Ticket, „Hell“ für QR-Codes an der
+  Kasse (weißer Hintergrund, Bildschirm bleibt an), Teilen oder Herunterladen. „Zurück“ schließt die Ansicht.
 - 2026-12-29: Parken und ZTL bei der Unterkunft: Art des Parkplatzes, Kosten pro Nacht, eigene Parkadresse (Route und
   „Navigieren“ führen dann dorthin) und Notiz; ZTL-Hinweis für Etappenziele in Italien, „Kennzeichen noch nicht
   gemeldet“ unter „Was fehlt noch?“. Braucht neue Spalten (`npm run setup-db`).

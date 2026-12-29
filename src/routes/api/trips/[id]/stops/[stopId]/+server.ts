@@ -1,7 +1,7 @@
 import { json, error } from '@sveltejs/kit';
 import { updateStop, type StopUpdate } from '$lib/db.js';
 import { requireTrip } from '$lib/server/trip.js';
-import { url, time, price, lodgingCoord } from '$lib/lodging.js';
+import { url, time, price, lodgingCoord, parkingKind } from '$lib/lodging.js';
 import type { StopKind } from '$lib/types.js';
 import type { RequestHandler } from './$types.js';
 
@@ -32,6 +32,17 @@ export const PATCH: RequestHandler = async ({ locals, params, request }) => {
         data.lodging_lat = c?.lat ?? null;
         data.lodging_lon = c?.lon ?? null;
     }
+    if (body.parking_kind !== undefined) data.parking_kind = parkingKind(body.parking_kind);
+    if (body.parking_price !== undefined) data.parking_price = price(body.parking_price);
+    if (typeof body.parking_address === 'string') data.parking_address = body.parking_address.slice(0, 500);
+    if (typeof body.parking_notes === 'string') data.parking_notes = body.parking_notes.slice(0, 1000);
+    if ('parking_lat' in body) {
+        const c = lodgingCoord(body.parking_lat, body.parking_lon);
+        data.parking_lat = c?.lat ?? null;
+        data.parking_lon = c?.lon ?? null;
+    }
+    if (typeof body.lodging_ztl === 'boolean') data.lodging_ztl = body.lodging_ztl;
+    if (typeof body.lodging_ztl_reported === 'boolean') data.lodging_ztl_reported = body.lodging_ztl_reported;
     if (body.rest_days !== undefined) data.rest_days = Math.min(30, Math.max(0, Math.round(Number(body.rest_days)) || 0));
     if (body.visit_minutes !== undefined) data.visit_minutes = Math.min(1440, Math.max(0, Math.round(Number(body.visit_minutes)) || 0));
 

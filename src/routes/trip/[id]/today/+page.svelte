@@ -4,7 +4,7 @@
   import type { PageData } from "./$types.js";
   import { buildPlan, fmtKm, fmtDuration, fmtDate, type PlanDay } from "$lib/plan.js";
   import { googleMapsUrl, lodgingNavUrl } from "$lib/gmaps.js";
-  import { addressUrl, nights } from "$lib/lodging.js";
+  import { addressUrl, nights, parkingText } from "$lib/lodging.js";
   import { localIso, todayInPlan, tripRange, addDays } from "$lib/today.js";
   import { fmtEuro } from "$lib/tolls.js";
   import type { Stop } from "$lib/types.js";
@@ -104,7 +104,7 @@
       <section class="card">
         <h2>🛏️ {stay.lodging_name || `Unterkunft in ${stay.name}`}</h2>
         {#if lodgingNavUrl(stay)}
-          <a class="btn big nav" href={lodgingNavUrl(stay)} target="_blank" rel="noopener">🚘 Navigieren</a>
+          <a class="btn big nav" href={lodgingNavUrl(stay)} target="_blank" rel="noopener">🚘 {stay.parking_address || stay.parking_lat !== null ? "Zum Parkplatz navigieren" : "Navigieren"}</a>
         {/if}
         <dl class="facts">
           {#if stay.lodging_address}
@@ -120,6 +120,7 @@
             <dt>Preis</dt><dd>{fmtEuro(stay.lodging_price, true)}{#if n > 1} für {n} Nächte{/if}</dd>
           {/if}
         </dl>
+        {#if parkingText(stay)}<p style="white-space: pre-line">🅿️ {parkingText(stay)}</p>{/if}
         <div class="row">
           {#if stay.lodging_phone}<a class="btn ghost" href={phoneHref(stay.lodging_phone)}>📞 Anrufen</a>{/if}
           {#if stay.lodging_url}<a class="btn ghost" href={stay.lodging_url} target="_blank" rel="noopener">Buchung öffnen ↗</a>{/if}

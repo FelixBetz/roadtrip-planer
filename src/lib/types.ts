@@ -60,7 +60,18 @@ export interface Stop {
     lodging_phone: string;
     lodging_lat: number | null;  // Unterkunft aus der Adresssuche; null = Route endet in der Ortsmitte
     lodging_lon: number | null;
+    parking_kind: ParkingKind;
+    parking_price: number;       // € pro Nacht, 0 = unbekannt oder kostenlos
+    parking_address: string;     // eigener Parkplatz, z.B. Garage vor der ZTL
+    parking_lat: number | null;  // gesetzt: Route und „Navigieren“ führen zum Parkplatz statt zur Unterkunft
+    parking_lon: number | null;
+    parking_notes: string;
+    lodging_ztl: boolean;          // Unterkunft liegt in einer Zone mit Zufahrtsverbot (ZTL)
+    lodging_ztl_reported: boolean; // Kennzeichen ans Hotel gemeldet
 }
+
+/** '' = unbekannt */
+export type ParkingKind = '' | 'hotel' | 'public' | 'none';
 
 export type NewStop = Omit<Stop, 'id' | 'trip_id' | 'position'>;
 

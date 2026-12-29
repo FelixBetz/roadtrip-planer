@@ -37,3 +37,13 @@ test('navigation to a booking: own address, else its coordinates, else nothing',
     assert.equal(new URL(navUrl('', 43.77, 11.25)!).searchParams.get('destination'), '43.770000,11.250000');
     assert.equal(navUrl(' ', null, null), null);
 });
+
+test('with a parking place, navigation goes to the parking, by address or coordinates', () => {
+    const lodging = { lodging_lat: 46.51, lodging_lon: 11.33, lodging_address: 'Laurinstraße 4, Bozen' };
+    const byAddress = new URL(lodgingNavUrl(stop(2, 46.5, 11.35, { ...lodging, parking_address: 'Garage Mayr, Bozen', parking_lat: 46.49, parking_lon: 11.36 }))!);
+    assert.equal(byAddress.searchParams.get('destination'), 'Garage Mayr, Bozen');
+    const byCoords = new URL(lodgingNavUrl(stop(2, 46.5, 11.35, { ...lodging, parking_address: '', parking_lat: 46.49, parking_lon: 11.36 }))!);
+    assert.equal(byCoords.searchParams.get('destination'), '46.490000,11.360000');
+    const noParking = new URL(lodgingNavUrl(stop(2, 46.5, 11.35, { ...lodging, parking_address: '', parking_lat: null, parking_lon: null }))!);
+    assert.equal(noParking.searchParams.get('destination'), 'Laurinstraße 4, Bozen');
+});

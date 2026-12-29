@@ -9,6 +9,7 @@
   import { SESSION_COLORS } from "$lib/colors.js";
   import { estimateTolls, tollsForLegs, fmtEuro } from "$lib/tolls.js";
   import { lodgingNavUrl } from "$lib/gmaps.js";
+  import LodgingParking from "$lib/components/LodgingParking.svelte";
   import TripMap from "$lib/components/TripMap.svelte";
   import RouteStrip from "$lib/components/RouteStrip.svelte";
   import GapsCard from "$lib/components/GapsCard.svelte";
@@ -152,6 +153,14 @@
       lodging_phone: s.lodging_phone ?? "",
       lodging_lat: s.lodging_lat ?? null,
       lodging_lon: s.lodging_lon ?? null,
+      parking_kind: s.parking_kind ?? "",
+      parking_price: s.parking_price ?? 0,
+      parking_address: s.parking_address ?? "",
+      parking_lat: s.parking_lat ?? null,
+      parking_lon: s.parking_lon ?? null,
+      parking_notes: s.parking_notes ?? "",
+      lodging_ztl: s.lodging_ztl ?? false,
+      lodging_ztl_reported: s.lodging_ztl_reported ?? false,
     };
   }
 
@@ -1027,6 +1036,7 @@
                         <input type="tel" value={s.lodging_phone} onchange={(e) => patchStop(s, { lodging_phone: e.currentTarget.value })} />
                       </label>
                     </div>
+                    <LodgingParking stop={s} onPatch={(f) => patchStop(s, f)} onRouteChange={reloadState} />
                   {/if}
                   {#if s.kind === "stage" && !isLast}
                     <label>

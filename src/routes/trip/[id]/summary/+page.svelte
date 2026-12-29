@@ -6,7 +6,7 @@
   import { estimateTolls, tollsForLegs, fmtEuro, COUNTRY_NAME, TOLL_RULES, TOLL_SOURCES } from "$lib/tolls.js";
   import RouteStrip from "$lib/components/RouteStrip.svelte";
   import { googleMapsUrl, adacUrl, lodgingNavUrl } from "$lib/gmaps.js";
-  import { nights, addressUrl } from "$lib/lodging.js";
+  import { nights, addressUrl, parkingText } from "$lib/lodging.js";
   import type { Stop } from "$lib/types.js";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
@@ -289,6 +289,7 @@
                     {#if day.to.lodging_phone}<a class="contact" href="tel:{day.to.lodging_phone.replace(/[^\d+]/g, '')}">📞 {day.to.lodging_phone}</a>{/if}
                     {#if day.to.lodging_url}<a class="no-print" href={day.to.lodging_url} target="_blank" rel="noopener">Buchung öffnen ↗</a>{/if}
                   </span>
+                  {#if parkingText(day.to)}<span class="item-meta" style="white-space: pre-line">🅿️ {parkingText(day.to)}</span>{/if}
                 </li>
               {/if}
               {#if day.to.notes}

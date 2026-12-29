@@ -124,3 +124,11 @@ test('a late booking without end does not run past midnight', () => {
     const [e] = events(buildIcs(trip, stops, route, NOW, [booking(1, { start_time: '23:30' })])!).filter((x) => x.UID.includes('booking'));
     assert.equal(e.DTEND, '20260506T235900');
 });
+
+test('parking and ZTL state are in the day and check-in descriptions', () => {
+    const { trip, stops, route } = testTrip();
+    stops[1] = { ...stops[1], parking_kind: 'public', parking_price: 18, lodging_ztl: true };
+    const ev = events(buildIcs(trip, stops, route, NOW)!);
+    assert.match(ev[0].DESCRIPTION, /Parken: öffentlich in der Nähe\\, 18 €\/Nacht\\nZTL: Kennzeichen noch nicht ans Hotel gemeldet/);
+    assert.match(ev[1].DESCRIPTION, /Parken: öffentlich/);
+});

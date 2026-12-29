@@ -8,7 +8,7 @@ import type { Stop } from './types.js';
 /** Ab dieser reinen Fahrzeit gilt ein Tag als sehr lang (8 h) */
 export const LONG_DAY_SECONDS = 8 * 3600;
 
-export type GapKind = 'no-lodging' | 'no-coords' | 'no-price' | 'long-day' | 'booking' | 'booking-shifted';
+export type GapKind = 'no-lodging' | 'no-coords' | 'no-price' | 'ztl-plate' | 'long-day' | 'booking' | 'booking-shifted';
 
 export interface Gap {
     key: string;
@@ -39,6 +39,9 @@ export function findGaps(stops: Stop[], plan: TripPlan): Gap[] {
                 }
                 if (!s.lodging_price) {
                     add({ key: `no-price:${s.id}`, kind: 'no-price', stopId: s.id, text: `Kein Preis für die Unterkunft in ${s.name}` });
+                }
+                if (s.lodging_ztl && !s.lodging_ztl_reported) {
+                    add({ key: `ztl-plate:${s.id}`, kind: 'ztl-plate', stopId: s.id, text: `Kennzeichen noch nicht ans Hotel in ${s.name} gemeldet (ZTL)` });
                 }
             }
         }

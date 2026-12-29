@@ -8,6 +8,7 @@
  * Die UIDs hängen nur an Reise, Ort und Art des Termins: ein erneuter Import aktualisiert statt zu verdoppeln.
  */
 import { buildPlan, fmtDuration, fmtKm, type DriveDay, type PlanDay } from './plan.js';
+import { parkingText } from './lodging.js';
 import type { Booking, RouteData, Stop, Trip } from './types.js';
 import { bookingDate } from './bookings.js';
 
@@ -49,7 +50,7 @@ function timed(uid: string, date: Date, time: string, summary: string, at: Stop)
     const [h, m] = time.split(':').map(Number);
     const end = h * 60 + m + 30;
     const t = (min: number) => `${ymd(date)}T${pad(Math.floor(min / 60))}${pad(min % 60)}00`;
-    const description = [at.lodging_booking_ref && `Buchungsnummer: ${at.lodging_booking_ref}`, at.lodging_phone && `Telefon: ${at.lodging_phone}`]
+    const description = [at.lodging_booking_ref && `Buchungsnummer: ${at.lodging_booking_ref}`, at.lodging_phone && `Telefon: ${at.lodging_phone}`, parkingText(at)]
         .filter(Boolean).join('\n');
     return { uid, summary, start: t(h * 60 + m), end: t(Math.min(end, 23 * 60 + 59)), allDay: false, location: location(at), description };
 }
@@ -61,7 +62,7 @@ function driveDescription(d: DriveDay): string {
     });
     const to = d.to;
     const lodging = to.lodging_name ? `Unterkunft: ${[to.lodging_name, to.lodging_address].filter(Boolean).join(', ')}` : '';
-    return [...pois, lodging, to.notes].filter(Boolean).join('\n');
+    return [...pois, lodging, parkingText(to), to.notes].filter(Boolean).join('\n');
 }
 
 function eventsOf(trip: Trip, days: PlanDay[]): Event[] {

@@ -13,6 +13,8 @@ function stop(name: string, kind: StopKind = 'stage', extra: Partial<Stop> = {})
         rest_days: 0, rest_notes: '', visit_minutes: 0,
         lodging_name: '', lodging_address: '', lodging_url: '', lodging_checkin: '', lodging_checkout: '',
         lodging_price: 0, lodging_booking_ref: '', lodging_phone: '', lodging_lat: null, lodging_lon: null,
+        parking_kind: '', parking_price: 0, parking_address: '', parking_lat: null, parking_lon: null, parking_notes: '',
+        lodging_ztl: false, lodging_ztl_reported: false,
         ...extra,
     };
 }
@@ -52,4 +54,12 @@ test('each gap has its own stable key, so it can be hidden', () => {
     const keys = findGaps(stops, buildPlan(stops, null, '')).map((g) => g.key);
     assert.equal(new Set(keys).size, keys.length);
     assert.deepEqual(keys, findGaps(stops, buildPlan(stops, null, '')).map((g) => g.key));
+});
+
+test('a lodging in a ZTL needs the number plate reported to the hotel', () => {
+    const stops = [stop('Ulm'), stop('Florenz', 'stage', { ...full, lodging_ztl: true }), stop('Rom', 'stage', { ...full, lodging_ztl: true, lodging_ztl_reported: true }), stop('Ulm')];
+    const gaps = findGaps(stops, buildPlan(stops, null, ''));
+    assert.deepEqual(gaps.map((g) => [g.kind, g.stopId]), [['ztl-plate', stops[1].id]]);
+    assert.equal(gaps[0].key, `ztl-plate:${stops[1].id}`);
+    assert.match(gaps[0].text, /Kennzeichen.*Florenz/);
 });

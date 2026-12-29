@@ -1,4 +1,5 @@
 /** Eingaben für die Unterkunftsfelder prüfen (Server) und anzeigen (Client). */
+import type { ParkingKind, Stop } from './types.js';
 
 /** Nur http(s)-Links, sonst leer. Ohne Schema wird https:// ergänzt. */
 export function url(v: unknown): string {
@@ -35,12 +36,42 @@ export function lodgingCoord(lat: unknown, lon: unknown): LatLon | null {
 }
 
 /**
- * Punkt, den die Route für einen Ort ansteuert: bei einem Etappenziel mit Unterkunftskoordinaten
- * die Unterkunft (Ankunft und Abfahrt am nächsten Tag), sonst der Ort selbst.
+ * Punkt, den die Route für einen Ort ansteuert: bei einem Etappenziel der eigene Parkplatz, sonst die
+ * Unterkunft (Ankunft und Abfahrt am nächsten Tag), wenn sie Koordinaten haben; sonst der Ort selbst.
  */
-export function routePoint(s: { kind: string; lat: number; lon: number; lodging_lat?: number | null; lodging_lon?: number | null }): LatLon {
-    const c = s.kind === 'stage' ? lodgingCoord(s.lodging_lat, s.lodging_lon) : null;
+export function routePoint(s: {
+    kind: string; lat: number; lon: number;
+    lodging_lat?: number | null; lodging_lon?: number | null; parking_lat?: number | null; parking_lon?: number | null;
+}): LatLon {
+    const c = s.kind === 'stage' ? (lodgingCoord(s.parking_lat, s.parking_lon) ?? lodgingCoord(s.lodging_lat, s.lodging_lon)) : null;
     return c ?? { lat: s.lat, lon: s.lon };
+}
+
+export const PARKING_LABEL: Record<ParkingKind, string> = {
+    '': 'unbekannt',
+    hotel: 'am Hotel',
+    public: 'öffentlich in der Nähe',
+    none: 'kein Parkplatz',
+};
+
+export function parkingKind(v: unknown): ParkingKind {
+    return v === 'hotel' || v === 'public' || v === 'none' ? v : '';
+}
+
+type ParkingInfo = Pick<Stop, 'parking_kind' | 'parking_price' | 'parking_address' | 'parking_notes' | 'lodging_ztl' | 'lodging_ztl_reported'>;
+
+/** Kurzer Text für Tagesübersicht, „Heute“ und Kalender; leer, wenn nichts eingetragen ist */
+export function parkingText(s: ParkingInfo): string {
+    const euro = (n: number) => `${n.toLocaleString('de-DE', { maximumFractionDigits: 2, minimumFractionDigits: Number.isInteger(n) ? 0 : 2 })} €/Nacht`;
+    const parts = [
+        s.parking_kind ? PARKING_LABEL[s.parking_kind] : '',
+        s.parking_price ? euro(s.parking_price) : '',
+        s.parking_address.trim(),
+    ].filter(Boolean);
+    const notes = s.parking_notes.trim();
+    const parking = parts.length || notes ? `Parken: ${parts.join(', ') || 'Notiz'}${notes ? ` (${notes})` : ''}` : '';
+    const ztl = s.lodging_ztl ? `ZTL: Kennzeichen ${s.lodging_ztl_reported ? 'ans Hotel gemeldet' : 'noch nicht ans Hotel gemeldet'}` : '';
+    return [parking, ztl].filter(Boolean).join('\n');
 }
 
 /** Luftlinie in km */

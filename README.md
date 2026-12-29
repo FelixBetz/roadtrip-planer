@@ -44,6 +44,10 @@ SvelteKit 5 + TypeScript, Leaflet/OpenStreetMap, Neon Postgres, Hosting auf Verc
 - **„Heute“ während der Reise** (`/trip/<id>/today`): der heutige Tag mit Unterkunft, „Navigieren“ und
   „Ausgabe eintragen“, dazu ein Ausblick auf morgen. Läuft eine Reise (Datum des Geräts), öffnet die App beim
   Start einmal je Sitzung dort; „Meine Reisen“ bleibt über den Link oben erreichbar.
+- **Parken und ZTL** je Unterkunft: Parkplatz (am Hotel, öffentlich, keiner), Kosten pro Nacht, eigene
+  Parkadresse mit Adresssuche und Notiz. Hat der Parkplatz Koordinaten, enden Route und „Navigieren“ dort statt an
+  der Unterkunft. In Italien erklärt ein Hinweis die ZTL (Zufahrtsverbot in Altstädten); „liegt in einer ZTL“ ohne
+  „Kennzeichen gemeldet“ steht unter „Was fehlt noch?“. Parken steht auch in Tagesübersicht, „Heute“ und Kalender.
 - **Unterkünfte in die Kosten übernehmen**: Unterkünfte mit Preis erscheinen auf der Kosten-Seite als
   Vorschlag; „Übernehmen“ füllt das Formular vor. Jede Unterkunft lässt sich nur einmal übernehmen
   (feste ID je Ort), ändert sich der Preis später, zeigt die Ausgabe den neuen Preis als Hinweis.

@@ -3,7 +3,7 @@
  * Wegpunkte für Etappen- und Zwischenziele (Etappenziel mit Unterkunft: an der Unterkunft).
  */
 import { buildPlan, type DriveDay } from './plan.js';
-import { routePoint } from './lodging.js';
+import { routePoint, parkingText } from './lodging.js';
 import type { RouteData, Stop, Trip } from './types.js';
 
 export function xmlEscape(s: string): string {
@@ -15,7 +15,7 @@ const coord = (lat: number, lon: number) => `lat="${lat.toFixed(6)}" lon="${lon.
 function wpt(s: Stop): string {
     const p = routePoint(s);
     const lodging = [s.lodging_name, s.lodging_address].filter(Boolean).join(', ');
-    const desc = [lodging, s.notes].filter(Boolean).join('\n');
+    const desc = [lodging, s.kind === 'stage' ? parkingText(s) : '', s.notes].filter(Boolean).join('\n');
     return `<wpt ${coord(p.lat, p.lon)}><name>${xmlEscape(s.name)}</name>${desc ? `<desc>${xmlEscape(desc)}</desc>` : ''}</wpt>`;
 }
 

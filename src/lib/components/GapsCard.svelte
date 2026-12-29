@@ -32,7 +32,7 @@
   const all = $derived(stops.length > 1 ? [...findGaps(stops, plan), ...bookingGaps(bookings, stops, startDate)] : []);
   const shown = $derived(all.filter((g) => !hidden.has(g.key)));
   const hiddenCount = $derived(all.length - shown.length);
-  const ICON = { "no-lodging": "🛏️", "no-coords": "📍", "no-price": "💶", "long-day": "⏱️", booking: "🎫", "booking-shifted": "📅" } as const;
+  const ICON = { "no-lodging": "🛏️", "no-coords": "📍", "no-price": "💶", "ztl-plate": "🚫", "long-day": "⏱️", booking: "🎫", "booking-shifted": "📅" } as const;
 </script>
 
 {#if all.length}

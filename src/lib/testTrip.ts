@@ -7,6 +7,8 @@ export function stop(id: number, name: string, kind: StopKind, lat: number, lon:
         rest_days: 0, rest_notes: '', visit_minutes: 0,
         lodging_name: '', lodging_address: '', lodging_url: '', lodging_checkin: '', lodging_checkout: '',
         lodging_price: 0, lodging_booking_ref: '', lodging_phone: '', lodging_lat: null, lodging_lon: null,
+        parking_kind: '', parking_price: 0, parking_address: '', parking_lat: null, parking_lon: null, parking_notes: '',
+        lodging_ztl: false, lodging_ztl_reported: false,
         ...extra,
     };
 }

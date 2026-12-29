@@ -1,7 +1,7 @@
 import { json, error } from '@sveltejs/kit';
 import { replaceStops, getTrip, getAllStops, VersionConflictError } from '$lib/db.js';
 import { requireTrip, ensureRoute, loadTripState } from '$lib/server/trip.js';
-import { url, time, price, lodgingCoord } from '$lib/lodging.js';
+import { url, time, price, lodgingCoord, parkingKind } from '$lib/lodging.js';
 import type { StopInput, StopKind } from '$lib/types.js';
 import type { RequestHandler } from './$types.js';
 
@@ -59,6 +59,14 @@ export const PUT: RequestHandler = async ({ locals, params, request }) => {
             lodging_phone: str(s.lodging_phone, 50),
             lodging_lat: lodgingCoord(s.lodging_lat, s.lodging_lon)?.lat ?? null,
             lodging_lon: lodgingCoord(s.lodging_lat, s.lodging_lon)?.lon ?? null,
+            parking_kind: parkingKind(s.parking_kind),
+            parking_price: price(s.parking_price),
+            parking_address: str(s.parking_address, 500),
+            parking_lat: lodgingCoord(s.parking_lat, s.parking_lon)?.lat ?? null,
+            parking_lon: lodgingCoord(s.parking_lat, s.parking_lon)?.lon ?? null,
+            parking_notes: str(s.parking_notes, 1000),
+            lodging_ztl: s.lodging_ztl === true,
+            lodging_ztl_reported: s.lodging_ztl_reported === true,
         };
     });
 

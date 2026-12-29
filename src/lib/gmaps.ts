@@ -45,6 +45,8 @@ export function googleMapsUrl(stops: Stop[]): string {
  * Ziel ist die Adresse, weil Google damit die Hausnummer meist genauer trifft; sonst die Koordinaten.
  */
 export function lodgingNavUrl(s: Stop): string | null {
+    // Mit eigenem Parkplatz (z.B. vor der ZTL) dorthin, sonst zur Unterkunft
+    if (s.parking_address?.trim() || lodgingCoord(s.parking_lat, s.parking_lon)) return navUrl(s.parking_address, s.parking_lat, s.parking_lon);
     return navUrl(s.lodging_address, s.lodging_lat, s.lodging_lon);
 }
 

@@ -224,11 +224,15 @@ export async function replaceStops(tripId: number, baseVersion: number, stops: S
                 : sql`
                     INSERT INTO trip_stops (id, trip_id, position, kind, name, lat, lon, notes, rest_days, rest_notes, visit_minutes,
                                             lodging_name, lodging_address, lodging_url, lodging_checkin, lodging_checkout,
-                                            lodging_price, lodging_booking_ref, lodging_phone, lodging_lat, lodging_lon)
+                                            lodging_price, lodging_booking_ref, lodging_phone, lodging_lat, lodging_lon,
+                                            parking_kind, parking_price, parking_address, parking_lat, parking_lon, parking_notes,
+                                            lodging_ztl, lodging_ztl_reported)
                     VALUES (COALESCE(${newId(s)}::INTEGER, nextval(pg_get_serial_sequence('trip_stops', 'id'))), ${tripId}, ${i + 1}, ${s.kind}, ${s.name}, ${s.lat}, ${s.lon}, ${s.notes},
                             ${s.rest_days}, ${s.rest_notes}, ${s.visit_minutes}, ${s.lodging_name}, ${s.lodging_address},
                             ${s.lodging_url}, ${s.lodging_checkin}, ${s.lodging_checkout}, ${s.lodging_price},
-                            ${s.lodging_booking_ref}, ${s.lodging_phone}, ${s.lodging_lat}, ${s.lodging_lon})
+                            ${s.lodging_booking_ref}, ${s.lodging_phone}, ${s.lodging_lat}, ${s.lodging_lon},
+                            ${s.parking_kind}, ${s.parking_price}, ${s.parking_address}, ${s.parking_lat}, ${s.parking_lon}, ${s.parking_notes},
+                            ${s.lodging_ztl}, ${s.lodging_ztl_reported})
                 `),
         ]);
     } catch (e) {
@@ -240,7 +244,9 @@ export async function replaceStops(tripId: number, baseVersion: number, stops: S
 export type StopUpdate = Partial<Pick<Stop, 'name' | 'notes' | 'kind' | 'rest_days' | 'rest_notes' | 'visit_minutes' | LodgingField>>;
 
 export type LodgingField = 'lodging_name' | 'lodging_address' | 'lodging_url' | 'lodging_checkin' | 'lodging_checkout'
-    | 'lodging_price' | 'lodging_booking_ref' | 'lodging_phone' | 'lodging_lat' | 'lodging_lon';
+    | 'lodging_price' | 'lodging_booking_ref' | 'lodging_phone' | 'lodging_lat' | 'lodging_lon'
+    | 'parking_kind' | 'parking_price' | 'parking_address' | 'parking_lat' | 'parking_lon' | 'parking_notes'
+    | 'lodging_ztl' | 'lodging_ztl_reported';
 
 /** Zahlen aus der DB sicher als number liefern */
 function normalizeStop(s: Stop): Stop {
@@ -248,6 +254,7 @@ function normalizeStop(s: Stop): Stop {
     return {
         ...s, lat: Number(s.lat), lon: Number(s.lon), lodging_price: Number(s.lodging_price) || 0,
         lodging_lat: num(s.lodging_lat), lodging_lon: num(s.lodging_lon),
+        parking_price: Number(s.parking_price) || 0, parking_lat: num(s.parking_lat), parking_lon: num(s.parking_lon),
     };
 }
 
@@ -255,10 +262,13 @@ function normalizeStop(s: Stop): Stop {
  * Ändert nur die übergebenen Felder eines Orts. null = Ort gibt es nicht (mehr).
  * Die Unterkunftskoordinaten werden gesetzt, sobald lodging_lat übergeben ist, auch auf null.
  * Ohne sie bleiben sie, außer die Adresse ändert sich wirklich: dann gehören sie nicht mehr dazu.
+ * Für den Parkplatz (parking_address, parking_lat/lon) gilt dasselbe.
  */
 export async function updateStop(tripId: number, id: number, data: StopUpdate, userId: number): Promise<Stop | null> {
     const setCoords = 'lodging_lat' in data;
     const newAddress = data.lodging_address ?? null;
+    const setParkingCoords = 'parking_lat' in data;
+    const newParkingAddress = data.parking_address ?? null;
     const [rows] = await sql.transaction([
         sql`
             UPDATE trip_stops
@@ -281,7 +291,19 @@ export async function updateStop(tripId: number, id: number, data: StopUpdate, u
                                    ELSE lodging_lat END,
                 lodging_lon = CASE WHEN ${setCoords} THEN ${data.lodging_lon ?? null}::DOUBLE PRECISION
                                    WHEN ${newAddress}::TEXT IS NOT NULL AND ${newAddress}::TEXT <> lodging_address THEN NULL
-                                   ELSE lodging_lon END
+                                   ELSE lodging_lon END,
+                parking_kind    = COALESCE(${data.parking_kind ?? null}, parking_kind),
+                parking_price   = COALESCE(${data.parking_price ?? null}::DOUBLE PRECISION, parking_price),
+                parking_address = COALESCE(${data.parking_address ?? null}, parking_address),
+                parking_notes   = COALESCE(${data.parking_notes ?? null}, parking_notes),
+                parking_lat = CASE WHEN ${setParkingCoords} THEN ${data.parking_lat ?? null}::DOUBLE PRECISION
+                                   WHEN ${newParkingAddress}::TEXT IS NOT NULL AND ${newParkingAddress}::TEXT <> parking_address THEN NULL
+                                   ELSE parking_lat END,
+                parking_lon = CASE WHEN ${setParkingCoords} THEN ${data.parking_lon ?? null}::DOUBLE PRECISION
+                                   WHEN ${newParkingAddress}::TEXT IS NOT NULL AND ${newParkingAddress}::TEXT <> parking_address THEN NULL
+                                   ELSE parking_lon END,
+                lodging_ztl          = COALESCE(${data.lodging_ztl ?? null}::BOOLEAN, lodging_ztl),
+                lodging_ztl_reported = COALESCE(${data.lodging_ztl_reported ?? null}::BOOLEAN, lodging_ztl_reported)
             WHERE id = ${id} AND trip_id = ${tripId}
             RETURNING *
         `,

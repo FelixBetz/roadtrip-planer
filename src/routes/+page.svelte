@@ -7,10 +7,14 @@
   import { localIso, runningTripId } from "$lib/today.js";
   import { applyTheme, nextTheme, saveTheme, themeLabel, type Theme } from "$lib/theme.js";
   import Logo from "$lib/components/Logo.svelte";
+  import EditSheet from "$lib/components/EditSheet.svelte";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
+  /** Popup „Neue Reise“ */
   let showCreate = $state(false);
+  let newName = $state("");
+  let newDesc = $state("");
   let creating = $state(false);
 
   let theme = $state<Theme>("auto");
@@ -75,45 +79,9 @@
   <section class="tours-section">
     <div class="tours-header">
       <h2>Meine Reisen</h2>
-      <button class="create-btn" onclick={() => (showCreate = !showCreate)}>
-        {showCreate ? "✕ Abbrechen" : "+ Neue Reise"}
-      </button>
+      <button class="create-btn" onclick={() => (showCreate = true)}>+ Neue Reise</button>
     </div>
 
-    {#if showCreate}
-      <form
-        method="POST"
-        action="?/create"
-        use:enhance={() => {
-          creating = true;
-          return async ({ update }) => {
-            creating = false;
-            await update();
-          };
-        }}
-        class="create-form"
-      >
-        {#if form?.createError}
-          <p class="error">{form.createError}</p>
-        {/if}
-        <input
-          name="name"
-          type="text"
-          placeholder="Name der Reise, z.B. Ulm – Rom"
-          required
-          maxlength="100"
-        />
-        <input
-          name="description"
-          type="text"
-          placeholder="Beschreibung (optional)"
-          maxlength="300"
-        />
-        <button type="submit" disabled={creating}>
-          {creating ? "Erstelle…" : "Reise anlegen"}
-        </button>
-      </form>
-    {/if}
 
     {#if data.trips.length === 0}
       <div class="empty">
@@ -182,6 +150,53 @@
     {/if}
   </section>
 </div>
+
+
+{#if showCreate}
+  <EditSheet title="➕ Neue Reise" dirty={!!(newName.trim() || newDesc.trim())} onClose={() => (showCreate = false)} footer={createFooter}>
+    <form
+      method="POST"
+      action="?/create"
+      use:enhance={() => {
+        creating = true;
+        return async ({ result, update }) => {
+          creating = false;
+          // zur neuen Reise; der Eintrag des Popups im Verlauf wird dabei ersetzt
+          if (result.type === "redirect") return goto(result.location, { replaceState: true });
+          await update();
+        };
+      }}
+      id="create-trip"
+      class="create-form"
+    >
+      {#if form?.createError}
+        <p class="error">{form.createError}</p>
+      {/if}
+      <input
+        name="name"
+        type="text"
+        bind:value={newName}
+        placeholder="Name der Reise, z.B. Ulm – Rom"
+        required
+        maxlength="100"
+      />
+      <input
+        name="description"
+        type="text"
+        bind:value={newDesc}
+        placeholder="Beschreibung (optional)"
+        maxlength="300"
+      />
+    </form>
+  </EditSheet>
+{/if}
+
+{#snippet createFooter(close: () => void)}
+  <button type="button" class="foot-btn cancel" onclick={close}>Abbrechen</button>
+  <button type="submit" form="create-trip" class="foot-btn primary" disabled={creating || !newName.trim()}>
+    {creating ? "Erstelle…" : "Anlegen"}
+  </button>
+{/snippet}
 
 <style>
   :global(*, *::before, *::after) {
@@ -275,32 +290,43 @@
     background: var(--accent);
   }
 
+  /* im Popup „Neue Reise“ */
   .create-form {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-bottom: 1.25rem;
-    padding: 1rem;
-    background: var(--surface-2);
-    border-radius: var(--radius);
+    flex-direction: column;
+    gap: 0.6rem;
   }
   .create-form input {
-    flex: 1 1 200px;
+    width: 100%;
+    min-height: 44px;
     padding: 0.55rem 0.8rem;
     border: 1px solid var(--border-strong);
-    border-radius: var(--radius);
-    font-size: 1rem;
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;
+    box-sizing: border-box;
   }
-  .create-form button {
-    padding: 0.55rem 1.2rem;
+  .foot-btn {
+    flex: 1;
+    min-height: 44px;
+    border-radius: var(--radius-sm);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .foot-btn.primary {
+    border: none;
     background: var(--accent);
     color: var(--on-accent);
-    border: none;
-    border-radius: var(--radius);
-    cursor: pointer;
-    font-weight: 600;
   }
-  .create-form button:disabled {
+  .foot-btn.cancel {
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+  }
+  .foot-btn:disabled {
     opacity: 0.6;
     cursor: not-allowed;
   }
@@ -408,25 +434,12 @@
       padding: 1rem;
     }
 
-    .create-form {
-      flex-direction: column;
-    }
-
-    .create-form input {
-      flex: none;
-      width: 100%;
-    }
-
-    .create-form button {
-      width: 100%;
-    }
   }
 
   /* Touch: Knöpfe groß genug zum Tippen */
   @media (pointer: coarse) {
     .logout-btn,
-    .create-btn,
-    .create-form button {
+    .create-btn {
       min-height: 44px;
     }
     .delete-btn {

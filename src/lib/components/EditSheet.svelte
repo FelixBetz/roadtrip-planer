@@ -72,8 +72,8 @@
     else if (!page.state.ticketView && !dialog.open) dialog.showModal();
   });
 
-  /** Schließen über Kopf, Fuß oder Esc; bei dirty erst nachfragen */
-  function requestClose() {
+  /** Schließen über Kopf, Fuß oder Esc; bei dirty erst nachfragen (auch von außen über bind:this) */
+  export function requestClose() {
     if (dirty && !asking) {
       asking = true;
       return;

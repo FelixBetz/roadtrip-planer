@@ -141,7 +141,7 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
   hebt ihn kurz hervor. Buchungsseite: „+ Buchung“ (von Hand oder aus Mail), Buchung bearbeiten, Unterkunft
   bearbeiten. Kosten: neue, wartende und gespeicherte Ausgaben. Planung: ein ausgewählter Ort zeigt Notizen,
   Unterkunft und Buchungen, „✏️ Bearbeiten“ öffnet das Popup; „👥 Teilen“ und am Handy „⚙️ Einstellungen“ öffnen
-  ebenfalls ein Popup.
+  ebenfalls ein Popup. „+ Neue Reise“ und „Was drucken?“ stehen im selben Popup.
 
 ### Behoben
 

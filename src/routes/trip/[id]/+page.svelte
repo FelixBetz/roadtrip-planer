@@ -11,6 +11,7 @@
   import { lodgingNavUrl } from "$lib/gmaps.js";
   import TripMap from "$lib/components/TripMap.svelte";
   import RouteStrip from "$lib/components/RouteStrip.svelte";
+  import GapsCard from "$lib/components/GapsCard.svelte";
   import { offerUndo } from "$lib/undoToast.svelte.js";
   import { restoreStops } from "$lib/undo.js";
 
@@ -429,6 +430,12 @@
     saveStops(currentDrafts().filter((s) => s.kind !== "via"), null);
   }
 
+  /** Von „Was fehlt noch?“: Ort auswählen (Karte und Liste springen hin) */
+  function jumpTo(id: number) {
+    if (selectedId !== id) select(id);
+    else document.getElementById(`stop-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
   function select(id: number) {
     selectedId = selectedId === id ? null : id;
     if (selectedId) {
@@ -720,6 +727,7 @@
   <div class="main no-print">
     <!-- ── Stopp-Liste ───────────────────────────── -->
     <aside class="sidebar">
+      <GapsCard tripId={trip.id} {stops} {plan} onJump={jumpTo} />
       <div class="search">
         <input
           type="search"

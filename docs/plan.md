@@ -31,7 +31,7 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
 | Rückgängig nach Löschen und Verschieben         | erledigt |
 | Ausgaben schneller eintragen                    | erledigt |
 | Druckansicht und Auswahl beim Drucken           | erledigt |
-| „Was fehlt noch?“                               | offen    |
+| „Was fehlt noch?“                               | erledigt |
 | Karte groß mit Ortsliste (eigener Branch)       | offen    |
 | Buchungen (Events, Tickets)                     | geplant, siehe [buchungen.md](buchungen.md) |
 

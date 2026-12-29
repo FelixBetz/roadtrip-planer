@@ -98,6 +98,7 @@ src/lib/
   quickExpense.ts           Ausgaben schneller: häufige Titel, Aufteilung wie zuletzt
   printOptions.ts           Auswahl beim Drucken (Teile, Tage, was je Tag), gemerkt auf dem Gerät
   printNow.ts               Mit Auswahl drucken, auch nach Wechsel auf die andere Seite
+  gaps.ts                   „Was fehlt noch?“: Lücken der Planung
 src/app.css                 Gemeinsame Gestaltung: Farben, Abstände, Radien, hell und dunkel
 src/service-worker.ts       Service Worker: App-Dateien, Seiten ohne Netz, Kartenkacheln
 src/routes/

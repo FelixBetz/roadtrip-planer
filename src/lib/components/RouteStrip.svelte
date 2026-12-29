@@ -11,9 +11,11 @@
     plan: TripPlan;
     selectedId?: number | null;
     onSelect?: (id: number) => void;
+    /** Auf schmalen Bildschirmen die Strecke senkrecht von oben nach unten zeigen */
+    mobileVertical?: boolean;
   }
 
-  let { stops, route, plan, selectedId = null, onSelect }: Props = $props();
+  let { stops, route, plan, selectedId = null, onSelect, mobileVertical = false }: Props = $props();
 
   const legsOk = $derived(!!route && route.legs.length === stops.length - 1);
 
@@ -85,6 +87,25 @@
 
   const startDate = $derived(plan.days[0]?.date ?? null);
 
+  /** Fahrtag, der an diesem Punkt beginnt: für „Tag X“ an der senkrechten Strecke */
+  function dayStartingAt(index: number) {
+    return plan.days.filter((d) => d.type === "drive").find((d) => stops.indexOf(d.from) === index);
+  }
+
+  function stopIcon(n: Node): string {
+    if (n.stop.kind === "poi" && !n.isEnd) return "📍";
+    return n.index === 0 ? "🚩" : n.index === stops.length - 1 ? "🏁" : "🏨";
+  }
+
+  /** Zusatz neben dem Ortsnamen: Abfahrt, Tag + Datum der Ankunft bzw. Aufenthalt am Zwischenziel */
+  function stopNote(n: Node): string {
+    if (n.stop.kind === "poi" && !n.isEnd) {
+      return n.stop.visit_minutes ? `${fmtDuration(n.stop.visit_minutes * 60)} Aufenthalt` : "";
+    }
+    if (n.index === 0) return startDate ? `Abfahrt ${fmtDate(startDate)}` : "";
+    return dayNumbersArriving(n.stop);
+  }
+
   function dayNumbersArriving(s: Stop): string {
     const d = plan.days.find((d) => d.type === "drive" && d.to === s);
     if (!d) return "";
@@ -139,7 +160,44 @@
 </script>
 
 {#if nodes.length >= 2}
-  <div class="strip-wrap">
+  {#if mobileVertical}
+    <!-- Handy: Strecke senkrecht, jeder Ort direkt an seinem Punkt -->
+    <ol class="vstrip">
+      {#each nodes as n, k}
+        {@const poi = n.stop.kind === "poi" && !n.isEnd}
+        {@const rest = restDaysAt(n.stop, n.index)}
+        {@const note = stopNote(n)}
+        <li class="vrow vstop" class:poi>
+          <span class="rail" aria-hidden="true">
+            {#if k > 0}<span class="rail-top" style="background:{gaps[k - 1].color}"></span>{/if}
+            {#if k < gaps.length}<span class="rail-bottom" style="background:{gaps[k].color}"></span>{/if}
+            <span class="vdot" class:poi class:end={n.isEnd}></span>
+          </span>
+          <span class="vbody">
+            <span class="vname"><strong>{stopIcon(n)} {n.stop.name}</strong>{#if note}<small>{note}</small>{/if}</span>
+            {#if rest > 0}
+              {@const restDates = restDatesAt(n.stop)}
+              <span class="vrest">+{rest} Erkundungstag{rest > 1 ? "e" : ""}{#if restDates}{" · "}{restDates}{/if}</span>
+            {/if}
+          </span>
+        </li>
+        {#if k < gaps.length}
+          {@const g = gaps[k]}
+          {@const day = dayStartingAt(n.index)}
+          <li class="vrow vleg">
+            <span class="rail" aria-hidden="true"><span class="rail-line" style="background:{g.color}"></span></span>
+            <span class="vleg-info">
+              {#if day}
+                <span class="vday" style="--c:{SESSION_COLORS[day.colorIndex % SESSION_COLORS.length]}">Tag {day.dayNumber}</span>
+              {/if}
+              {#if legsOk}<span>{fmtKm(g.distance)} · {fmtDuration(g.duration)}</span>{/if}
+            </span>
+          </li>
+        {/if}
+      {/each}
+    </ol>
+  {/if}
+  <div class="strip-wrap" class:has-vertical={mobileVertical}>
     <div class="strip" style="padding: 0 {PAD}px" bind:clientWidth={width}>
       <!-- Tagesklammern -->
       <div class="bands">
@@ -363,6 +421,122 @@
   }
   .dot.selected {
     box-shadow: 0 0 0 4px var(--warn-border);
+  }
+
+  /* Senkrechte Strecke: nur auf schmalen Bildschirmen, nie im Druck */
+  .vstrip {
+    display: none;
+    list-style: none;
+    margin: 0;
+    padding: 0.25rem 0;
+  }
+  @media screen and (max-width: 600px) {
+    .strip-wrap.has-vertical {
+      display: none;
+    }
+    .vstrip {
+      display: block;
+    }
+  }
+  .vrow {
+    display: grid;
+    grid-template-columns: 28px 1fr;
+    column-gap: 10px;
+  }
+  .rail {
+    position: relative;
+  }
+  .rail-top,
+  .rail-bottom,
+  .rail-line {
+    position: absolute;
+    left: 11px;
+    width: 6px;
+  }
+  .rail-line {
+    top: 0;
+    bottom: 0;
+  }
+  .rail-top {
+    top: 0;
+    height: 17px;
+  }
+  .rail-bottom {
+    top: 17px;
+    bottom: 0;
+  }
+  .vdot {
+    position: absolute;
+    z-index: 1;
+    top: 7px;
+    left: 4px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 4px solid var(--brand);
+    box-sizing: border-box;
+  }
+  .vdot.end {
+    background: var(--brand);
+  }
+  .vdot.poi {
+    top: 10px;
+    left: 7px;
+    width: 14px;
+    height: 14px;
+    border: 3px solid var(--pink-border);
+    border-radius: 3px;
+    transform: rotate(45deg);
+  }
+  .vbody {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-height: 34px;
+    padding: 6px 0;
+    line-height: 1.3;
+  }
+  .vname {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 8px;
+  }
+  .vname small {
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+  .vstop.poi .vname strong {
+    color: var(--pink);
+    font-weight: 600;
+  }
+  .vrest {
+    margin-top: 4px;
+    background: var(--warn-soft);
+    color: var(--warn);
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  .vleg-info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-height: 30px;
+    padding: 2px 0 2px 26px;
+    font-size: 0.85rem;
+    color: var(--text-2);
+  }
+  .vday {
+    border: 2px solid var(--c);
+    border-radius: 999px;
+    padding: 0 7px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: color-mix(in srgb, var(--c) 70%, var(--text));
   }
   .strip-empty {
     color: var(--muted);

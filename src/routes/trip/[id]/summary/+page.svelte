@@ -189,7 +189,7 @@
 
   <!-- Auf Papier nur bei kurzen Reisen: bei vielen Tagen überlappen die Beschriftungen -->
   <section class="strip-card" class:print-long={plan.days.length > 7}>
-    <RouteStrip {stops} route={data.route} {plan} />
+    <RouteStrip {stops} route={data.route} {plan} mobileVertical />
   </section>
 
   {#if booked.orphans.length}

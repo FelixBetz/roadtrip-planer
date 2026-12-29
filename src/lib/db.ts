@@ -311,7 +311,7 @@ export async function getCostPeople(tripId: number): Promise<Person[]> {
 /** Alle Ausgaben einer Reise mit ihrer Aufteilung, neueste zuerst */
 export async function getExpenses(tripId: number): Promise<Expense[]> {
     const rows = await sql`
-        SELECT e.id, e.kind, e.title, e.amount_cents, e.date, e.paid_by, e.split_mode,
+        SELECT e.id, e.kind, e.title, e.amount_cents, e.date, e.paid_by, e.split_mode, e.client_id,
                COALESCE(json_agg(json_build_object('person_id', s.person_id, 'value', s.value)
                         ORDER BY s.person_id) FILTER (WHERE s.person_id IS NOT NULL), '[]') AS shares
         FROM trip_expenses e
@@ -329,19 +329,33 @@ const shareArrays = (shares: ExpenseShare[]) => [shares.map((s) => s.person_id),
 
 /**
  * clientId: auf dem Gerät erzeugte ID. Gibt es sie in der Reise schon (doppelt gesendet), passiert nichts.
+ * false = nicht angelegt, weil es die clientId schon gab.
  */
-export async function createExpense(tripId: number, e: ExpenseInput, userId: number, clientId: string | null = null): Promise<void> {
+export async function createExpense(tripId: number, e: ExpenseInput, userId: number, clientId: string | null = null): Promise<boolean> {
     const [pids, vals] = shareArrays(e.shares);
-    await sql`
+    const rows = await sql`
         WITH ins AS (
             INSERT INTO trip_expenses (trip_id, kind, title, amount_cents, date, paid_by, split_mode, created_by, client_id)
             VALUES (${tripId}, ${e.kind}, ${e.title}, ${e.amount_cents}, ${e.date}, ${e.paid_by}, ${e.split_mode}, ${userId}, ${clientId})
             ON CONFLICT (trip_id, client_id) DO NOTHING
             RETURNING id
         )
-        INSERT INTO trip_expense_shares (expense_id, person_id, value)
-        SELECT ins.id, u.p, u.v FROM ins, unnest(${pids}::INTEGER[], ${vals}::INTEGER[]) AS u(p, v)
+        , sh AS (
+            INSERT INTO trip_expense_shares (expense_id, person_id, value)
+            SELECT ins.id, u.p, u.v FROM ins, unnest(${pids}::INTEGER[], ${vals}::INTEGER[]) AS u(p, v)
+        )
+        SELECT id FROM ins
     `;
+    return rows.length > 0;
+}
+
+/** Wer hat die Ausgabe mit dieser clientId angelegt? (für „wurde schon von … übernommen“) */
+export async function getExpenseCreator(tripId: number, clientId: string): Promise<{ created_by: number | null; username: string | null } | null> {
+    const rows = await sql`
+        SELECT e.created_by, u.username FROM trip_expenses e LEFT JOIN users u ON u.id = e.created_by
+        WHERE e.trip_id = ${tripId} AND e.client_id = ${clientId}
+    `;
+    return (rows[0] as { created_by: number | null; username: string | null }) ?? null;
 }
 
 /** false = die Ausgabe gibt es (in dieser Reise) nicht mehr */

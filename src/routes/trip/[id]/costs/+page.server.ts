@@ -1,6 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import { requireTrip } from '$lib/server/trip.js';
-import { getCostPeople, getExpenses, createExpense, updateExpense, deleteExpense } from '$lib/db.js';
+import { getCostPeople, getExpenses, createExpense, updateExpense, deleteExpense, getExpenseCreator, getAllStops } from '$lib/db.js';
 import { parseEuro, parsePercent, validateExpense, type Expense, type ExpenseShare, type SplitMode } from '$lib/costs.js';
 import type { Actions, PageServerLoad } from './$types.js';
 
@@ -10,8 +10,8 @@ const CLIENT_ID = /^[0-9a-f-]{36}$/;
 
 export const load: PageServerLoad = async ({ locals, params }) => {
     const trip = await requireTrip(locals.user, params.id);
-    const [people, expenses] = await Promise.all([getCostPeople(trip.id), getExpenses(trip.id)]);
-    return { trip, people, expenses, me: locals.user!.id };
+    const [people, expenses, stops] = await Promise.all([getCostPeople(trip.id), getExpenses(trip.id), getAllStops(trip.id)]);
+    return { trip, people, expenses, stops, me: locals.user!.id };
 };
 
 const text = (f: FormData, key: string, max: number) => String(f.get(key) ?? '').trim().slice(0, max);
@@ -61,8 +61,14 @@ export const actions: Actions = {
         } else {
             if ((await getExpenses(trip.id)).length >= MAX_EXPENSES) return fail(400, { error: 'Zu viele Ausgaben.' });
             // ID vom Gerät: doppelt gesendet (Antwort verloren, zwei Tabs) wird nur einmal angelegt
-            const cid = String(f.get('cid') ?? '');
-            await createExpense(trip.id, e, locals.user!.id, CLIENT_ID.test(cid) ? cid : null);
+            const cid = CLIENT_ID.test(String(f.get('cid'))) ? String(f.get('cid')) : null;
+            if (!(await createExpense(trip.id, e, locals.user!.id, cid)) && cid) {
+                // Gab es schon: eigene Wiederholung ist in Ordnung, sonst hat jemand anderes übernommen
+                const other = await getExpenseCreator(trip.id, cid);
+                if (other && other.created_by !== locals.user!.id) {
+                    return fail(409, { error: `Wurde schon von ${other.username ?? 'jemand anderem'} übernommen.` });
+                }
+            }
         }
         return { saved: true };
     },

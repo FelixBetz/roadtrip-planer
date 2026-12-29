@@ -39,6 +39,8 @@ export interface Expense {
     split_mode: SplitMode;
     kind: ExpenseKind;
     shares: ExpenseShare[];
+    /** auf dem Gerät erzeugte ID (neue Ausgaben); bei übernommenen Unterkünften fest je Ort */
+    client_id?: string | null;
 }
 
 export interface Balance {

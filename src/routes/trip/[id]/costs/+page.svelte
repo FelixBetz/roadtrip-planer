@@ -10,6 +10,7 @@
   } from "$lib/costs.js";
   import { fmtDate } from "$lib/plan.js";
   import { isReadonly } from "$lib/offline.svelte.js";
+  import { lodgingSuggestions, plannedPriceDiffers, type LodgingSuggestion } from "$lib/lodgingCosts.js";
   import {
     readOutbox, writeOutbox, putPending, removePending, pendingFor, outcomeOf,
     type Outcome, type PendingExpense,
@@ -115,6 +116,26 @@
     }
   }
 
+  // ── Vorschläge: Unterkünfte aus der Planung ───────────
+  const HIDDEN_KEY = "roadtrip.hiddenLodging.v1";
+  let hiddenStops = $state(new Set<number>());
+  let showHidden = $state(false);
+  const suggestions = $derived(lodgingSuggestions(data.stops, expenses, pending.map((p) => p.cid), hiddenStops));
+
+  function setHidden(next: Set<number>) {
+    hiddenStops = next;
+    try { localStorage.setItem(HIDDEN_KEY, JSON.stringify([...next])); } catch { /* egal */ }
+  }
+  const hideSuggestion = (s: LodgingSuggestion) => setHidden(new Set([...hiddenStops, s.stopId]));
+  const unhideSuggestion = (s: LodgingSuggestion) => setHidden(new Set([...hiddenStops].filter((id) => id !== s.stopId)));
+
+  /** Formular ausgefüllt öffnen; gespeichert wird erst nach dem Prüfen von Zahler und Aufteilung */
+  function takeOver(s: LodgingSuggestion) {
+    draft = { ...emptyDraft(), cid: s.cid, title: s.title, amount: centsToInput(s.amountCents) };
+    error = null;
+    openForm(false);
+  }
+
   function discardPending(p: PendingExpense) {
     if (!confirm(`„${p.preview.title}“ über ${fmtCents(p.preview.amount_cents)} verwerfen? Sie wurde noch nicht gespeichert.`)) return;
     updateOutbox((l) => removePending(l, p.cid));
@@ -123,6 +144,7 @@
 
   onMount(() => {
     loadOutbox();
+    try { hiddenStops = new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? "[]")); } catch { /* egal */ }
     syncOutbox();
     const onVisible = () => { if (document.visibilityState === "visible") syncOutbox(); };
     const onStorage = (e: StorageEvent) => { if (e.key === null || e.key.startsWith("roadtrip.outbox")) loadOutbox(); };
@@ -481,6 +503,44 @@
     {/if}
   </section>
 
+  {#if suggestions.visible.length || suggestions.hidden.length}
+    <section class="card suggestions">
+      {#if suggestions.visible.length}
+        <h2>🛏️ Vorschläge aus der Planung</h2>
+        <ul class="list">
+          {#each suggestions.visible as s (s.stopId)}
+            <li>
+              <div class="line">
+                <span class="what">{s.title}</span>
+                <span class="amt">{fmtCents(s.amountCents)}</span>
+                <button class="take" onclick={() => takeOver(s)}>Übernehmen</button>
+                <button class="icon" title="Ausblenden (z.B. wenn jeder selbst zahlt)" aria-label="Ausblenden" onclick={() => hideSuggestion(s)}>✕</button>
+              </div>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      {#if suggestions.hidden.length}
+        <button type="button" class="link" onclick={() => (showHidden = !showHidden)}>
+          {showHidden ? "Ausgeblendete verbergen" : `${suggestions.hidden.length} ausgeblendete Unterkunft${suggestions.hidden.length === 1 ? "" : "e"}`}
+        </button>
+        {#if showHidden}
+          <ul class="list">
+            {#each suggestions.hidden as s (s.stopId)}
+              <li class="hidden-sugg">
+                <div class="line">
+                  <span class="what">{s.title}</span>
+                  <span class="amt">{fmtCents(s.amountCents)}</span>
+                  <button type="button" class="link" onclick={() => unhideSuggestion(s)}>wieder anzeigen</button>
+                </div>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      {/if}
+    </section>
+  {/if}
+
   {#if pending.length}
     <section class="card">
       <h2>⏳ Wartet auf Netz</h2>
@@ -495,7 +555,7 @@
               <button class="icon" title="Verwerfen" aria-label="Verwerfen" onclick={() => discardPending(p)}>✕</button>
             </div>
             <div class="meta">
-              {nameOf(p.preview.paid_by)} · {p.error ? `⚠️ nicht gespeichert: ${p.error} Bitte ändern oder verwerfen.` : "noch nicht gespeichert"}
+              {nameOf(p.preview.paid_by)} · {p.error ? `⚠️ nicht gespeichert: ${p.error} ${p.error.includes("übernommen") ? "Bitte verwerfen." : "Bitte ändern oder verwerfen."}` : "noch nicht gespeichert"}
             </div>
           </li>
         {/each}
@@ -518,6 +578,9 @@
             </div>
             <div class="meta">
               {e.kind === "transfer" ? "Ausgleich" : `${nameOf(e.paid_by)} · für ${splitLabel(e)}`}
+              {#if plannedPriceDiffers(e, data.stops) !== null}
+                <span class="price-diff">· in der Planung jetzt {fmtCents(plannedPriceDiffers(e, data.stops)!)}</span>
+              {/if}
             </div>
           </li>
         {/each}
@@ -859,6 +922,38 @@
   }
   .hint.waiting {
     color: #92400e;
+  }
+  .suggestions h2 {
+    margin-bottom: 0.3rem;
+  }
+  /* ganzer Name der Unterkunft, auch am Handy */
+  .suggestions .what {
+    white-space: normal;
+  }
+  .take {
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #fff;
+    background: #2563eb;
+    border: none;
+    border-radius: 999px;
+    padding: 0.15rem 0.7rem;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .hidden-sugg .what {
+    color: #94a3b8;
+  }
+  .price-diff {
+    color: #b45309;
+  }
+  @media (pointer: coarse) {
+    .take {
+      min-height: 40px;
+      padding: 0 0.9rem;
+      font-size: 0.9rem;
+    }
   }
   .list li.transfer .what {
     font-weight: 400;

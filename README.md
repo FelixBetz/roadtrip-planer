@@ -28,6 +28,9 @@ SvelteKit 5 + TypeScript, Leaflet/OpenStreetMap, Neon Postgres, Hosting auf Verc
   „Offline, Stand von …“; Bearbeiten ist dann gesperrt. Beim Abmelden werden die gespeicherten Seiten gelöscht.
   Neue Ausgaben lassen sich auch ohne Netz erfassen: sie warten auf dem Gerät („⏳ Wartet auf Netz“) und
   werden gesendet, sobald wieder Netz da ist; der Server legt jede nur einmal an.
+- **Unterkünfte in die Kosten übernehmen**: Unterkünfte mit Preis erscheinen auf der Kosten-Seite als
+  Vorschlag; „Übernehmen“ füllt das Formular vor. Jede Unterkunft lässt sich nur einmal übernehmen
+  (feste ID je Ort), ändert sich der Preis später, zeigt die Ausgabe den neuen Preis als Hinweis.
 
 ## Einrichtung
 

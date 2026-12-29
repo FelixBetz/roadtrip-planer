@@ -19,6 +19,7 @@
   import { restorePayload } from "$lib/undo.js";
   import { lastSplit, QUICK_TITLES } from "$lib/quickExpense.js";
   import { lodgingSuggestions, plannedPriceDiffers, type LodgingSuggestion } from "$lib/lodgingCosts.js";
+  import { bookingSuggestions, type BookingSuggestion } from "$lib/bookings.js";
   import {
     readOutbox, writeOutbox, putPending, removePending, pendingFor, outcomeOf,
     type Outcome, type PendingExpense,
@@ -137,8 +138,20 @@
   const hideSuggestion = (s: LodgingSuggestion) => setHidden(new Set([...hiddenStops, s.stopId]));
   const unhideSuggestion = (s: LodgingSuggestion) => setHidden(new Set([...hiddenStops].filter((id) => id !== s.stopId)));
 
+  // Gebuchte Buchungen mit Preis, wie Unterkünfte (feste client_id je Buchung)
+  const HIDDEN_BOOKINGS_KEY = "roadtrip.hiddenBookings.v1";
+  let hiddenBookings = $state(new Set<number>());
+  const bookingSugg = $derived(bookingSuggestions(data.bookings, data.stops, expenses, pending.map((p) => p.cid), hiddenBookings));
+  function setHiddenBookings(next: Set<number>) {
+    hiddenBookings = next;
+    try { localStorage.setItem(HIDDEN_BOOKINGS_KEY, JSON.stringify([...next])); } catch { /* egal */ }
+  }
+  const hideBooking = (s: BookingSuggestion) => setHiddenBookings(new Set([...hiddenBookings, s.bookingId]));
+  const unhideBooking = (s: BookingSuggestion) => setHiddenBookings(new Set([...hiddenBookings].filter((id) => id !== s.bookingId)));
+  const hiddenCount = $derived(suggestions.hidden.length + bookingSugg.hidden.length);
+
   /** Formular ausgefüllt öffnen; gespeichert wird erst nach dem Prüfen von Zahler und Aufteilung */
-  function takeOver(s: LodgingSuggestion) {
+  function takeOver(s: { cid: string; title: string; amountCents: number }) {
     draft = { ...emptyDraft(), cid: s.cid, title: s.title, amount: centsToInput(s.amountCents) };
     error = null;
     openForm(false);
@@ -175,6 +188,7 @@
   onMount(() => {
     loadOutbox();
     try { hiddenStops = new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? "[]")); } catch { /* egal */ }
+    try { hiddenBookings = new Set(JSON.parse(localStorage.getItem(HIDDEN_BOOKINGS_KEY) ?? "[]")); } catch { /* egal */ }
     syncOutbox();
     // Von „Heute“: gleich das Formular für eine neue Ausgabe öffnen
     if (new URL(location.href).searchParams.has("neu")) newExpense(false);
@@ -557,9 +571,9 @@
     {/if}
   </section>
 
-  {#if suggestions.visible.length || suggestions.hidden.length}
+  {#if suggestions.visible.length || hiddenCount || bookingSugg.visible.length}
     <section class="card suggestions no-print">
-      {#if suggestions.visible.length}
+      {#if suggestions.visible.length || bookingSugg.visible.length}
         <h2>🛏️ Vorschläge aus der Planung</h2>
         <ul class="list">
           {#each suggestions.visible as s (s.stopId)}
@@ -572,11 +586,21 @@
               </div>
             </li>
           {/each}
+          {#each bookingSugg.visible as s (s.bookingId)}
+            <li>
+              <div class="line">
+                <span class="what">🎫 {s.title}</span>
+                <span class="amt">{fmtCents(s.amountCents)}</span>
+                <button class="take" onclick={() => takeOver(s)}>Übernehmen</button>
+                <button class="icon" title="Ausblenden (z.B. wenn jeder selbst zahlt)" aria-label="Ausblenden" onclick={() => hideBooking(s)}>✕</button>
+              </div>
+            </li>
+          {/each}
         </ul>
       {/if}
-      {#if suggestions.hidden.length}
+      {#if hiddenCount}
         <button type="button" class="link" onclick={() => (showHidden = !showHidden)}>
-          {showHidden ? "Ausgeblendete verbergen" : `${suggestions.hidden.length} ausgeblendete Unterkunft${suggestions.hidden.length === 1 ? "" : "e"}`}
+          {showHidden ? "Ausgeblendete verbergen" : `${hiddenCount} ausgeblendete Vorschl${hiddenCount === 1 ? "ag" : "äge"}`}
         </button>
         {#if showHidden}
           <ul class="list">
@@ -586,6 +610,15 @@
                   <span class="what">{s.title}</span>
                   <span class="amt">{fmtCents(s.amountCents)}</span>
                   <button type="button" class="link" onclick={() => unhideSuggestion(s)}>wieder anzeigen</button>
+                </div>
+              </li>
+            {/each}
+            {#each bookingSugg.hidden as s (s.bookingId)}
+              <li class="hidden-sugg">
+                <div class="line">
+                  <span class="what">🎫 {s.title}</span>
+                  <span class="amt">{fmtCents(s.amountCents)}</span>
+                  <button type="button" class="link" onclick={() => unhideBooking(s)}>wieder anzeigen</button>
                 </div>
               </li>
             {/each}

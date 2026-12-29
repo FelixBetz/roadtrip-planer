@@ -1,15 +1,18 @@
 <script lang="ts">
   import BetaBadge from "./BetaBadge.svelte";
   import { onMount, onDestroy } from "svelte";
-  import type { Charger, RouteData, Stop } from "$lib/types.js";
+  import type { Booking, Charger, RouteData, Stop } from "$lib/types.js";
   import { SESSION_COLORS } from "$lib/colors.js";
   import { fmtKm, fmtDuration } from "$lib/plan.js";
   import { routePoint } from "$lib/lodging.js";
-  import { lodgingNavUrl } from "$lib/gmaps.js";
+  import { lodgingNavUrl, navUrl } from "$lib/gmaps.js";
+  import { BOOKING_KIND_ICON } from "$lib/bookings.js";
 
   interface Props {
     stops: Stop[];
     route: RouteData | null;
+    /** Buchungen mit eigener Adresse bekommen einen eigenen Pin */
+    bookings?: Booking[];
     /** legColor[i] = Farbindex des Fahrtags für route.legs[i] */
     legColor: number[];
     selectedId: number | null;
@@ -29,7 +32,7 @@
   }
 
   let {
-    stops, route, legColor, selectedId, busy, readonly = false,
+    stops, route, bookings = [], legColor, selectedId, busy, readonly = false,
     onSelect, onMoveStop, onInsertVia, onInsertStop, onAppendStop, onRemoveVia,
   }: Props = $props();
 
@@ -149,7 +152,7 @@
 
   // Neu zeichnen, sobald sich Daten ändern
   $effect(() => {
-    void stops; void route; void legColor; void selectedId; void locked; void showTolls;
+    void stops; void route; void bookings; void legColor; void selectedId; void locked; void showTolls;
     render();
   });
 
@@ -396,6 +399,27 @@
       }
     });
 
+    // Buchungen mit eigener Adresse (nur Anzeige, ändern nichts an der Route)
+    for (const b of bookings) {
+      if (b.lat === null || b.lon === null) continue;
+      const at = stops.find((s) => s.id === b.stop_id);
+      const bm = L.marker([b.lat, b.lon], {
+        zIndexOffset: 700,
+        icon: L.divIcon({ className: "", html: `<div class="lodging-pin booking-pin">${BOOKING_KIND_ICON[b.kind]}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] }),
+        title: b.title,
+      }).addTo(layer);
+      const nav = navUrl(b.address, b.lat, b.lon);
+      bm.bindPopup(
+        `<strong>${BOOKING_KIND_ICON[b.kind]} ${escapeHtml(b.title)}</strong>` +
+          (b.start_time ? ` · ${escapeHtml(b.start_time)}` : "") +
+          (b.address ? `<br>${escapeHtml(b.address)}` : "") +
+          (at ? `<br><small>${escapeHtml(at.name)}</small>` : "") +
+          (nav ? `<br><a class="nav-link" href="${escapeHtml(nav)}" target="_blank" rel="noopener">🚘 Navigieren</a>` : ""),
+        { maxWidth: 240 },
+      );
+      bm.on("click", (e: any) => L.DomEvent.stop(e));
+    }
+
     if (!fitted && stops.length) {
       fitted = true;
       fitAll();
@@ -584,6 +608,9 @@
     text-align: center;
     box-sizing: border-box;
     cursor: pointer;
+  }
+  :global(.booking-pin) {
+    border-color: var(--violet);
   }
   :global(.via-hit) {
     width: 44px;

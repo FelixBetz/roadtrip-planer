@@ -15,6 +15,9 @@
   import CostsPrint from "$lib/components/CostsPrint.svelte";
   import { dayChosen, printTarget, type PrintOptions } from "$lib/printOptions.js";
   import { handOver, takeOver, printWith } from "$lib/printNow.js";
+  import DayBookings from "$lib/components/DayBookings.svelte";
+  import { bookingsByDay } from "$lib/bookings.js";
+  import { invalidateAll } from "$app/navigation";
 
   let { data }: { data: PageData } = $props();
 
@@ -48,6 +51,9 @@
   const lodgingMissing = $derived(lodgingStops.filter((s) => !s.lodging_price).length);
 
   const color = (i: number) => SESSION_COLORS[i % SESSION_COLORS.length];
+
+  /** Buchungen je Tag (nach Uhrzeit); orphans = ihren Tag gibt es im Plan nicht mehr */
+  const booked = $derived(bookingsByDay(data.bookings, stops));
 
   // ── Drucken mit Auswahl ────────────────────────────────────
   let printOpen = $state(false);
@@ -186,6 +192,14 @@
     <RouteStrip {stops} route={data.route} {plan} />
   </section>
 
+  {#if booked.orphans.length}
+    <section class="orphans">
+      <h2>🎫 Buchungen ohne Tag im Plan</h2>
+      <p>Diese Tage gibt es nach einer Änderung (z.B. weniger Erkundungstage) nicht mehr. In der Planung beim Ort einen anderen Tag wählen.</p>
+      <DayBookings tripId={trip.id} bookings={booked.orphans} {stops} startDate={trip.start_date} onChanged={invalidateAll} />
+    </section>
+  {/if}
+
   <div class="days">
     {#each plan.days as day}
       {#if day.type === "drive"}
@@ -285,6 +299,16 @@
               {/if}
             </ul>
           {/if}
+          <DayBookings
+            tripId={trip.id}
+            bookings={booked.byDay.get(day.dayNumber) ?? []}
+            {stops}
+            startDate={trip.start_date}
+            hideContact={!!printOpts && !printOpts.contact}
+            hidePrices={!!printOpts && !printOpts.prices}
+            hideNotes={!!printOpts && !printOpts.notes}
+            onChanged={invalidateAll}
+          />
         </article>
       {:else}
         <article class="day rest" class:print-skip={skipDay(day.dayNumber)}>
@@ -298,6 +322,16 @@
               <li class="notes-li"><span class="item-notes">{day.at.rest_notes}</span></li>
             </ul>
           {/if}
+          <DayBookings
+            tripId={trip.id}
+            bookings={booked.byDay.get(day.dayNumber) ?? []}
+            {stops}
+            startDate={trip.start_date}
+            hideContact={!!printOpts && !printOpts.contact}
+            hidePrices={!!printOpts && !printOpts.prices}
+            hideNotes={!!printOpts && !printOpts.notes}
+            onChanged={invalidateAll}
+          />
         </article>
       {/if}
     {/each}
@@ -373,6 +407,22 @@
 </div>
 
 <style>
+  .orphans {
+    background: var(--warn-soft);
+    border: 1px solid var(--warn-border);
+    border-radius: var(--radius);
+    padding: 0.6rem 0.8rem;
+    margin-bottom: 1rem;
+  }
+  .orphans h2 {
+    margin: 0;
+    font-size: 1rem;
+    color: var(--warn);
+  }
+  .orphans p {
+    margin: 0.2rem 0 0;
+    font-size: 0.85rem;
+  }
   :global(*, *::before, *::after) {
     box-sizing: border-box;
   }

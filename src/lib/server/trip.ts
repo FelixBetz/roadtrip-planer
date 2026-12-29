@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
-import { getTrip, getTripRoute, setTripRoute, isTripMember, getAllStops } from '$lib/db.js';
+import { getTrip, getTripRoute, setTripRoute, isTripMember, getAllStops, getBookings } from '$lib/db.js';
 import { computeRoute, routeKey, RoutingError, type RouteOptions } from './routing.js';
-import type { RouteData, Stop, Trip, User } from '$lib/types.js';
+import type { Booking, RouteData, Stop, Trip, User } from '$lib/types.js';
 import { routePoint } from '$lib/lodging.js';
 
 /** Lädt die Reise und prüft, dass der eingeloggte Nutzer sie besitzt oder sie mit ihm geteilt ist. */
@@ -50,8 +50,11 @@ export async function ensureRoute(trip: Trip, stops: Stop[]): Promise<RouteState
     }
 }
 
-/** Kompletter aktueller Stand einer Reise (für Seitenaufruf, Abgleich und Konflikte). */
-export async function loadTripState(trip: Trip): Promise<{ trip: Trip; stops: Stop[] } & RouteState> {
-    const stops = await getAllStops(trip.id);
-    return { trip, stops, ...(await ensureRoute(trip, stops)) };
+/**
+ * Kompletter aktueller Stand einer Reise (für Seitenaufruf, Abgleich und Konflikte), mit Buchungen:
+ * so sind sie auf allen Seiten der Reise da und offline lesbar wie der Rest.
+ */
+export async function loadTripState(trip: Trip): Promise<{ trip: Trip; stops: Stop[]; bookings: Booking[] } & RouteState> {
+    const [stops, bookings] = await Promise.all([getAllStops(trip.id), getBookings(trip.id)]);
+    return { trip, stops, bookings, ...(await ensureRoute(trip, stops)) };
 }

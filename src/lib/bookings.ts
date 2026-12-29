@@ -3,9 +3,11 @@
  * Buchen verschoben hat, welche noch offen sind, und Prüfen der Eingaben (Server).
  * Daten als ISO-Text „JJJJ-MM-TT“.
  */
-import { buildPlan, type TripPlan } from './plan.js';
+import { buildPlan, fmtDate, type TripPlan } from './plan.js';
 import { addDays } from './today.js';
 import { url, time, lodgingCoord } from './lodging.js';
+import type { Gap } from './gaps.js';
+import type { Expense } from './costs.js';
 import type { Booking, BookingKind, BookingStatus, Stop } from './types.js';
 
 export const BOOKING_KINDS: BookingKind[] = ['museum', 'tour', 'event', 'ferry', 'restaurant', 'other'];
@@ -138,4 +140,131 @@ export function parseBooking(body: Record<string, unknown>, partial: boolean): B
         out.lon = c?.lon ?? null;
     }
     return out;
+}
+
+// -- Anzeige ---------------------------------------------------------
+
+export const BOOKING_KIND_ICON: Record<BookingKind, string> = {
+    museum: '🏛️',
+    tour: '🚶',
+    event: '🎫',
+    ferry: '⛴️',
+    restaurant: '🍽️',
+    other: '📌',
+};
+
+/** Welche Tage man für eine Buchung an diesem Ort wählen kann; mit Startdatum mit Datum, sonst mit Tagnummer */
+export function dayChoices(stops: Stop[], startDate: string, stopId: number): { offset: number; label: string }[] {
+    const plan = buildPlan(stops, null, '');
+    const s = stops.find((x) => x.id === stopId);
+    if (!s) return [];
+    const label = (name: string, offset: number) => {
+        const n = dayNumber(plan, stops, stopId, offset);
+        if (n === null) return name;
+        if (!ISO.test(startDate)) return `${name} (Tag ${n})`;
+        return `${name} · ${fmtDate(new Date(addDays(startDate, n - 1) + 'T00:00:00'))}`;
+    };
+    if (stops[0]?.id === stopId) return [{ offset: 0, label: label('Abfahrtstag', 0) }];
+    if (s.kind !== 'stage') return [{ offset: 0, label: label('am Fahrtag', 0) }];
+    const out = [{ offset: 0, label: label('Ankunftstag', 0) }];
+    // am letzten Ziel gibt es keine Ruhetage
+    if (stops[stops.length - 1]?.id !== stopId) {
+        for (let r = 1; r <= Math.max(0, s.rest_days || 0); r++) out.push({ offset: r, label: label(`Erkundungstag ${r}`, r) });
+    }
+    return out;
+}
+
+const byTime = (a: Booking, b: Booking) =>
+    (a.start_time || '99:99').localeCompare(b.start_time || '99:99') || a.title.localeCompare(b.title, 'de');
+
+/** Buchungen je Reisetag (dayNumber), nach Uhrzeit; orphans = für ihren Tag gibt es keinen Reisetag mehr */
+export function bookingsByDay(bookings: Booking[], stops: Stop[]): { byDay: Map<number, Booking[]>; orphans: Booking[] } {
+    const plan = buildPlan(stops, null, '');
+    const byDay = new Map<number, Booking[]>();
+    const orphans: Booking[] = [];
+    for (const b of bookings) {
+        const n = dayNumber(plan, stops, b.stop_id, b.day_offset);
+        if (n === null) orphans.push(b);
+        else byDay.set(n, [...(byDay.get(n) ?? []), b]);
+    }
+    for (const list of byDay.values()) list.sort(byTime);
+    return { byDay, orphans };
+}
+
+/** „15.07.“ aus „2026-07-15“ */
+export const shortDate = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
+
+const stopName = (stops: Stop[], id: number) => stops.find((s) => s.id === id)?.name ?? '';
+
+/** Für „Was fehlt noch?“: offene Buchungen und solche, deren Tag sich seit dem Buchen verschoben hat */
+export function bookingGaps(bookings: Booking[], stops: Stop[], startDate: string): Gap[] {
+    const open: Gap[] = openBookings(bookings).map((b) => ({
+        key: `booking:${b.id}`, kind: 'booking', stopId: b.stop_id,
+        text: `${b.title} in ${stopName(stops, b.stop_id)}: ${b.status === 'idea' ? 'nur Idee' : 'noch buchen'}`,
+    }));
+    const moved: Gap[] = shiftedBookings(bookings, stops, startDate).map(({ booking: b, planned, actual }) => ({
+        key: `booking-shifted:${b.id}:${planned}`, kind: 'booking-shifted', stopId: b.stop_id,
+        text: actual
+            ? `${b.title} am ${shortDate(planned)} gebucht, laut Plan am ${shortDate(actual)} in ${stopName(stops, b.stop_id)}`
+            : `${b.title} am ${shortDate(planned)} gebucht, den Tag gibt es laut Plan nicht mehr`,
+    }));
+    return [...open, ...moved];
+}
+
+// -- Kosten ----------------------------------------------------------
+
+/**
+ * Feste UUID je Buchung (wie lodgingCid, aber mit „9000“, damit sie nie mit einer Unterkunft
+ * zusammenfällt): der Server legt die Ausgabe nur einmal an.
+ */
+export const bookingCid = (bookingId: number) => `00000000-0000-4000-9000-${bookingId.toString(16).padStart(12, '0')}`;
+
+export interface BookingSuggestion {
+    bookingId: number;
+    cid: string;
+    title: string;
+    amountCents: number;
+}
+
+/** Gebuchte Buchungen mit Preis als Vorschlag für die Kosten, solange sie nicht übernommen sind */
+export function bookingSuggestions(
+    bookings: Booking[],
+    stops: Stop[],
+    expenses: Pick<Expense, 'client_id'>[],
+    pendingCids: string[],
+    hidden: Set<number>,
+): { visible: BookingSuggestion[]; hidden: BookingSuggestion[] } {
+    const taken = new Set([...expenses.map((e) => e.client_id), ...pendingCids]);
+    const all = bookings
+        .filter((b) => b.status === 'booked' && b.price_cents > 0 && !taken.has(bookingCid(b.id)))
+        .map((b) => {
+            const place = stopName(stops, b.stop_id);
+            return { bookingId: b.id, cid: bookingCid(b.id), title: (place ? `${b.title}, ${place}` : b.title).slice(0, 120), amountCents: b.price_cents };
+        });
+    return { visible: all.filter((x) => !hidden.has(x.bookingId)), hidden: all.filter((x) => hidden.has(x.bookingId)) };
+}
+
+// -- Rückgängig ------------------------------------------------------
+
+/** Felder zum neu Anlegen (POST) einer Buchung, mit Datum beim Buchen, damit die Warnung stimmt */
+export function restoreBody(b: Booking): BookingInput {
+    return {
+        stop_id: b.stop_id, day_offset: b.day_offset, planned_date: b.planned_date, title: b.title, kind: b.kind,
+        start_time: b.start_time, end_time: b.end_time, people: b.people, price_cents: b.price_cents,
+        booking_ref: b.booking_ref, url: b.url, notes: b.notes, status: b.status, address: b.address, lat: b.lat, lon: b.lon,
+    };
+}
+
+/**
+ * Nach „Rückgängig“ beim Löschen eines Orts: die Buchungen, die mit ihm gelöscht wurden, an den
+ * wiederhergestellten Ort. beforeIds und afterIds sind die Orts-ids vor dem Löschen und nach dem
+ * Wiederherstellen, an gleicher Stelle; stillThere = Orte, die beim Rückgängig noch da waren.
+ */
+export function bookingsToRestore(beforeIds: number[], afterIds: number[], bookings: Booking[], stillThere: Set<number>): BookingInput[] {
+    return bookings.flatMap((b) => {
+        if (stillThere.has(b.stop_id)) return [];
+        const i = beforeIds.indexOf(b.stop_id);
+        const to = i >= 0 ? afterIds[i] : undefined;
+        return to === undefined ? [] : [{ ...restoreBody(b), stop_id: to }];
+    });
 }

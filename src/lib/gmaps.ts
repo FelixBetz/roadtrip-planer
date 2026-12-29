@@ -45,9 +45,13 @@ export function googleMapsUrl(stops: Stop[]): string {
  * Ziel ist die Adresse, weil Google damit die Hausnummer meist genauer trifft; sonst die Koordinaten.
  */
 export function lodgingNavUrl(s: Stop): string | null {
-    const address = s.lodging_address?.trim();
-    const c = lodgingCoord(s.lodging_lat, s.lodging_lon);
-    const destination = address || (c && `${c.lat.toFixed(6)},${c.lon.toFixed(6)}`);
+    return navUrl(s.lodging_address, s.lodging_lat, s.lodging_lon);
+}
+
+/** Navigation vom aktuellen Standort zu einer Adresse (bevorzugt) oder zu Koordinaten, z.B. einer Buchung */
+export function navUrl(address: string | null | undefined, lat: number | null, lon: number | null): string | null {
+    const c = lodgingCoord(lat, lon);
+    const destination = address?.trim() || (c && `${c.lat.toFixed(6)},${c.lon.toFixed(6)}`);
     if (!destination) return null;
     return `https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', destination, travelmode: 'driving' })}`;
 }

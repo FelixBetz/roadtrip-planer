@@ -1,6 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import { requireTrip } from '$lib/server/trip.js';
-import { getCostPeople, getExpenses, createExpense, updateExpense, deleteExpense, getExpenseCreator, getAllStops } from '$lib/db.js';
+import { getCostPeople, getExpenses, createExpense, updateExpense, deleteExpense, getExpenseCreator, getAllStops, getBookings } from '$lib/db.js';
 import { parseEuro, parsePercent, validateExpense, type Expense, type ExpenseShare, type SplitMode } from '$lib/costs.js';
 import { parseRestore } from '$lib/undo.js';
 import type { Actions, PageServerLoad } from './$types.js';
@@ -11,8 +11,10 @@ const CLIENT_ID = /^[0-9a-f-]{36}$/;
 
 export const load: PageServerLoad = async ({ locals, params }) => {
     const trip = await requireTrip(locals.user, params.id);
-    const [people, expenses, stops] = await Promise.all([getCostPeople(trip.id), getExpenses(trip.id), getAllStops(trip.id)]);
-    return { trip, people, expenses, stops, me: locals.user!.id };
+    const [people, expenses, stops, bookings] = await Promise.all([
+        getCostPeople(trip.id), getExpenses(trip.id), getAllStops(trip.id), getBookings(trip.id),
+    ]);
+    return { trip, people, expenses, stops, bookings, me: locals.user!.id };
 };
 
 const text = (f: FormData, key: string, max: number) => String(f.get(key) ?? '').trim().slice(0, max);

@@ -15,6 +15,9 @@
   import { nextSheet, stepSheet, snapSheet, type Sheet } from "$lib/sheet.js";
   import { offerUndo } from "$lib/undoToast.svelte.js";
   import { restoreStops } from "$lib/undo.js";
+  import BookingList from "$lib/components/BookingList.svelte";
+  import { bookingsToRestore } from "$lib/bookings.js";
+  import type { Booking } from "$lib/types.js";
 
   let { data }: { data: PageData } = $props();
 
@@ -24,6 +27,7 @@
   const me = initial.me;
   let trip = $state<Trip>(initial.trip);
   let stops = $state<Stop[]>(initial.stops);
+  let bookings = $state<Booking[]>(initial.bookings);
   let route = $state<RouteData | null>(initial.route);
   let routeError = $state<string | null>(initial.routeError);
   let busy = $state(false);
@@ -55,6 +59,8 @@
     stops: Stop[];
     route: RouteData | null;
     routeError: string | null;
+    /** fehlt in der Antwort auf das Speichern der Ortsliste */
+    bookings?: Booking[];
   }
 
   /** Zählt eigene Änderungen, damit eine ältere Abgleich-Antwort sie nicht überschreibt */
@@ -63,6 +69,9 @@
   function applyState(s: TripState) {
     trip = s.trip;
     stops = s.stops;
+    // Buchungen gelöschter Orte löscht der Server mit
+    const ids = new Set(stops.map((x) => x.id));
+    bookings = (s.bookings ?? bookings).filter((b) => ids.has(b.stop_id));
     route = s.route;
     routeError = s.routeError;
     if (selectedId !== null && !stops.some((x) => x.id === selectedId)) selectedId = null;
@@ -187,11 +196,43 @@
   /** Speichern und kurz „Rückgängig“ anbieten: stellt die Orte von vorher vollständig wieder her */
   async function saveWithUndo(list: StopDraft[], selectIndex: number | null, text: string) {
     const before = currentDrafts();
+    const bookingsBefore = bookings;
     if (!(await saveStops(list, selectIndex))) return;
-    offerUndo(text, () => {
-      saveStops(restoreStops(before, new Set(stops.map((s) => s.id))), null);
+    offerUndo(text, async () => {
+      const stillThere = new Set(stops.map((s) => s.id));
+      if (!(await saveStops(restoreStops(before, stillThere), null))) return;
+      // Buchungen gelöschter Orte an den wiederhergestellten Ort, mit dem Datum beim Buchen
+      const lost = bookingsToRestore(before.map((d) => d.id!), stops.map((s) => s.id), bookingsBefore, stillThere);
+      for (const body of lost) {
+        try {
+          const res = await fetch(`/api/trips/${trip.id}/bookings`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          });
+          if (res.ok) bookingSaved(await res.json());
+          else saveError = `Buchung „${body.title}“ konnte nicht wiederhergestellt werden.`;
+        } catch {
+          saveError = `Buchung „${body.title}“ konnte nicht wiederhergestellt werden: keine Verbindung.`;
+        }
+      }
     });
   }
+
+  // ── Buchungen (gespeichert von BookingList) ──────────────────
+
+  function bookingSaved(b: Booking) {
+    localSeq++;
+    const i = bookings.findIndex((x) => x.id === b.id);
+    bookings = i < 0 ? [...bookings, b] : bookings.map((x) => (x.id === b.id ? b : x));
+  }
+
+  function bookingRemoved(id: number) {
+    localSeq++;
+    bookings = bookings.filter((x) => x.id !== id);
+  }
+
+  const bookingsAt = (stopId: number) => bookings.filter((b) => b.stop_id === stopId);
 
   const currentDrafts = () => stops.map((s) => draft(s));
 
@@ -796,7 +837,7 @@
         onpointercancel={sheetUp}
         onkeydown={sheetKey}
       ><span class="grip"></span><span class="sheet-title">{visibleIdx.length} Orte</span></button>
-      <GapsCard tripId={trip.id} {stops} {plan} onJump={jumpTo} />
+      <GapsCard tripId={trip.id} {stops} {plan} {bookings} startDate={trip.start_date} onJump={jumpTo} />
       <div class="search">
         <input
           type="search"
@@ -863,6 +904,7 @@
                     {#if s.kind === "stage" && !isFirst}· {dayLabelFor(s)}{/if}
                     {#if s.kind === "stage" && s.rest_days > 0 && !isLast}· +{s.rest_days} Erkundungstag{s.rest_days > 1 ? "e" : ""}{/if}
                     {#if s.notes}· 📝{/if}
+                    {#if bookingsAt(s.id).length}· 🎫 {bookingsAt(s.id).length}{/if}
                   </span>
                 </button>
                 <div class="stop-actions">
@@ -1007,6 +1049,17 @@
                       </label>
                     {/if}
                   {/if}
+                  <BookingList
+                    tripId={trip.id}
+                    stop={s}
+                    {stops}
+                    startDate={trip.start_date}
+                    bookings={bookingsAt(s.id)}
+                    readonly={isReadonly()}
+                    onSaved={bookingSaved}
+                    onRemoved={bookingRemoved}
+                    onError={(t) => (saveError = t)}
+                  />
                 </div>
               {/if}
             </li>
@@ -1050,6 +1103,7 @@
         bind:this={mapRef}
         {stops}
         {route}
+        {bookings}
         legColor={plan.legColor}
         readonly={isReadonly()}
         {selectedId}

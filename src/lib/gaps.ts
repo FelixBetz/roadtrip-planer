@@ -8,7 +8,7 @@ import type { Stop } from './types.js';
 /** Ab dieser reinen Fahrzeit gilt ein Tag als sehr lang (8 h) */
 export const LONG_DAY_SECONDS = 8 * 3600;
 
-export type GapKind = 'no-lodging' | 'no-coords' | 'no-price' | 'long-day';
+export type GapKind = 'no-lodging' | 'no-coords' | 'no-price' | 'long-day' | 'booking' | 'booking-shifted';
 
 export interface Gap {
     key: string;

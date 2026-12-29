@@ -3,15 +3,19 @@
   import { onMount } from "svelte";
   import { findGaps } from "$lib/gaps.js";
   import type { TripPlan } from "$lib/plan.js";
-  import type { Stop } from "$lib/types.js";
+  import type { Booking, Stop } from "$lib/types.js";
+  import { bookingGaps } from "$lib/bookings.js";
 
   interface Props {
     tripId: number;
     stops: Stop[];
     plan: TripPlan;
+    /** offene und verschobene Buchungen kommen dazu */
+    bookings?: Booking[];
+    startDate?: string;
     onJump: (stopId: number) => void;
   }
-  let { tripId, stops, plan, onJump }: Props = $props();
+  let { tripId, stops, plan, bookings = [], startDate = "", onJump }: Props = $props();
 
   const key = $derived(`roadtrip.gaps.${tripId}`);
   let hidden = $state<Set<string>>(new Set());
@@ -25,10 +29,10 @@
     try { localStorage.setItem(key, JSON.stringify([...next])); } catch { /* egal */ }
   }
 
-  const all = $derived(stops.length > 1 ? findGaps(stops, plan) : []);
+  const all = $derived(stops.length > 1 ? [...findGaps(stops, plan), ...bookingGaps(bookings, stops, startDate)] : []);
   const shown = $derived(all.filter((g) => !hidden.has(g.key)));
   const hiddenCount = $derived(all.length - shown.length);
-  const ICON = { "no-lodging": "🛏️", "no-coords": "📍", "no-price": "💶", "long-day": "⏱️" } as const;
+  const ICON = { "no-lodging": "🛏️", "no-coords": "📍", "no-price": "💶", "long-day": "⏱️", booking: "🎫", "booking-shifted": "📅" } as const;
 </script>
 
 {#if all.length}

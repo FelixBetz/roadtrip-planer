@@ -33,7 +33,7 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
 | Druckansicht und Auswahl beim Drucken           | erledigt |
 | „Was fehlt noch?“                               | erledigt |
 | Karte groß mit Ortsliste (eigener Branch)       | erledigt |
-| Buchungen (Events, Tickets)                     | Stufe 1 ohne Oberfläche (Branch `feat/bookings`), siehe [buchungen.md](buchungen.md) |
+| Buchungen (Events, Tickets)                     | Stufe 1 und 2 erledigt, ohne Kalender-Export und Tickets, siehe [buchungen.md](buchungen.md) |
 
 ## Entscheidungen
 

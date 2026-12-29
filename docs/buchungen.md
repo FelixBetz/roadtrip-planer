@@ -2,7 +2,8 @@
 
 # Plan: Buchungen (Events, Tickets)
 
-Stand 2026-12-29, mit Felix abgestimmt. Noch nicht umgesetzt.
+Stand 2026-12-29, mit Felix abgestimmt. Stufe 1 und Stufe 2 ohne Kalender-Export sind umgesetzt;
+Stufe 3 (Tickets) fehlt noch.
 
 ## Ziel
 Museen, Führungen, Konzerte, Fähren, Restaurants usw. an der Reise festhalten, damit man unterwegs Uhrzeit, Buchungsnummer und Ticket sofort parat hat, auch offline. Grundsatz: Bedienbarkeit vor Aussehen.

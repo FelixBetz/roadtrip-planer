@@ -8,6 +8,9 @@
   import { localIso, todayInPlan, tripRange, addDays } from "$lib/today.js";
   import { fmtEuro } from "$lib/tolls.js";
   import type { Stop } from "$lib/types.js";
+  import DayBookings from "$lib/components/DayBookings.svelte";
+  import { bookingsByDay } from "$lib/bookings.js";
+  import { invalidateAll } from "$app/navigation";
 
   let { data }: { data: PageData } = $props();
 
@@ -23,6 +26,7 @@
   });
   const found = $derived(today ? todayInPlan(plan, today) : null);
   const range = $derived(tripRange(data.stops, data.trip.start_date));
+  const booked = $derived(bookingsByDay(data.bookings, data.stops).byDay);
 
   /** Übernachtung heute: Ziel des Fahrtags bzw. Ort des Ruhetags (nicht am letzten Ziel) */
   const sleepAt = (d: PlanDay): Stop | null => {
@@ -89,6 +93,13 @@
       {/if}
     </section>
 
+    {#if booked.get(day.dayNumber)?.length}
+      <section class="card">
+        <h2>🎫 Heute gebucht und geplant</h2>
+        <DayBookings tripId={trip.id} bookings={booked.get(day.dayNumber)!} stops={data.stops} startDate={trip.start_date} big onChanged={invalidateAll} />
+      </section>
+    {/if}
+
     {#if stay}
       <section class="card">
         <h2>🛏️ {stay.lodging_name || `Unterkunft in ${stay.name}`}</h2>
@@ -137,6 +148,9 @@
         {:else}
           <p>🏛️ Erkundungstag in {next.at.name}</p>
         {/if}
+        {#each booked.get(next.dayNumber) ?? [] as b (b.id)}
+          <p class="muted">🎫 {b.start_time ? `${b.start_time} ` : ""}{b.title}</p>
+        {/each}
       </section>
     {:else}
       <p class="muted end">🏁 Heute ist der letzte Tag der Reise.</p>

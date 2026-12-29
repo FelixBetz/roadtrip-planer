@@ -48,6 +48,13 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 - 2026-12-29: Buchungen, Stufe 1 ohne Oberfläche: Tabellen `trip_bookings` und `trip_booking_files` (in
   `setup-db`), Schnittstelle zum Laden, Anlegen, Ändern und Löschen, Tag einer Buchung aus dem Plan,
   Verschiebe-Erkennung und offene Buchungen für „Was fehlt noch?“. Plan in [docs/buchungen.md](docs/buchungen.md).
+- 2026-12-29: Buchungen in der Oberfläche: in der Planung beim Ort anlegen (nur Name und Tag, der Rest beim
+  Antippen: Art, Uhrzeit, Personen, Preis, Buchungsnummer, Link, Notiz, Status, eigene Adresse mit Vorschlägen).
+  Tagesübersicht und „Heute“ zeigen sie nach Uhrzeit mit Status, Buchungsnummer, Link und „Navigieren“; hat sich
+  der Tag seit dem Buchen verschoben, kommt ein Hinweis mit „Datum übernehmen“. Offene und verschobene Buchungen
+  stehen in „Was fehlt noch?“, gebuchte mit Preis als Vorschlag in den Kosten, mit eigener Adresse als Pin auf der
+  Karte. Sie werden mitgedruckt und sind offline lesbar. Löschen einer Buchung und „Rückgängig“ nach dem Löschen
+  eines Orts stellen sie wieder her.
 
 ### Geändert
 

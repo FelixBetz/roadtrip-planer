@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { googleMapsUrl, adacUrl, lodgingNavUrl } from './gmaps.js';
+import { googleMapsUrl, adacUrl, lodgingNavUrl, navUrl } from './gmaps.js';
 import type { Stop } from './types.js';
 
 const stop = (id: number, lat: number, lon: number, extra: Partial<Stop> = {}) =>
@@ -31,4 +31,9 @@ test('navigation to the lodging: coordinates without address, nothing without ei
     const u = new URL(lodgingNavUrl(stop(2, 46.5, 11.35, { lodging_lat: 46.51, lodging_lon: 11.33, lodging_address: '  ' }))!);
     assert.equal(u.searchParams.get('destination'), '46.510000,11.330000');
     assert.equal(lodgingNavUrl(stop(2, 46.5, 11.35, { lodging_address: '' })), null);
+});
+test('navigation to a booking: own address, else its coordinates, else nothing', () => {
+    assert.equal(new URL(navUrl('Piazzale degli Uffizi 6, Firenze', 43.77, 11.25)!).searchParams.get('destination'), 'Piazzale degli Uffizi 6, Firenze');
+    assert.equal(new URL(navUrl('', 43.77, 11.25)!).searchParams.get('destination'), '43.770000,11.250000');
+    assert.equal(navUrl(' ', null, null), null);
 });

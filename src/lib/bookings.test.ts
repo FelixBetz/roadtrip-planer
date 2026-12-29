@@ -1,7 +1,10 @@
 // Run with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bookingDate, shiftedBookings, openBookings, nextPlannedDate, parseBooking } from './bookings.js';
+import {
+    bookingDate, shiftedBookings, openBookings, nextPlannedDate, parseBooking, dayChoices, bookingsByDay,
+    bookingCid, bookingSuggestions, bookingGaps, bookingsToRestore, restoreBody,
+} from './bookings.js';
 import type { Booking, Stop, StopKind } from './types.js';
 
 let nextId = 1;
@@ -126,4 +129,62 @@ test('parseBooking beim Ändern: nur übergebene Felder', () => {
     assert.deepEqual(parseBooking({ planned_date: '2026-7-1' }, true), { planned_date: '' });
     assert.deepEqual(parseBooking({ planned_date: '2026-07-01' }, true), { planned_date: '2026-07-01' });
     assert.deepEqual(parseBooking({ title: '' }, true), { error: 'Bitte einen Namen eingeben.' });
+});
+
+test('Tagauswahl: Etappenziel mit Ruhetagen, Zwischenziel, Startort', () => {
+    assert.deepEqual(dayChoices(stops, START, florenz.id), [
+        { offset: 0, label: 'Ankunftstag · Mo., 13.07.' },
+        { offset: 1, label: 'Erkundungstag 1 · Di., 14.07.' },
+        { offset: 2, label: 'Erkundungstag 2 · Mi., 15.07.' },
+    ]);
+    assert.deepEqual(dayChoices(stops, '', verona.id), [{ offset: 0, label: 'am Fahrtag (Tag 1)' }]);
+    assert.deepEqual(dayChoices(stops, '', ulm.id), [{ offset: 0, label: 'Abfahrtstag (Tag 1)' }]);
+    assert.deepEqual(dayChoices(stops, '', florenz.id).map((c) => c.label), ['Ankunftstag (Tag 1)', 'Erkundungstag 1 (Tag 2)', 'Erkundungstag 2 (Tag 3)']);
+});
+
+test('Buchungen je Tag nach Uhrzeit, ohne Uhrzeit zuletzt; ohne passenden Tag extra', () => {
+    const late = booking(florenz.id, { day_offset: 1, start_time: '18:00', title: 'Konzert' });
+    const early = booking(florenz.id, { day_offset: 1, start_time: '09:30', title: 'Uffizien' });
+    const any = booking(florenz.id, { day_offset: 1, title: 'Eis' });
+    const ferry = booking(verona.id, { title: 'Arena' });
+    const lost = booking(florenz.id, { day_offset: 7 });
+    const r = bookingsByDay([late, any, early, ferry, lost], stops);
+    assert.deepEqual(r.byDay.get(2), [early, late, any]);
+    assert.deepEqual(r.byDay.get(1), [ferry]);
+    assert.deepEqual(r.orphans, [lost]);
+});
+
+test('Kostenvorschläge: nur gebuchte mit Preis, feste client_id, nicht doppelt', () => {
+    const a = booking(florenz.id, { status: 'booked', price_cents: 4000, title: 'Uffizien' });
+    const b = booking(florenz.id, { status: 'to_book', price_cents: 1000 });
+    const c = booking(rom.id, { status: 'booked', price_cents: 0 });
+    const d = booking(rom.id, { status: 'booked', price_cents: 2500, title: 'Vatikan' });
+    assert.match(bookingCid(a.id), /^[0-9a-f-]{36}$/);
+    assert.notEqual(bookingCid(5), '00000000-0000-4000-8000-000000000005'); // nicht wie bei Unterkünften
+    const r = bookingSuggestions([a, b, c, d], stops, [{ client_id: bookingCid(d.id) }], [], new Set());
+    assert.deepEqual(r.visible, [{ bookingId: a.id, cid: bookingCid(a.id), title: 'Uffizien, Florenz', amountCents: 4000 }]);
+    assert.deepEqual(bookingSuggestions([a], stops, [], [bookingCid(a.id)], new Set()).visible, []);
+    assert.deepEqual(bookingSuggestions([a], stops, [], [], new Set([a.id])).hidden.length, 1);
+});
+
+test('„Was fehlt noch?“: offene und verschobene Buchungen', () => {
+    const open = booking(florenz.id, { status: 'to_book', title: 'Uffizien' });
+    const moved = booking(florenz.id, { day_offset: 1, status: 'booked', planned_date: '2026-07-15', title: 'Fähre' });
+    const g = bookingGaps([open, moved], stops, START);
+    assert.deepEqual(g.map((x) => [x.kind, x.stopId, x.text]), [
+        ['booking', florenz.id, 'Uffizien in Florenz: noch buchen'],
+        ['booking-shifted', florenz.id, 'Fähre am 15.07. gebucht, laut Plan am 14.07. in Florenz'],
+    ]);
+    const gone = booking(florenz.id, { day_offset: 6, status: 'booked', planned_date: '2026-07-15', title: 'Fähre' });
+    assert.equal(bookingGaps([gone], stops, START)[0].text, 'Fähre am 15.07. gebucht, den Tag gibt es laut Plan nicht mehr');
+});
+
+test('Rückgängig: Buchungen gelöschter Orte kommen an den wiederhergestellten Ort', () => {
+    const a = booking(florenz.id, { status: 'booked', planned_date: '2026-07-14', day_offset: 1 });
+    const b = booking(rom.id);
+    // vorher: Ulm, Florenz, Rom; Florenz gelöscht, beim Rückgängig neu als 77
+    const r = bookingsToRestore([ulm.id, florenz.id, rom.id], [ulm.id, 77, rom.id], [a, b], new Set([ulm.id, rom.id]));
+    assert.deepEqual(r, [{ ...restoreBody(a), stop_id: 77 }]);
+    assert.equal(restoreBody(a).planned_date, '2026-07-14');
+    assert.equal('id' in restoreBody(a), false);
 });

@@ -38,6 +38,9 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 - 2026-12-29: Ausgaben schneller eintragen: der Betrag steht vorn und hat beim Öffnen den Cursor, Knöpfe für häufige
   Ausgaben (Tanken, Laden, Essen, Einkauf, Parken, Eintritt) füllen „Wofür“, und wer ausgelegt hat und die
   Aufteilung stehen wie bei der letzten Ausgabe vorausgewählt (sichtbar und änderbar).
+- 2026-12-29: Routet OpenRouteService nicht (Tageskontingent aufgebraucht, Ausfall), rechnet OSRM die Route als
+  Ersatz, und die Planung sagt es: „Routing-Kontingent für heute aufgebraucht, ab 1 Uhr wieder“ bzw. „Routing
+  gerade nicht erreichbar, Ersatzdienst wird genutzt“. Bisher kam statt einer Route nur die Fehlermeldung von ORS.
 
 ### Geändert
 

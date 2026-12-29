@@ -3,10 +3,12 @@
  *
  * Mit ORS_API_KEY  → OpenRouteService (Autobahn/Maut meiden zuverlässig, max. 50 Punkte)
  * Ohne Key         → öffentlicher OSRM-Demo-Server + Photon (nur zum Ausprobieren)
+ * Routet ORS nicht (Tageskontingent, Ausfall), springt OSRM ein, mit Hinweis in route.warning.
  */
 import { env } from '$env/dynamic/private';
 import type { GeocodeResult, MotorwayUse, RouteData, RouteLeg, TollSection } from '$lib/types.js';
 import { SPECIAL_ROADS, inBox } from '$lib/tolls.js';
+import { isQuotaError, nextUtcMidnight, quotaNotice, OUTAGE_NOTICE } from '$lib/routingNotice.js';
 
 export interface RoutePoint { lat: number; lon: number }
 export interface RouteOptions { avoidHighways: boolean; avoidTolls: boolean }
@@ -20,6 +22,13 @@ const USER_AGENT = 'roadtrip-planer (private Reiseplanung)';
 
 export class RoutingError extends Error {}
 
+/** ORS routet gerade nicht (Kontingent, Ausfall); bis `until` rechnet OSRM, `notice` sieht die Person. */
+class OrsUnavailable extends Error {
+    constructor(readonly notice: string, readonly until: number) { super(notice); }
+}
+let orsRouting: { until: number; notice: string } = { until: 0, notice: '' };
+const orsRoutingBlocked = () => Date.now() < orsRouting.until;
+
 function orsKey(): string | null {
     const k = env.ORS_API_KEY?.trim();
     return k ? k : null;
@@ -29,7 +38,9 @@ function orsKey(): string | null {
 export function routeKey(points: RoutePoint[], opts: RouteOptions): string {
     const p = points.map((s) => `${s.lat.toFixed(5)},${s.lon.toFixed(5)}`).join(';');
     // „v5“: seit Mautabschnitte mit Land und Etappe mitgespeichert werden (v7: mit Position je Abschnitt, v8: Land direkt von ORS, v9: Autobahn-km und Sondermautstrecken, v10: Alpentunnel) – ältere Routen neu berechnen
-    return `${p}|h${opts.avoidHighways ? 1 : 0}t${opts.avoidTolls ? 1 : 0}|${orsKey() ? 'ors' : 'osrm'}|v10`;
+    // Während ORS gesperrt ist, gilt die Ersatzroute als passend; danach wird wieder mit ORS gerechnet
+    const provider = orsKey() && !orsRoutingBlocked() ? 'ors' : 'osrm';
+    return `${p}|h${opts.avoidHighways ? 1 : 0}t${opts.avoidTolls ? 1 : 0}|${provider}|v10`;
 }
 
 // -- Routing -------------------------------------------------------
@@ -37,8 +48,22 @@ export function routeKey(points: RoutePoint[], opts: RouteOptions): string {
 export async function computeRoute(points: RoutePoint[], opts: RouteOptions): Promise<RouteData> {
     if (points.length < 2) throw new RoutingError('Mindestens zwei Orte nötig.');
     const key = orsKey();
-    const result = key ? await routeOrs(points, opts, key) : await routeOsrm(points, opts);
-    return { ...result, key: routeKey(points, opts) };
+    if (!key) return { ...(await routeOsrm(points, opts)), key: routeKey(points, opts) };
+    if (!orsRoutingBlocked()) {
+        try {
+            return { ...(await routeOrs(points, opts, key)), key: routeKey(points, opts) };
+        } catch (e) {
+            if (!(e instanceof OrsUnavailable)) throw e;
+            console.info(`ORS-Routing: bis ${new Date(e.until).toISOString()} rechnet OSRM.`);
+            orsRouting = { until: e.until, notice: e.notice };
+        }
+    }
+    const fallback = await routeOsrm(points, opts).catch((e) => {
+        throw e instanceof RoutingError ? new RoutingError(`${orsRouting.notice} ${e.message}`) : e;
+    });
+    const avoidNote = fallback.warning ? 'Autobahn/Maut meiden kann der Ersatzdienst nicht, die Route ist ohne Einschränkung berechnet.' : '';
+    const warning = [orsRouting.notice, avoidNote].filter(Boolean).join(' ');
+    return { ...fallback, warning, key: routeKey(points, opts) };
 }
 
 async function routeOrs(points: RoutePoint[], opts: RouteOptions, key: string): Promise<Omit<RouteData, 'key'>> {
@@ -67,8 +92,20 @@ async function routeOrs(points: RoutePoint[], opts: RouteOptions, key: string): 
             Accept: 'application/geo+json, application/json',
         },
         body: JSON.stringify(body),
+    }).catch(() => {
+        throw new OrsUnavailable(OUTAGE_NOTICE, Date.now() + 10 * 60_000);
     });
-    const json = await res.json().catch(() => null) as any;
+    const text = await res.text().catch(() => '');
+    const json = (() => { try { return JSON.parse(text); } catch { return null; } })() as any;
+    if (isQuotaError(res.status, text)) {
+        const reset = nextUtcMidnight(new Date());
+        throw new OrsUnavailable(quotaNotice(reset), reset.getTime());
+    }
+    // Ausfall, Minutenlimit oder Key abgelehnt: OSRM übernimmt für 10 Minuten. Andere 4xx sind echte Fehler der Anfrage.
+    if (res.status >= 500 || res.status === 429 || res.status === 401 || res.status === 403) {
+        console.warn(`ORS-Routing: ${res.status} ${text.slice(0, 200)}`);
+        throw new OrsUnavailable(OUTAGE_NOTICE, Date.now() + 10 * 60_000);
+    }
     if (!res.ok) {
         const msg = json?.error?.message ?? json?.error ?? res.statusText;
         throw new RoutingError(`OpenRouteService: ${typeof msg === 'string' ? msg : JSON.stringify(msg)}`);

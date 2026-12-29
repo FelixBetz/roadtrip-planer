@@ -1,8 +1,7 @@
 import { error, redirect, type Handle } from '@sveltejs/kit';
 import { getAuthSession, getUserById } from '$lib/db.js';
-import { hashToken } from '$lib/security.js';
+import { hashToken, isPublicPath } from '$lib/security.js';
 
-const PUBLIC_PATHS = ['/login', '/register'];
 // Mit vorläufigem Passwort vom Admin geht nur das: eigenes Passwort wählen oder abmelden
 const MUST_CHANGE_PATHS = ['/account', '/logout'];
 
@@ -26,7 +25,7 @@ export const handle: Handle = async ({ event, resolve }) => {
     const path = event.url.pathname;
     const isApi = path.startsWith('/api/');
 
-    if (!event.locals.user && !under(path, PUBLIC_PATHS)) {
+    if (!event.locals.user && !isPublicPath(path)) {
         // Nach dem Anmelden zurück zur aufgerufenen Seite (z.B. ein Einladungslink)
         const next = event.request.method === 'GET' && !isApi && path !== '/' ? `?next=${encodeURIComponent(path + event.url.search)}` : '';
         redirect(303, `/login${next}`);

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     hashToken, newToken, lockedUntil, LOGIN_USER, REGISTER_IP, safeNext, isAdmin,
-    deletionPlan, inviteActive, INVITE_DAYS, inviteExpiresAt, tempPassword,
+    deletionPlan, inviteActive, INVITE_DAYS, inviteExpiresAt, tempPassword, isPublicPath,
 } from './security.js';
 
 const MIN = 60_000;
@@ -88,4 +88,16 @@ test('a temporary password is easy to read out and long enough', () => {
     const p = tempPassword();
     assert.match(p, /^[a-km-z2-9]{4}-[a-km-z2-9]{4}-[a-km-z2-9]{4}$/);
     assert.notEqual(tempPassword(), p);
+});
+
+test('without login only the login pages and the cron endpoints are open', () => {
+    assert.equal(isPublicPath('/login'), true);
+    assert.equal(isPublicPath('/register'), true);
+    assert.equal(isPublicPath('/api/cron/x'), true);
+    assert.equal(isPublicPath('/api/cron/tickets'), true);
+    assert.equal(isPublicPath('/api/cronx'), false);
+    assert.equal(isPublicPath('/api/cron'), false);
+    assert.equal(isPublicPath('/api/trips'), false);
+    assert.equal(isPublicPath('/loginx'), false);
+    assert.equal(isPublicPath('/'), false);
 });

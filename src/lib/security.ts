@@ -87,3 +87,12 @@ export function tempPassword(): string {
     const part = () => Array.from({ length: 4 }, () => TEMP_ALPHABET[randomInt(TEMP_ALPHABET.length)]).join('');
     return `${part()}-${part()}-${part()}`;
 }
+
+// Ohne Anmeldung erreichbar. /api/cron/ ruft Vercel nach Zeitplan auf; jeder Endpunkt dort
+// prüft selbst „Authorization: Bearer CRON_SECRET“.
+const PUBLIC_PAGES = ['/login', '/register'];
+const PUBLIC_PREFIXES = ['/api/cron/'];
+
+export function isPublicPath(path: string): boolean {
+    return PUBLIC_PAGES.some((p) => path === p || path.startsWith(p + '/')) || PUBLIC_PREFIXES.some((p) => path.startsWith(p));
+}

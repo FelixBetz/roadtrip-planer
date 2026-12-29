@@ -326,8 +326,8 @@
   :global(body) {
     margin: 0;
     font-family: "Segoe UI", system-ui, sans-serif;
-    background: #f3f4f6;
-    color: #1e293b;
+    background: var(--bg);
+    color: var(--text);
   }
 
   .summary-page {
@@ -343,22 +343,22 @@
     margin-bottom: 1.25rem;
   }
   .back-link {
-    color: #2563eb;
+    color: var(--link);
     text-decoration: none;
     font-size: 0.9rem;
   }
   .print {
-    border: 1px solid #cbd5e1;
-    background: white;
-    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    border-radius: var(--radius);
     padding: 0.35rem 0.75rem;
     cursor: pointer;
   }
 
   .cover {
     text-align: center;
-    background: #fff;
-    border-radius: 12px;
+    background: var(--surface);
+    border-radius: var(--radius-lg);
     padding: 1.5rem;
     margin-bottom: 1rem;
   }
@@ -366,10 +366,10 @@
     font-size: 1.7rem;
     font-weight: 800;
     margin: 0 0 0.3rem;
-    color: #0f172a;
+    color: var(--text);
   }
   .trip-desc {
-    color: #64748b;
+    color: var(--muted);
     margin: 0 0 1.25rem;
   }
   .cover-stats {
@@ -385,7 +385,7 @@
   .cval {
     font-size: 1.5rem;
     font-weight: 800;
-    color: #1e3a8a;
+    color: var(--heading);
   }
   .cval.small {
     font-size: 1.05rem;
@@ -393,26 +393,26 @@
   }
   .clabel {
     font-size: 0.75rem;
-    color: #64748b;
+    color: var(--muted);
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
   .route-opts {
     margin: 1rem 0 0;
     font-size: 0.85rem;
-    color: #92400e;
+    color: var(--warn);
   }
   .tolls {
     margin: 1rem 0 0;
     font-size: 0.9rem;
-    color: #475569;
+    color: var(--text-2);
   }
   .tolls strong {
-    color: #92400e;
+    color: var(--warn);
   }
   .tolls a,
   .day-toll {
-    color: #92400e;
+    color: var(--warn);
   }
   .day-toll {
     margin-left: 0.4rem;
@@ -420,8 +420,8 @@
   }
 
   .toll-card {
-    background: white;
-    border-radius: 12px;
+    background: var(--surface);
+    border-radius: var(--radius-lg);
     padding: 1rem 1.25rem;
     margin-top: 1rem;
     break-inside: avoid;
@@ -439,14 +439,14 @@
   }
   .adac a {
     font-weight: 600;
-    color: #1d4ed8;
+    color: var(--link);
   }
   .adac span {
-    color: #64748b;
+    color: var(--muted);
   }
   .adac-day {
     font-size: 0.8rem;
-    color: #1d4ed8;
+    color: var(--link);
   }
   .toll-card h3 {
     margin: 1.25rem 0 0.4rem;
@@ -459,9 +459,9 @@
   }
   .toll-card th {
     text-align: left;
-    color: #64748b;
+    color: var(--muted);
     font-weight: 600;
-    border-bottom: 2px solid #e2e8f0;
+    border-bottom: 2px solid var(--border);
     padding: 0.3rem 0.5rem;
   }
   .toll-card td {
@@ -469,13 +469,13 @@
     vertical-align: top;
   }
   .toll-card tr.first td {
-    border-top: 1px solid #e2e8f0;
+    border-top: 1px solid var(--border);
   }
   .toll-card .stage {
-    color: #1e3a8a;
+    color: var(--heading);
   }
   .toll-card .calc {
-    color: #64748b;
+    color: var(--muted);
   }
   .toll-card .num {
     text-align: right;
@@ -483,16 +483,16 @@
   }
   .toll-card .subtotal td {
     font-weight: 600;
-    color: #475569;
+    color: var(--text-2);
     padding-bottom: 0.6rem;
   }
   .toll-card .subtotal td:first-child {
     text-align: right;
   }
   .toll-card tfoot td {
-    border-top: 2px solid #e2e8f0;
+    border-top: 2px solid var(--border);
     font-weight: 800;
-    color: #92400e;
+    color: var(--warn);
     padding-top: 0.5rem;
   }
   .toll-card tfoot td:first-child {
@@ -500,12 +500,12 @@
   }
   .toll-intro {
     font-size: 0.85rem;
-    color: #475569;
+    color: var(--text-2);
     margin: 0.4rem 0;
   }
   .toll-rules {
     font-size: 0.85rem;
-    color: #334155;
+    color: var(--text-2);
     margin: 0.25rem 0 0.5rem;
     padding-left: 1.2rem;
   }
@@ -525,15 +525,15 @@
     }
   }
   .alert {
-    background: #fef2f2;
-    color: #b91c1c;
-    border-radius: 8px;
+    background: var(--danger-soft);
+    color: var(--danger);
+    border-radius: var(--radius);
     padding: 0.5rem 0.8rem;
   }
 
   .strip-card {
-    background: white;
-    border-radius: 12px;
+    background: var(--surface);
+    border-radius: var(--radius-lg);
     padding: 0.75rem 1rem;
     margin-bottom: 1rem;
   }
@@ -544,16 +544,16 @@
     gap: 0.4rem;
   }
   .day {
-    background: white;
+    background: var(--surface);
     border-left: 5px solid var(--c);
-    border-radius: 8px;
+    border-radius: var(--radius);
     padding: 0.5rem 0.85rem;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
     break-inside: avoid;
   }
   .day.rest {
-    border-left: 5px solid #f59e0b;
-    background: #fffdf5;
+    border-left: 5px solid var(--warn-border);
+    background: var(--warn-soft);
   }
   .day-head {
     display: flex;
@@ -567,18 +567,18 @@
   }
   .day-date {
     font-size: 0.85rem;
-    color: #64748b;
+    color: var(--muted);
     min-width: 5.5rem;
   }
   .day-route {
     font-weight: 600;
-    color: #1e3a8a;
+    color: var(--heading);
   }
   .nights {
     font-size: 0.8rem;
     font-weight: 600;
-    color: #4338ca;
-    background: #eef2ff;
+    color: var(--link);
+    background: var(--accent-soft);
     border-radius: 999px;
     padding: 0.05rem 0.5rem;
     white-space: nowrap;
@@ -586,30 +586,30 @@
   .day-stats {
     margin-left: auto;
     font-size: 0.85rem;
-    color: #475569;
+    color: var(--text-2);
     white-space: nowrap;
   }
   .gmaps {
     font-size: 0.8rem;
     font-weight: 600;
-    color: #1d4ed8;
-    background: #eff6ff;
-    border: 1px solid #bfdbfe;
+    color: var(--link);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
     border-radius: 999px;
     padding: 0.05rem 0.55rem;
     text-decoration: none;
     white-space: nowrap;
   }
   .gmaps:hover {
-    background: #dbeafe;
+    background: var(--accent-soft);
   }
   .adac-btn {
-    color: #713f12;
-    background: #fefce8;
-    border-color: #fde047;
+    color: var(--warn);
+    background: var(--warn-soft);
+    border-color: var(--warn-border);
   }
   .adac-btn:hover {
-    background: #fef9c3;
+    background: var(--warn-soft);
   }
   .gmaps-all {
     margin: 0.6rem 0 0;
@@ -625,11 +625,11 @@
   }
   .gmaps-hint {
     font-size: 0.8rem;
-    color: #64748b;
+    color: var(--muted);
   }
   .visit {
     margin-left: 0.4rem;
-    color: #9d174d;
+    color: var(--pink);
   }
   .day-items {
     list-style: none;
@@ -649,7 +649,7 @@
     font-weight: 600;
   }
   .item-meta {
-    color: #64748b;
+    color: var(--muted);
   }
   .lodging-addr {
     text-decoration: none;
@@ -661,15 +661,15 @@
   .nav-btn {
     font-size: 0.8rem;
     font-weight: 600;
-    color: #fff;
-    background: #15803d;
+    color: var(--on-accent);
+    background: var(--success-bg);
     border-radius: 999px;
     padding: 0.05rem 0.6rem;
     text-decoration: none;
     white-space: nowrap;
   }
   .nav-btn:hover {
-    background: #166534;
+    background: var(--success-bg);
   }
   .lodging-info {
     flex-basis: 100%;
@@ -681,10 +681,10 @@
     display: none;
   }
   .lodging-info a {
-    color: #1d4ed8;
+    color: var(--link);
   }
   .item-notes {
-    color: #334155;
+    color: var(--text-2);
     white-space: pre-wrap;
     flex-basis: 100%;
   }
@@ -731,14 +731,14 @@
 
   .summary-footer {
     text-align: center;
-    color: #94a3b8;
+    color: var(--faint);
     font-size: 0.8rem;
     margin-top: 2rem;
   }
 
   @media print {
     :global(body) {
-      background: white;
+      background: var(--surface);
     }
     .top-bar,
     .gmaps,
@@ -750,7 +750,7 @@
     .cover,
     .strip-card {
       box-shadow: none;
-      border: 1px solid #e2e8f0;
+      border: 1px solid var(--border);
     }
   }
 </style>

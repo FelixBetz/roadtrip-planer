@@ -247,11 +247,12 @@
   .band span {
     position: relative;
     top: -10px;
-    background: white;
+    background: var(--surface);
     padding: 0 6px;
     font-size: 0.75rem;
     font-weight: 700;
-    color: var(--c);
+    /* Tagesfarbe, zum Text hin abgedunkelt bzw. aufgehellt: gut lesbar, hell wie dunkel */
+    color: color-mix(in srgb, var(--c) 70%, var(--text));
     white-space: nowrap;
   }
 
@@ -266,10 +267,10 @@
     padding: 2px 4px;
     font: inherit;
     font-size: 0.8rem;
-    color: #0f172a;
+    color: var(--text);
     white-space: nowrap;
     cursor: pointer;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     max-width: 160px;
   }
   .label strong {
@@ -278,22 +279,22 @@
     max-width: 150px;
   }
   .label small {
-    color: #64748b;
+    color: var(--muted);
     font-size: 0.7rem;
   }
   .labels.top .label {
-    color: #9d174d;
+    color: var(--pink);
   }
   .label.selected {
-    background: #fef3c7;
+    background: var(--warn-soft);
   }
   .label small.rest-date {
-    color: #92400e;
+    color: var(--warn);
   }
   .rest {
     margin-top: 2px;
-    background: #fef3c7;
-    color: #92400e;
+    background: var(--warn-soft);
+    color: var(--warn);
     border-radius: 999px;
     padding: 0 6px;
     font-size: 0.68rem;
@@ -314,7 +315,7 @@
     top: 9px;
     transform: translateX(-50%);
     font-size: 0.66rem;
-    color: #475569;
+    color: var(--text-2);
     text-align: center;
     line-height: 1.15;
     white-space: nowrap;
@@ -327,30 +328,30 @@
     height: 20px;
     margin-left: -10px;
     border-radius: 50%;
-    background: white;
-    border: 4px solid #1e3a8a;
+    background: var(--surface);
+    border: 4px solid var(--brand);
     box-sizing: border-box;
     cursor: pointer;
     padding: 0;
     z-index: 1;
   }
   .dot.end {
-    background: #1e3a8a;
+    background: var(--brand);
   }
   .dot.poi {
     top: 11px;
     width: 14px;
     height: 14px;
     margin-left: -7px;
-    border: 3px solid #db2777;
+    border: 3px solid var(--pink-border);
     border-radius: 3px;
     transform: rotate(45deg);
   }
   .dot.selected {
-    box-shadow: 0 0 0 4px #fde68a;
+    box-shadow: 0 0 0 4px var(--warn-border);
   }
   .strip-empty {
-    color: #64748b;
+    color: var(--muted);
     font-size: 0.9rem;
     margin: 0.5rem 0;
   }

@@ -2,11 +2,20 @@
   import { enhance } from "$app/forms";
   import type { PageData, ActionData } from "./$types.js";
   import { readOutbox, writeOutbox, forgetUser } from "$lib/outbox.js";
+  import { onMount } from "svelte";
+  import { applyTheme, nextTheme, saveTheme, themeLabel, type Theme } from "$lib/theme.js";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
   let showCreate = $state(false);
   let creating = $state(false);
+
+  let theme = $state<Theme>("auto");
+  onMount(() => (theme = applyTheme()));
+  function switchTheme() {
+    theme = nextTheme(theme);
+    saveTheme(theme);
+  }
 
   /** Ohne Netz erfasste Ausgaben gingen beim Abmelden verloren: vorher fragen */
   function confirmLogout(e: SubmitEvent) {
@@ -32,9 +41,14 @@
       <h1>🚗 Roadtrip-Planer</h1>
       <p class="welcome">Hallo, <strong>{data.user.username}</strong></p>
     </div>
-    <form method="POST" action="/logout" onsubmit={confirmLogout}>
-      <button type="submit" class="logout-btn">Abmelden</button>
-    </form>
+    <div class="dash-actions">
+      <button type="button" class="logout-btn" onclick={switchTheme} title="Darstellung: Automatisch (wie das System), Hell oder Dunkel">
+        {themeLabel(theme)}
+      </button>
+      <form method="POST" action="/logout" onsubmit={confirmLogout}>
+        <button type="submit" class="logout-btn">Abmelden</button>
+      </form>
+    </div>
   </header>
 
   <section class="tours-section">
@@ -152,15 +166,6 @@
   :global(*, *::before, *::after) {
     box-sizing: border-box;
   }
-  :global(body) {
-    margin: 0;
-    font-family:
-      system-ui,
-      -apple-system,
-      sans-serif;
-    background: #f3f4f6;
-    color: #111827;
-  }
 
   .dashboard {
     max-width: 720px;
@@ -179,32 +184,40 @@
   .dash-header-left h1 {
     margin: 0;
     font-size: 1.6rem;
-    color: #1e3a8a;
+    color: var(--heading);
   }
   .welcome {
     margin: 0.2rem 0 0;
-    color: #6b7280;
+    color: var(--muted);
     font-size: 0.9rem;
   }
 
+  .dash-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+
   .logout-btn {
+    color: var(--text);
     padding: 0.5rem 1rem;
-    background: #f3f4f6;
-    border: 1px solid #d1d5db;
-    border-radius: 8px;
+    background: var(--bg);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
     cursor: pointer;
     font-size: 0.9rem;
     transition: background 0.15s;
   }
   .logout-btn:hover {
-    background: #e5e7eb;
+    background: var(--border);
   }
 
   .tours-section {
-    background: white;
-    border-radius: 16px;
+    background: var(--surface);
+    border-radius: var(--radius-lg);
     padding: 1.5rem;
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+    box-shadow: var(--shadow);
   }
 
   .tours-header {
@@ -220,17 +233,17 @@
 
   .create-btn {
     padding: 0.45rem 1rem;
-    background: #3b82f6;
-    color: white;
+    background: var(--accent);
+    color: var(--on-accent);
     border: none;
-    border-radius: 8px;
+    border-radius: var(--radius);
     cursor: pointer;
     font-weight: 600;
     font-size: 0.9rem;
     transition: background 0.15s;
   }
   .create-btn:hover {
-    background: #2563eb;
+    background: var(--accent);
   }
 
   .create-form {
@@ -239,22 +252,22 @@
     gap: 0.5rem;
     margin-bottom: 1.25rem;
     padding: 1rem;
-    background: #f9fafb;
-    border-radius: 10px;
+    background: var(--surface-2);
+    border-radius: var(--radius);
   }
   .create-form input {
     flex: 1 1 200px;
     padding: 0.55rem 0.8rem;
-    border: 1px solid #d1d5db;
-    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
     font-size: 1rem;
   }
   .create-form button {
     padding: 0.55rem 1.2rem;
-    background: #3b82f6;
-    color: white;
+    background: var(--accent);
+    color: var(--on-accent);
     border: none;
-    border-radius: 8px;
+    border-radius: var(--radius);
     cursor: pointer;
     font-weight: 600;
   }
@@ -265,9 +278,9 @@
 
   .error {
     width: 100%;
-    background: #fef2f2;
-    color: #dc2626;
-    border-radius: 8px;
+    background: var(--danger-soft);
+    color: var(--danger);
+    border-radius: var(--radius);
     padding: 0.5rem 0.8rem;
     font-size: 0.9rem;
     margin: 0;
@@ -275,7 +288,7 @@
 
   .empty {
     text-align: center;
-    color: #9ca3af;
+    color: var(--faint);
     padding: 2rem 0;
   }
 
@@ -292,14 +305,14 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    background: #f9fafb;
-    border: 1px solid #e5e7eb;
-    border-radius: 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
     overflow: hidden;
     transition: border-color 0.15s;
   }
   .tour-card:hover {
-    border-color: #3b82f6;
+    border-color: var(--accent);
   }
 
   .tour-link {
@@ -318,15 +331,15 @@
   }
   .tour-desc {
     font-size: 0.85rem;
-    color: #6b7280;
+    color: var(--muted);
   }
   .shared {
     font-size: 0.78rem;
-    color: #7c3aed;
+    color: var(--violet);
   }
   .tour-date {
     font-size: 0.78rem;
-    color: #9ca3af;
+    color: var(--faint);
     margin-top: 0.1rem;
   }
 
@@ -339,11 +352,11 @@
     cursor: pointer;
     font-size: 1.1rem;
     padding: 0.4rem;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     transition: background 0.15s;
   }
   .delete-btn:hover {
-    background: #fef2f2;
+    background: var(--danger-soft);
   }
 
   /* ── Mobile ── */

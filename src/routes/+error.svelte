@@ -25,11 +25,11 @@
     font-family: system-ui, -apple-system, sans-serif;
   }
   h1 {
-    color: #1e3a8a;
+    color: var(--heading);
     font-size: 1.4rem;
   }
   p {
-    color: #4b5563;
+    color: var(--text-2);
   }
   .actions {
     display: flex;
@@ -44,19 +44,19 @@
     font-weight: 600;
     min-height: 44px;
     padding: 0 1.1rem;
-    border-radius: 8px;
+    border-radius: var(--radius);
     display: inline-flex;
     align-items: center;
     text-decoration: none;
     cursor: pointer;
   }
   a {
-    background: #1e3a8a;
-    color: #fff;
+    background: var(--brand);
+    color: var(--on-accent);
   }
   button {
-    background: #fff;
-    color: #1e3a8a;
-    border: 1px solid #c7d2fe;
+    background: var(--surface);
+    color: var(--heading);
+    border: 1px solid var(--accent-border);
   }
 </style>

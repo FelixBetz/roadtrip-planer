@@ -2,6 +2,8 @@
 	import favicon from '$lib/assets/favicon.svg';
 	// Global laden, damit die Leaflet-Karte beim ersten Mount korrekt positioniert ist.
 	import 'leaflet/dist/leaflet.css';
+	import '../app.css';
+	import { applyTheme } from '$lib/theme.js';
 	import { onMount } from 'svelte';
 	import { updated } from '$app/state';
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
@@ -10,6 +12,14 @@
 	let { children } = $props();
 
 	onMount(watchNetwork);
+
+	// „Automatisch“ folgt der Systemeinstellung auch, wenn sie sich bei offener App ändert
+	onMount(() => {
+		const mq = matchMedia('(prefers-color-scheme: dark)');
+		const follow = () => applyTheme();
+		mq.addEventListener('change', follow);
+		return () => mq.removeEventListener('change', follow);
+	});
 
 	afterNavigate(({ type, to }) => {
 		if (to) checkCached(to.url.pathname, type === 'enter');
@@ -60,18 +70,18 @@
 		justify-content: center;
 		gap: 0.3rem 0.8rem;
 		padding: 0.45rem 0.8rem;
-		font: 0.85rem/1.35 system-ui, -apple-system, sans-serif;
+		font: 0.85rem/1.35 var(--font);
 		text-align: center;
 	}
 	.offline {
-		background: #fef3c7;
-		color: #78350f;
-		border-bottom: 1px solid #fcd34d;
+		background: var(--warn-soft);
+		color: var(--warn);
+		border-bottom: 1px solid var(--warn-border);
 	}
 	.update {
-		background: #dbeafe;
-		color: #1e3a8a;
-		border-bottom: 1px solid #93c5fd;
+		background: var(--accent-soft);
+		color: var(--heading);
+		border-bottom: 1px solid var(--accent-border);
 	}
 	.pwa-bar button {
 		font: inherit;
@@ -79,7 +89,7 @@
 		padding: 0.2rem 0.8rem;
 		border-radius: 999px;
 		border: 1px solid currentColor;
-		background: #fff;
+		background: var(--surface);
 		color: inherit;
 		cursor: pointer;
 	}

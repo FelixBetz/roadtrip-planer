@@ -8,6 +8,16 @@
 		<link rel="manifest" href="/manifest.webmanifest" />
 		<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
 		<meta name="theme-color" content="#1e3a8a" />
+		<script>
+			// Hell/Dunkel vor dem ersten Bild setzen, damit nichts aufblitzt (Regel wie src/lib/theme.ts)
+			try {
+				var t = localStorage.getItem('roadtrip.theme');
+				if (t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)) {
+					document.documentElement.classList.add('dark');
+					document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0f141b');
+				}
+			} catch (e) {}
+		</script>
 		<meta name="apple-mobile-web-app-title" content="Roadtrip" />
 		%sveltekit.head%
 	</head>

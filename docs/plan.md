@@ -25,9 +25,13 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
 | Bedienung am Handy                              | erledigt |
 | PWA, offline lesen, Ausgaben offline erfassen   | erledigt |
 | Unterkünfte in die Kosten übernehmen            | erledigt |
+| Gestaltung und Dunkelmodus                      | erledigt |
+| Leiste unten am Handy                           | offen    |
+| 
 
 ## Entscheidungen
 
+- Grundsatz: Bedienbarkeit immer vor Aussehen. (Felix, 2026-12-29)
 - Nach jedem Commit gleich pushen. (Felix, 2026-12-09)
 - Bei den Kosten nur Mitglieder der Reise mit Login, keine frei eingetragenen Namen. (Felix, 2026-12-27)
 - Aufteilung in Prozent statt in Anteilen. (Felix, 2026-12-27)

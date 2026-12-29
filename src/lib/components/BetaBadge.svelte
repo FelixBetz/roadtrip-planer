@@ -7,8 +7,8 @@
     margin-left: 0.35em;
     padding: 0 0.4em;
     border-radius: 999px;
-    background: #ede9fe;
-    color: #6d28d9;
+    background: var(--violet-soft);
+    color: var(--violet);
     font-size: 0.7em;
     font-weight: 600;
     line-height: 1.6;

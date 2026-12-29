@@ -498,7 +498,7 @@
     width: 100%;
     height: 100%;
     min-height: 360px;
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
   }
   .busy-badge {
     position: absolute;
@@ -507,7 +507,7 @@
     transform: translateX(-50%);
     z-index: 1000;
     background: #1e293b;
-    color: white;
+    color: var(--on-accent);
     font-size: 0.85rem;
     padding: 0.35rem 0.8rem;
     border-radius: 999px;
@@ -524,20 +524,20 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.6rem;
-    background: #1e3a8a;
-    color: white;
+    background: var(--brand);
+    color: var(--on-accent);
     font-size: 0.85rem;
     padding: 0.3rem 0.35rem 0.3rem 0.8rem;
-    border-radius: 10px;
+    border-radius: var(--radius);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
   }
   .reroute-bar button {
     flex: none;
     min-height: 40px;
     border: none;
-    border-radius: 8px;
-    background: white;
-    color: #1e3a8a;
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--heading);
     font: inherit;
     font-weight: 600;
     padding: 0 0.8rem;
@@ -549,7 +549,7 @@
     background: rgba(37, 99, 235, 0.9);
     border: 3px solid white;
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
-    color: white;
+    color: var(--on-accent);
     font-size: 26px;
     line-height: 42px;
     text-align: center;
@@ -560,8 +560,8 @@
     margin-top: 0.4rem;
     padding: 0.15rem 0.7rem;
     border-radius: 999px;
-    background: #15803d;
-    color: #fff;
+    background: var(--success-bg);
+    color: var(--on-accent);
     font-weight: 600;
     text-decoration: none;
   }
@@ -576,8 +576,8 @@
     width: 30px;
     height: 30px;
     border-radius: 50%;
-    background: white;
-    border: 2px solid #1e3a8a;
+    background: var(--surface);
+    border: 2px solid var(--brand);
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
     font-size: 16px;
     line-height: 26px;
@@ -612,8 +612,8 @@
     display: flex;
     align-items: center;
     gap: 0.4rem;
-    background: rgba(255, 255, 255, 0.92);
-    border-radius: 6px;
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    border-radius: var(--radius-sm);
     padding: 0.25rem 0.55rem;
     font-size: 0.8rem;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
@@ -631,14 +631,14 @@
     cursor: pointer;
   }
   .charger-status {
-    color: #64748b;
+    color: var(--muted);
     max-width: 16rem;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .charger-status.error {
-    color: #b91c1c;
+    color: var(--danger);
   }
   :global(.charger-pop) {
     display: flex;
@@ -650,16 +650,16 @@
     margin: 0.3rem 0 0.1rem;
   }
   :global(.charger-addr) {
-    color: #64748b;
+    color: var(--muted);
   }
   :global(.charger-off) {
-    color: #b91c1c;
+    color: var(--danger);
   }
   .toll-swatch {
     width: 22px;
     height: 10px;
     border-radius: 3px;
-    background: linear-gradient(#facc15 0 30%, #1e3a8a 30% 70%, #facc15 70%);
+    background: linear-gradient(#facc15 0 30%, var(--brand) 30% 70%, #facc15 70%);
   }
 
   :global(.route-hit) {
@@ -672,7 +672,7 @@
     width: 14px;
     height: 14px;
     border-radius: 50%;
-    background: white;
+    background: var(--surface);
     border: 3px solid #1e293b;
     box-sizing: border-box;
     cursor: move;
@@ -680,7 +680,7 @@
   :global(.via-dot.ghost) {
     width: 16px;
     height: 16px;
-    border-color: #3b82f6;
+    border-color: var(--accent);
     opacity: 0.85;
   }
   :global(.stop-pin) {
@@ -688,22 +688,22 @@
     align-items: center;
     gap: 0.3rem;
     white-space: nowrap;
-    background: white;
-    border: 2px solid #1e3a8a;
+    background: var(--surface);
+    border: 2px solid var(--brand);
     border-radius: 999px;
     padding: 2px 9px 2px 4px;
     font: 600 12px/1.2 system-ui, sans-serif;
-    color: #0f172a;
+    color: var(--text);
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
     cursor: pointer;
   }
   :global(.stop-pin.poi) {
-    border-color: #db2777;
+    border-color: var(--pink-border);
     font-weight: 500;
   }
   :global(.stop-pin.selected) {
-    background: #fef3c7;
-    border-color: #f59e0b;
+    background: var(--warn-soft);
+    border-color: var(--warn-border);
   }
   :global(.stop-pin .pin-icon) {
     font-size: 14px;
@@ -714,17 +714,17 @@
     gap: 0.35rem;
   }
   :global(.map-popup button) {
-    border: 1px solid #cbd5e1;
-    background: #f8fafc;
-    border-radius: 6px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-2);
+    border-radius: var(--radius-sm);
     padding: 0.35rem 0.6rem;
     font-size: 0.85rem;
     cursor: pointer;
     text-align: left;
   }
   :global(.map-popup button:hover) {
-    background: #dbeafe;
-    border-color: #3b82f6;
+    background: var(--accent-soft);
+    border-color: var(--accent);
   }
 
   /* Touch: Popup-Knöpfe und Auswahl groß genug zum Tippen, 16px gegen den iOS-Zoom */

@@ -1,0 +1,166 @@
+/*
+ * Gemeinsame Gestaltung: Farben, Abstände, Radien und Schrift als Variablen.
+ * Grundsatz: Bedienbarkeit vor Aussehen (Kontrast mind. 4,5:1, sichtbarer Fokus, Tippflächen 44 px).
+ * Dunkel gilt nur am Bildschirm (html.dark, gesetzt von src/lib/theme.ts); gedruckt wird immer hell.
+ */
+:root {
+	--font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+	--bg: #f2f4f8;
+	--surface: #ffffff;
+	--surface-2: #f7f9fc;
+	--border: #e3e8ef;
+	--border-strong: #cbd5e1;
+	--text: #0f172a;
+	--text-2: #475569;
+	--muted: #5b6b80;
+	--faint: #5f6d80;
+	--heading: #1e3a8a;
+	--link: #1d4ed8;
+
+	--accent: #2563eb;
+	--accent-strong: #1d4ed8;
+	--accent-soft: #eef4ff;
+	--accent-border: #bfd3fe;
+	--on-accent: #ffffff;
+	--brand: #1e3a8a;
+	--focus: #2563eb;
+
+	--success: #15803d;
+	--success-bg: #15803d;
+	--danger: #b91c1c;
+	--danger-soft: #fef2f2;
+	--danger-border: #dc2626;
+	--warn: #92400e;
+	--warn-soft: #fef6df;
+	--warn-border: #f2c94c;
+	--pink: #9d174d;
+	--pink-soft: #fdf2f8;
+	--pink-border: #db2777;
+	--violet: #6d28d9;
+	--violet-soft: #f1ecfe;
+
+	--radius-sm: 8px;
+	--radius: 10px;
+	--radius-lg: 16px;
+	--shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 14px rgba(15, 23, 42, 0.05);
+	--shadow-lg: 0 8px 30px rgba(15, 23, 42, 0.12);
+	--tap: 44px;
+
+	color-scheme: light;
+}
+
+@media screen {
+	html.dark {
+		--bg: #0f141b;
+		--surface: #171d26;
+		--surface-2: #1d2430;
+		--border: #2a3341;
+		--border-strong: #3b4657;
+		--text: #e6ebf2;
+		--text-2: #bcc6d3;
+		--muted: #97a3b3;
+		--faint: #8794a8;
+		--heading: #c3d4fd;
+		--link: #8fb4ff;
+
+		--accent: #2f6ae6;
+		--accent-strong: #3b77f0;
+		--accent-soft: #172440;
+		--accent-border: #2d4a82;
+		--brand: #1e3a8a;
+		--focus: #8fb4ff;
+
+		--success: #4ade80;
+		--danger: #f87171;
+		--danger-soft: #2c1517;
+		--danger-border: #ef4444;
+		--warn: #f5c451;
+		--warn-soft: #2a2312;
+		--warn-border: #6b5418;
+		--pink: #f9a8d4;
+		--pink-soft: #2b1422;
+		--pink-border: #ec4899;
+		--violet: #c4b5fd;
+		--violet-soft: #221b3b;
+
+		--shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+		--shadow-lg: 0 8px 30px rgba(0, 0, 0, 0.5);
+
+		color-scheme: dark;
+	}
+}
+
+body {
+	margin: 0;
+	font-family: var(--font);
+	background: var(--bg);
+	color: var(--text);
+	-webkit-font-smoothing: antialiased;
+	-webkit-tap-highlight-color: transparent;
+}
+
+a {
+	color: var(--link);
+}
+
+/* Formularfelder folgen hell/dunkel, solange eine Seite nichts anderes vorgibt */
+button,
+input,
+select,
+textarea {
+	font-family: inherit;
+}
+input,
+select,
+textarea {
+	color: var(--text);
+	background-color: var(--surface);
+}
+button {
+	color: inherit;
+}
+
+/* Fokus immer sichtbar, aber nur bei Tastatur (nicht bei jedem Antippen) */
+:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+}
+
+/* Leaflet: Bedienelemente und Popups im gleichen Look, auch dunkel; die Karte selbst bleibt hell lesbar */
+.leaflet-container {
+	font-family: var(--font);
+	background: var(--surface-2);
+}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip,
+.leaflet-bar a,
+.leaflet-control-attribution {
+	background: var(--surface) !important;
+	color: var(--text) !important;
+}
+.leaflet-popup-content-wrapper {
+	border-radius: var(--radius) !important;
+	box-shadow: var(--shadow-lg) !important;
+}
+.leaflet-bar a {
+	border-color: var(--border) !important;
+}
+.leaflet-container a.leaflet-popup-close-button {
+	color: var(--muted);
+}
+@media screen {
+	html.dark .leaflet-tile-pane {
+		filter: brightness(0.88) contrast(1.05);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}

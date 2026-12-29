@@ -596,8 +596,8 @@
   :global(body) {
     margin: 0;
     font-family: "Segoe UI", system-ui, sans-serif;
-    background: #f3f4f6;
-    color: #1e293b;
+    background: var(--bg);
+    color: var(--text);
   }
   .costs-page {
     max-width: 760px;
@@ -615,21 +615,21 @@
     flex: 1;
     margin: 0;
     font-size: 1.15rem;
-    color: #0f172a;
+    color: var(--text);
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .back-link {
-    color: #2563eb;
+    color: var(--link);
     text-decoration: none;
     font-size: 0.85rem;
     white-space: nowrap;
   }
   .card {
-    background: white;
-    border-radius: 10px;
+    background: var(--surface);
+    border-radius: var(--radius);
     padding: 0.6rem 0.85rem;
     margin-bottom: 0.6rem;
   }
@@ -648,29 +648,29 @@
     margin: 0;
   }
   .total {
-    color: #475569;
+    color: var(--text-2);
     font-size: 0.85rem;
   }
   .alert {
-    background: #fef2f2;
-    color: #b91c1c;
-    border-radius: 8px;
+    background: var(--danger-soft);
+    color: var(--danger);
+    border-radius: var(--radius);
     padding: 0.4rem 0.7rem;
     margin: 0 0 0.6rem;
   }
   .hint {
-    color: #64748b;
+    color: var(--muted);
     font-size: 0.8rem;
     margin: 0.4rem 0 0;
   }
   .hint a {
-    color: #2563eb;
+    color: var(--link);
   }
   button {
     font: inherit;
-    border: 1px solid #cbd5e1;
-    background: white;
-    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    border-radius: var(--radius);
     padding: 0.3rem 0.7rem;
     cursor: pointer;
     min-height: 2.25rem;
@@ -680,15 +680,15 @@
     cursor: default;
   }
   button.primary {
-    background: #2563eb;
-    border-color: #2563eb;
-    color: white;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
     font-weight: 600;
   }
   button.link {
     border: none;
     padding: 0 0.25rem;
-    color: #2563eb;
+    color: var(--link);
     background: none;
     font-size: 0.85rem;
     min-height: 0;
@@ -702,8 +702,8 @@
   select {
     font: inherit;
     font-size: 16px;
-    border: 1px solid #cbd5e1;
-    border-radius: 6px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
     padding: 0.3rem 0.45rem;
     min-width: 0;
   }
@@ -715,18 +715,18 @@
   }
   .bal th {
     text-align: left;
-    color: #64748b;
+    color: var(--muted);
     font-weight: 600;
     font-size: 0.75rem;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid var(--border);
     padding: 0.15rem 0.3rem;
   }
   .bal td {
     padding: 0.2rem 0.3rem;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid var(--border);
   }
   .bal tr.former td {
-    color: #94a3b8;
+    color: var(--faint);
   }
   .num {
     text-align: right;
@@ -736,11 +736,11 @@
     text-align: right;
   }
   .plus {
-    color: #15803d;
+    color: var(--success);
     font-weight: 700;
   }
   .minus {
-    color: #b91c1c;
+    color: var(--danger);
     font-weight: 700;
   }
   .transfers {
@@ -755,8 +755,8 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    background: #f8fafc;
-    border-radius: 8px;
+    background: var(--surface-2);
+    border-radius: var(--radius);
     padding: 0.15rem 0.2rem 0.15rem 0.6rem;
   }
   .tx {
@@ -773,7 +773,7 @@
     min-height: 2rem;
   }
   .even {
-    color: #15803d;
+    color: var(--success);
     font-weight: 600;
     margin: 0.4rem 0 0;
   }
@@ -797,7 +797,7 @@
     gap: 0.1rem;
     font-size: 0.75rem;
     font-weight: 600;
-    color: #475569;
+    color: var(--text-2);
     min-width: 0;
   }
   .f-amount input {
@@ -809,7 +809,7 @@
     gap: 0.25rem;
   }
   .mode {
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--border-strong);
     border-radius: 999px;
     padding: 0.2rem 0.75rem;
     cursor: pointer;
@@ -819,9 +819,9 @@
     align-items: center;
   }
   .mode.on {
-    background: #2563eb;
-    border-color: #2563eb;
-    color: white;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
     font-weight: 600;
   }
   .mode input {
@@ -830,7 +830,7 @@
     pointer-events: none;
   }
   .mode:has(input:focus-visible) {
-    outline: 2px solid #93c5fd;
+    outline: 2px solid var(--accent-border);
   }
   .all {
     margin-left: auto;
@@ -838,17 +838,17 @@
   .who {
     display: flex;
     flex-direction: column;
-    border-top: 1px solid #f1f5f9;
+    border-top: 1px solid var(--border);
   }
   .who-row {
     display: flex;
     align-items: center;
     gap: 0.4rem;
     min-height: 2.4rem;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid var(--border);
   }
   .who-row.off {
-    color: #94a3b8;
+    color: var(--faint);
   }
   .who-name {
     display: flex;
@@ -872,7 +872,7 @@
     display: flex;
     align-items: center;
     gap: 0.2rem;
-    color: #64748b;
+    color: var(--muted);
     font-size: 0.8rem;
   }
   .unit-in input {
@@ -880,13 +880,13 @@
     text-align: right;
   }
   .bad-input {
-    border-color: #dc2626;
-    background: #fef2f2;
+    border-color: var(--danger-border);
+    background: var(--danger-soft);
   }
   .share {
     width: 5.5rem;
     text-align: right;
-    color: #475569;
+    color: var(--text-2);
     font-variant-numeric: tabular-nums;
   }
   .actions {
@@ -896,10 +896,10 @@
   }
   .rest {
     font-size: 0.85rem;
-    color: #15803d;
+    color: var(--success);
   }
   .rest.bad {
-    color: #b91c1c;
+    color: var(--danger);
   }
 
   .list {
@@ -909,19 +909,19 @@
   }
   .list li {
     padding: 0.15rem 0;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid var(--border);
   }
   .list li.editing {
-    background: #eff6ff;
+    background: var(--accent-soft);
   }
   .list li.pending .what {
     font-style: italic;
   }
   .list li.rejected .meta {
-    color: #b91c1c;
+    color: var(--danger);
   }
   .hint.waiting {
-    color: #92400e;
+    color: var(--warn);
   }
   .suggestions h2 {
     margin-bottom: 0.3rem;
@@ -934,8 +934,8 @@
     font: inherit;
     font-size: 0.8rem;
     font-weight: 600;
-    color: #fff;
-    background: #2563eb;
+    color: var(--on-accent);
+    background: var(--accent);
     border: none;
     border-radius: 999px;
     padding: 0.15rem 0.7rem;
@@ -943,10 +943,10 @@
     white-space: nowrap;
   }
   .hidden-sugg .what {
-    color: #94a3b8;
+    color: var(--faint);
   }
   .price-diff {
-    color: #b45309;
+    color: var(--warn);
   }
   @media (pointer: coarse) {
     .take {
@@ -957,7 +957,7 @@
   }
   .list li.transfer .what {
     font-weight: 400;
-    color: #475569;
+    color: var(--text-2);
   }
   .line {
     display: flex;
@@ -966,7 +966,7 @@
   }
   .when {
     font-size: 0.78rem;
-    color: #64748b;
+    color: var(--muted);
     width: 3rem;
     flex: none;
     font-variant-numeric: tabular-nums;
@@ -986,11 +986,11 @@
   }
   .line .icon {
     border: none;
-    color: #64748b;
+    color: var(--muted);
   }
   .meta {
     font-size: 0.75rem;
-    color: #64748b;
+    color: var(--muted);
     padding-left: 3.4rem;
     margin-top: -0.35rem;
   }

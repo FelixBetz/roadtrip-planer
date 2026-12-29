@@ -25,7 +25,7 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 - 2026-12-29: Als App installierbar (PWA); zuvor geöffnete Seiten bleiben ohne Netz lesbar.
 - 2026-12-29: Neue Ausgaben auch ohne Netz erfassen; sie warten auf dem Gerät und werden genau einmal gesendet.
 - 2026-12-29: Unterkünfte mit Preis als Vorschlag in die Kosten übernehmen.
-
+- 2026-12-29: Dunkelmodus nach Systemeinstellung, umschaltbar (Automatisch, Hell, Dunkel) auf 
 ### Geändert
 
 - 2026-11-01: Mautschätzung robuster und am ADAC kalibriert.
@@ -37,6 +37,8 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
   Layout; Formular wird beim Öffnen angesprungen.
 - 2026-12-27: Planung und alle anderen Seiten am Handy bedienbar (größere Tippflächen und Eingabefelder).
 - 2026-12-27: Die Route führt bis zur Unterkunft statt in die Ortsmitte.
+- 2026-12-29: Einheitliche, ruhigere Gestaltung auf allen Seiten (gemeinsame Farben, Radien, Schatten); Texte mit
+  ausreichendem Kontrast, sichtbarer Fokus bei Tastaturbedienung.
 
 ### Behoben
 

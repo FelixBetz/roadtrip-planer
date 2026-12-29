@@ -33,7 +33,7 @@ SvelteKit 5 + TypeScript, Leaflet/OpenStreetMap, Neon Postgres, Hosting auf Verc
   „Offline, Stand von …“; Bearbeiten ist dann gesperrt. Beim Abmelden werden die gespeicherten Seiten gelöscht.
   Neue Ausgaben lassen sich auch ohne Netz erfassen: sie warten auf dem Gerät („⏳ Wartet auf Netz“) und
   werden gesendet, sobald wieder Netz da ist; der Server legt jede nur einmal an.
-- **Unterkünfte in die Kosten übernehmen**: Unterkünfte mit Preis erscheinen auf der Kosten-Seite als
+- **Hell, dunkel oder automatisch** (wie das System), umschaltbar auf : Unterkünfte mit Preis erscheinen auf der Kosten-Seite als
   Vorschlag; „Übernehmen“ füllt das Formular vor. Jede Unterkunft lässt sich nur einmal übernehmen
   (feste ID je Ort), ändert sich der Preis später, zeigt die Ausgabe den neuen Preis als Hinweis.
 
@@ -85,6 +85,8 @@ src/lib/
   components/RouteStrip.svelte  schematische Gesamtstrecke
   pwa.ts                    Regeln des Service Workers (was offline aufgehoben wird)
   offline.svelte.ts         Offline-Zustand der Seite, Cache beim Abmelden leeren
+  theme.ts                  Hell/Dunkel/Automatisch (Wahl auf dem Gerät)
+src/app.css                 Gemeinsame Gestaltung: Farben, Abstände, Radien, hell und dunkel
 src/service-worker.ts       Service Worker: App-Dateien, Seiten ohne Netz, Kartenkacheln
 src/routes/
   trip/[id]/                Planung (Karte + Stopp-Liste)

@@ -46,15 +46,6 @@
 </div>
 
 <style>
-  :global(body) {
-    margin: 0;
-    font-family:
-      system-ui,
-      -apple-system,
-      sans-serif;
-    background: #f3f4f6;
-    color: #111827;
-  }
 
   .auth-wrap {
     min-height: 100vh;
@@ -65,12 +56,12 @@
   }
 
   .auth-box {
-    background: white;
-    border-radius: 16px;
+    background: var(--surface);
+    border-radius: var(--radius-lg);
     padding: 2.5rem;
     width: 100%;
     max-width: 380px;
-    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08);
+    box-shadow: var(--shadow);
     text-align: center;
   }
 
@@ -82,11 +73,11 @@
   h1 {
     margin: 0 0 0.25rem;
     font-size: 1.6rem;
-    color: #1e3a8a;
+    color: var(--heading);
   }
 
   .subtitle {
-    color: #6b7280;
+    color: var(--muted);
     font-size: 0.9rem;
     margin: 0 0 1.5rem;
   }
@@ -108,24 +99,24 @@
 
   input {
     padding: 0.6rem 0.8rem;
-    border: 1px solid #d1d5db;
-    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
     font-size: 1rem;
     outline: none;
     transition: border-color 0.15s;
   }
 
   input:focus {
-    border-color: #3b82f6;
+    border-color: var(--accent);
   }
 
   button {
     margin-top: 0.5rem;
     padding: 0.7rem;
-    background: #3b82f6;
-    color: white;
+    background: var(--accent);
+    color: var(--on-accent);
     border: none;
-    border-radius: 8px;
+    border-radius: var(--radius);
     font-size: 1rem;
     font-weight: 600;
     cursor: pointer;
@@ -133,13 +124,13 @@
   }
 
   button:hover {
-    background: #2563eb;
+    background: var(--accent);
   }
 
   .error {
-    background: #fef2f2;
-    color: #dc2626;
-    border-radius: 8px;
+    background: var(--danger-soft);
+    color: var(--danger);
+    border-radius: var(--radius);
     padding: 0.6rem 0.8rem;
     font-size: 0.9rem;
     margin: 0;
@@ -148,10 +139,10 @@
   .switch {
     margin-top: 1.25rem;
     font-size: 0.88rem;
-    color: #6b7280;
+    color: var(--muted);
   }
   .switch a {
-    color: #2563eb;
+    color: var(--link);
     text-decoration: none;
     font-weight: 500;
   }

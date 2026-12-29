@@ -13,6 +13,7 @@
   import LodgingParking from "./LodgingParking.svelte";
   import TicketFiles from "./TicketFiles.svelte";
   import FarHint from "./FarHint.svelte";
+  import { autogrow } from "$lib/autogrow.js";
 
   interface Props {
     tripId: number;
@@ -141,8 +142,8 @@
 <div class="lodging-form">
   <label>
     Name der Unterkunft
-    <input placeholder="z.B. Hotel Alpenblick" value={s.lodging_name} disabled={readonly}
-      onchange={(e) => patch({ lodging_name: e.currentTarget.value })} />
+    <textarea rows="1" class="title-field" use:autogrow={s.lodging_name} placeholder="z.B. Hotel Alpenblick" value={s.lodging_name} disabled={readonly}
+      onchange={(e) => patch({ lodging_name: e.currentTarget.value })}></textarea>
   </label>
   <div class="addr-box">
     <label>
@@ -242,7 +243,8 @@
     font-weight: 600;
     color: var(--text-2);
   }
-  input {
+  input,
+  textarea {
     font: inherit;
     font-weight: 400;
     font-size: 0.88rem;

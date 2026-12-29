@@ -18,6 +18,7 @@
   import { goto } from "$app/navigation";
   import { isReadonly } from "$lib/offline.svelte.js";
   import { offerUndo } from "$lib/undoToast.svelte.js";
+  import { autogrow } from "$lib/autogrow.js";
   import { restorePayload } from "$lib/undo.js";
   import { lastSplit, QUICK_TITLES } from "$lib/quickExpense.js";
   import { lodgingSuggestions, plannedPriceDiffers, type LodgingSuggestion } from "$lib/lodgingCosts.js";
@@ -526,7 +527,7 @@
             <input id="expense-amount" bind:value={draft.amount} inputmode="decimal" placeholder="0,00" required />
           </label>
           <label class="f-title">Wofür
-            <input id="expense-title" bind:value={draft.title} placeholder="z.B. Tanken" maxlength="120" />
+            <textarea id="expense-title" rows="1" class="title-field" bind:value={draft.title} use:autogrow={draft.title} placeholder="z.B. Tanken" maxlength="120"></textarea>
           </label>
           {#if !draft.id}
             <div class="quick" role="group" aria-label="Häufige Ausgaben">
@@ -812,7 +813,8 @@
   }
   /* 16 px, damit iOS beim Antippen nicht hineinzoomt */
   input,
-  select {
+  select,
+  textarea {
     font: inherit;
     font-size: 16px;
     border: 1px solid var(--border-strong);
@@ -902,7 +904,7 @@
   .fields {
     display: grid;
     /* Spalten dürfen schmaler werden: im Popup ist weniger Platz als die Wunschbreiten */
-    grid-template-columns: minmax(0, 6.5rem) minmax(8rem, 1fr) minmax(0, 9.5rem) minmax(0, 9rem);
+    grid-template-columns: minmax(0, 8rem) minmax(0, 10rem) minmax(0, 1fr);
     gap: 0.4rem;
   }
   .fields label {
@@ -913,6 +915,11 @@
     font-weight: 600;
     color: var(--text-2);
     min-width: 0;
+  }
+  /* Wofür: immer eine eigene Zeile über die ganze Breite (am Handy siehe unten) */
+  .f-title {
+    grid-column: 1 / -1;
+    order: -1;
   }
   .f-amount input {
     text-align: right;

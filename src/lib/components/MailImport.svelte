@@ -4,6 +4,7 @@
    * Die Mail wird nur auf dem Gerät gelesen; gespeichert wird erst, wenn das vorausgefüllte
    * Formular geprüft und „Speichern“ getippt ist. Tickets gehen danach über den normalen Upload.
    */
+  import { autogrow } from "$lib/autogrow.js";
   import { onDestroy } from "svelte";
   import type { Booking, BookingFile, BookingKind, Stop } from "$lib/types.js";
   import { BOOKING_KINDS, BOOKING_KIND_ICON, BOOKING_KIND_LABEL, tripDays } from "$lib/bookings.js";
@@ -194,7 +195,7 @@
       <p class="privacy">Bitte prüfen. Leere Felder waren in der Mail nicht eindeutig.</p>
       <label>
         Name
-        <input bind:value={title} maxlength="200" required />
+        <textarea rows="1" class="title-field" bind:value={title} use:autogrow={title} maxlength="200" required></textarea>
       </label>
       <label>
         Tag

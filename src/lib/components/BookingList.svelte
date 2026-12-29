@@ -20,6 +20,7 @@
   import EditSheet from "./EditSheet.svelte";
   import MailImport from "./MailImport.svelte";
   import { changedFields, hasChanges } from "$lib/draft.js";
+  import { autogrow } from "$lib/autogrow.js";
   import { lodgingEntries, type LodgingEntry } from "$lib/lodgingEntries.js";
   import { ticketRestores, filesOf } from "$lib/tickets.js";
   import { restoreTickets } from "$lib/ticketRestore.js";
@@ -364,7 +365,8 @@
   <div class="edit">
     <label>
       Name
-      <input value={b.title} onchange={(e) => e.currentTarget.value.trim() && edit(b, { title: e.currentTarget.value })} />
+      <textarea rows="1" class="title-field" use:autogrow={b.title} value={b.title} maxlength="200"
+        onchange={(e) => e.currentTarget.value.trim() && edit(b, { title: e.currentTarget.value })}></textarea>
     </label>
     <div class="statuses" role="group" aria-label="Status">
       {#each BOOKING_STATUSES as st}
@@ -595,7 +597,7 @@
         <label>
           Name
           <!-- svelte-ignore a11y_autofocus -->
-          <input bind:value={newTitle} placeholder="z.B. Uffizien" maxlength="200" autofocus />
+          <textarea rows="1" class="title-field" bind:value={newTitle} use:autogrow={newTitle} placeholder="z.B. Uffizien" maxlength="200" autofocus></textarea>
         </label>
         {#if days.length}
           <label>
@@ -842,8 +844,8 @@
   .edit input,
   .edit select,
   .edit textarea,
-  .add input,
-  .add select {
+  .add select,
+  .add textarea {
     font-weight: 400;
     font-size: 0.88rem;
     color: var(--text);
@@ -971,8 +973,8 @@
     font-weight: 600;
     color: var(--text-2);
   }
-  .add input,
-  .add select {
+  .add select,
+  .add textarea {
     width: 100%;
     min-height: var(--tap);
     font-size: 16px;

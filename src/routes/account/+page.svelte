@@ -37,6 +37,9 @@
 
   {#if data.mustChange}
     <p class="notice" role="status">Dein Passwort wurde vorläufig zurückgesetzt. Bitte wähle jetzt ein eigenes; danach geht es weiter.</p>
+    <form method="POST" action="/logout" class="logout">
+      <button type="submit" class="secondary">Abmelden</button>
+    </form>
   {/if}
 
   <section class="card">
@@ -184,6 +187,8 @@
     text-align: left;
     width: 100%;
   }
+  .logout { margin-bottom: 1rem; align-items: flex-start; }
+  button.secondary { background: var(--bg); color: var(--text); border: 1px solid var(--border-strong); font-weight: 500; }
   .hint { color: var(--muted); font-size: 0.85rem; margin: 0; }
   .notice { background: var(--warn-soft); border-left-color: var(--warn); border-left: 4px solid var(--accent); padding: 0.75rem 0.9rem; border-radius: var(--radius); }
   .error { background: var(--danger-soft); color: var(--danger); border-radius: var(--radius); padding: 0.6rem 0.8rem; font-size: 0.9rem; margin: 0; }

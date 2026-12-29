@@ -5,7 +5,6 @@
   import type { PageData } from "./$types.js";
   import type { Booking, BookingFile, Stop } from "$lib/types.js";
   import BookingList from "$lib/components/BookingList.svelte";
-  import MailImport from "$lib/components/MailImport.svelte";
   import { isReadonly } from "$lib/offline.svelte.js";
   import { lodgingEntries } from "$lib/lodgingEntries.js";
   import { bookingCounts, bookingCountLabel } from "$lib/bookingCounts.js";
@@ -24,10 +23,8 @@
     stops = data.stops;
   });
   let error = $state<string | null>(null);
-  let importing = $state(false);
+  /** "+ Buchung": öffnet das Popup mit der Auswahl von Hand oder aus einer Mail (in BookingList) */
   let adding = $state(false);
-  // "+ Buchung" klappt die Auswahl auf: von Hand oder aus einer Mail
-  let choosing = $state(false);
 
   // ?stop=<id> aus der Planung: nur die Buchungen dieses Orts
   const stopFilter = $derived(Number(page.url.searchParams.get("stop")) || null);
@@ -69,32 +66,8 @@
 
   {#if error}<p class="alert" role="alert">⚠️ {error}</p>{/if}
 
-  {#if importing}
-    <MailImport
-      tripId={trip.id}
-      stops={data.stops}
-      startDate={trip.start_date}
-      onSaved={saved}
-      onTicketAdded={(f) => (tickets = [...tickets.filter((x) => x.id !== f.id), f])}
-      onError={(t) => (error = t)}
-      onClose={() => (importing = false)}
-    />
-  {:else if !isReadonly() && !adding}
-    <button type="button" class="add-btn" aria-expanded={choosing} onclick={() => { error = null; choosing = !choosing; }}>
-      + Buchung
-    </button>
-    {#if choosing}
-      <div class="choices">
-        <button type="button" class="choice" onclick={() => { choosing = false; adding = true; }}>
-          <span class="choice-title">✏️ Von Hand eintragen</span>
-        </button>
-        <button type="button" class="choice" onclick={() => { choosing = false; importing = true; }}>
-          <span class="choice-title">✉️ Aus Mail importieren</span>
-          <span class="choice-sub">.eml-Datei wählen oder Text einfügen</span>
-        </button>
-        <button type="button" class="cancel" onclick={() => (choosing = false)}>Abbrechen</button>
-      </div>
-    {/if}
+  {#if !isReadonly()}
+    <button type="button" class="add-btn" onclick={() => { error = null; adding = true; }}>+ Buchung</button>
   {/if}
 
   <BookingList
@@ -157,56 +130,19 @@
   .filter a {
     color: var(--link);
   }
-  .add-btn,
-  .choice,
-  .cancel {
+  .add-btn {
+    display: block;
     width: 100%;
     min-height: var(--tap);
+    margin: 0 0 0.6rem;
     padding: 0 0.9rem;
-    border: 1px solid var(--accent-border);
+    border: none;
     border-radius: var(--radius-sm);
-    background: var(--accent-soft);
-    color: var(--text);
+    background: var(--accent);
+    color: var(--on-accent);
     font: inherit;
     font-weight: 600;
     cursor: pointer;
-  }
-  .add-btn {
-    display: block;
-    margin: 0 0 0.6rem;
-    border-color: transparent;
-    background: var(--accent);
-    color: var(--on-accent);
-  }
-  .choices {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    margin: 0 0 0.8rem;
-  }
-  .choice {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: flex-start;
-    gap: 0.15rem;
-    min-height: 3.5rem;
-    padding: 0.6rem 0.9rem;
-    text-align: left;
-  }
-  .choice-title {
-    font-size: 1rem;
-  }
-  .choice-sub {
-    color: var(--text-2);
-    font-size: 0.8rem;
-    font-weight: 400;
-  }
-  .cancel {
-    border-color: var(--border);
-    background: transparent;
-    color: var(--text-2);
-    font-weight: 400;
   }
   .alert {
     margin: 0 0 0.6rem;

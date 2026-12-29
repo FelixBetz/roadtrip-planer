@@ -169,10 +169,6 @@
 </script>
 
 <section class="import" aria-label="Buchung aus Mail importieren">
-  <div class="head">
-    <h2>✉ Aus Mail importieren</h2>
-    <button type="button" class="close" aria-label="Import schließen" onclick={onClose}>✕</button>
-  </div>
 
   {#if !draft}
     <p class="privacy">Die Mail wird nur auf deinem Gerät gelesen. Gespeichert wird erst, was du im nächsten Schritt prüfst.</p>
@@ -269,24 +265,11 @@
 </section>
 
 <style>
+  /* steht im Popup (EditSheet in BookingList), das Titel und Schließen trägt */
   .import {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
-    margin-bottom: 0.6rem;
-    padding: 0.6rem;
-    border: 1px solid var(--accent-border);
-    border-radius: var(--radius-sm);
-    background: var(--surface);
-  }
-  .head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  h2 {
-    margin: 0;
-    font-size: 1rem;
   }
   button,
   input,
@@ -294,15 +277,7 @@
   textarea {
     font: inherit;
   }
-  .close {
-    width: var(--tap);
-    height: var(--tap);
-    border: none;
-    background: none;
-    color: var(--text-2);
-    font-size: 1.1rem;
-    cursor: pointer;
-  }
+
   .privacy,
   .hint {
     margin: 0;

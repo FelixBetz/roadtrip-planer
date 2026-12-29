@@ -38,3 +38,14 @@ export function reveal(id: string): void {
     const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
     el.scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'auto' });
 }
+
+/** Nach dem Schließen eines Popups: zum Eintrag scrollen und ihn kurz hervorheben (Klasse .flash in app.css). */
+export function highlight(id: string): void {
+    reveal(id);
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.remove('flash');
+    void el.offsetWidth; // Animation neu starten
+    el.classList.add('flash');
+    setTimeout(() => el.classList.remove('flash'), 1800);
+}

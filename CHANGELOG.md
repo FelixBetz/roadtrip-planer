@@ -135,6 +135,11 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
   Planung) wird so gescrollt, dass ihr Kopf oben steht; ist sie schon ganz zu sehen, bleibt die Seite stehen.
 - 2026-12-29: Kosten: Namen der Ausgaben und Vorschläge stehen ganz da und brechen um; Datum, wer und für wen samt
   den Knöpfen stehen in einer zweiten Zeile. Auch die Orte in der Planung werden nicht mehr abgeschnitten.
+- 2026-12-29: Anlegen und Bearbeiten im Popup: am Handy ein Blatt über fast den ganzen Bildschirm, am PC ein
+  Dialog. Oben steht „✏️ Du bearbeitest: …“ oder „➕ Neue …“ mit „✓ Fertig“ oder „✕“; „Zurück“ und Esc schließen,
+  Tippen daneben nicht. Wer Eingaben verwerfen würde, wird kurz gefragt. Danach springt die Liste zum Eintrag und
+  hebt ihn kurz hervor. Buchungsseite: „+ Buchung“ (von Hand oder aus Mail), Buchung bearbeiten, Unterkunft
+  bearbeiten.
 
 ### Behoben
 

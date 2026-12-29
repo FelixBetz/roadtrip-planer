@@ -12,6 +12,8 @@ declare global {
 		/** Ticket-Ansicht offen: ein Eintrag im Verlauf, damit „Zurück“ nur sie schließt */
 		interface PageState {
 			ticketView?: true;
+			/** Popup zum Anlegen oder Bearbeiten offen (EditSheet), ebenso mit eigenem Eintrag */
+			editSheet?: true;
 		}
 		// interface Platform {}
 	}

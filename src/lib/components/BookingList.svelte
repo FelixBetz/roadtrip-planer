@@ -16,7 +16,9 @@
   import { ticketUrl } from "$lib/pwa.js";
   import { openTickets } from "$lib/ticketViewer.svelte.js";
   import { onMount, tick } from "svelte";
-  import { reveal } from "$lib/reveal.js";
+  import { reveal, highlight } from "$lib/reveal.js";
+  import EditSheet from "./EditSheet.svelte";
+  import MailImport from "./MailImport.svelte";
   import { lodgingEntries, type LodgingEntry } from "$lib/lodgingEntries.js";
   import { ticketRestores, filesOf } from "$lib/tickets.js";
   import { restoreTickets } from "$lib/ticketRestore.js";
@@ -65,17 +67,59 @@
   const days = $derived(tripDays(stops, startDate));
   const lodging = $derived(lodgingEntries(stops).filter((l) => onlyStop === null || l.stop.id === onlyStop));
   const groups = $derived(groupByDay(bookings, stops, startDate, lodging));
-  /** aufgeklappte Unterkunft (Orts-ID) und ob sie im Formular steht */
+  /**
+   * Popup zum Anlegen und Bearbeiten (EditSheet): ein einziges, das den Inhalt wechselt, damit „Zurück“
+   * und der Verlauf stimmen (z.B. nach „Anlegen“ gleich weiter mit „Buchung bearbeiten“).
+   */
+  type Sheet =
+    | { kind: "add"; step: "choose" | "manual" | "mail" }
+    | { kind: "booking"; id: number }
+    | { kind: "lodging"; stopId: number };
+  let sheet = $state<Sheet | null>(null);
+  /** Fehler, solange das Popup offen ist (die Meldung der Seite läge dahinter) */
+  let sheetError = $state<string | null>(null);
+  function fail(text: string) {
+    onError(text);
+    if (sheet) sheetError = text;
+  }
+  function openSheet(s: Sheet) {
+    sheetError = null;
+    sheet = s;
+  }
+  /** Popup zu; danach zum Eintrag scrollen und ihn kurz hervorheben */
+  function closeSheet() {
+    const s = sheet;
+    sheet = null;
+    sheetError = null;
+    const id = s?.kind === "booking" ? `booking-${s.id}` : s?.kind === "lodging" ? `lodging-${s.stopId}` : lastAdded;
+    lastAdded = null;
+    if (id) tick().then(() => highlight(id));
+  }
+  /** aus der Mail angelegt: nach dem Schließen dorthin */
+  let lastAdded: string | null = null;
+  // „+ Buchung“ auf der Seite: Popup mit der Auswahl „von Hand“ oder „aus Mail“
+  $effect(() => {
+    if (!adding) return;
+    adding = false;
+    newTitle = "";
+    openSheet({ kind: "add", step: "choose" });
+  });
+  const editId = $derived(sheet?.kind === "booking" ? sheet.id : null);
+  const editLodging = $derived(sheet?.kind === "lodging" ? sheet.stopId : null);
+  const sheetBooking = $derived(editId === null ? undefined : bookings.find((b) => b.id === editId));
+  const sheetLodging = $derived(editLodging === null ? undefined : lodging.find((l) => l.stop.id === editLodging));
+
+  /** aufgeklappte Unterkunft (Orts-ID) */
   let openLodging = $state<number | null>(null);
-  let editLodging = $state<number | null>(null);
   function toggleLodging(l: LodgingEntry) {
     const opening = openLodging !== l.stop.id;
     openLodging = opening ? l.stop.id : null;
+    if (!opening) return;
+    show(`lodging-${l.stop.id}`);
     // fehlt die Unterkunft noch, gleich zum Eintragen
-    editLodging = opening && !l.filled ? l.stop.id : null;
-    if (opening) show(`lodging-${l.stop.id}`);
+    if (!l.filled && !readonly) openSheet({ kind: "lodging", stopId: l.stop.id });
   }
-  /** nach dem Aufklappen oder Umschalten ins Formular zum Eintrag scrollen */
+  /** nach dem Aufklappen zum Eintrag scrollen */
   const show = (id: string) => tick().then(() => reveal(id));
   const lodgingSub = (l: LodgingEntry) =>
     [`${l.nights} ${l.nights === 1 ? "Nacht" : "Nächte"}`, l.stop.lodging_checkin && `Check-in ab ${l.stop.lodging_checkin}`]
@@ -85,8 +129,8 @@
     const m = /^#lodging-(\d+)$/.exec(location.hash);
     if (!m) return;
     openLodging = Number(m[1]);
-    editLodging = lodging.some((l) => l.stop.id === openLodging && !l.filled) ? openLodging : null;
     show(`lodging-${m[1]}`);
+    if (!readonly && lodging.some((l) => l.stop.id === openLodging && !l.filled)) openSheet({ kind: "lodging", stopId: openLodging });
   });
   const dayOf = (b: Booking): TripDay | null => days.find((d) => d.dayNumber === bookingDay(stops, b)) ?? null;
   const placeKey = (p: { stop_id: number; day_offset: number }) => `${p.stop_id}:${p.day_offset}`;
@@ -99,11 +143,8 @@
   const newDayInfo = $derived(days.find((d) => d.dayNumber === newDay) ?? days[0]);
   let saving = $state(false);
   let openId = $state<number | null>(null);
-  /** Buchung im Formular (sonst Lese-Ansicht) */
-  let editId = $state<number | null>(null);
   function toggleBooking(id: number) {
     openId = openId === id ? null : id;
-    editId = null;
     if (openId) show(`booking-${id}`);
   }
   /** Kopf eines Reisetags: Datum groß, „Tag 3 · Florenz“ klein */
@@ -116,10 +157,10 @@
         headers: body ? { "Content-Type": "application/json" } : undefined,
         body: body ? JSON.stringify(body) : undefined,
       });
-      if (!res.ok) onError((await res.json().catch(() => null))?.message ?? "Buchung konnte nicht gespeichert werden.");
+      if (!res.ok) fail((await res.json().catch(() => null))?.message ?? "Buchung konnte nicht gespeichert werden.");
       return res.ok ? res : null;
     } catch {
-      onError("Buchung konnte nicht gespeichert werden: keine Verbindung.");
+      fail("Buchung konnte nicht gespeichert werden: keine Verbindung.");
       return null;
     }
   }
@@ -130,17 +171,19 @@
     if (!title || saving) return;
     saving = true;
     const p = newDayInfo?.places[newPlace] ?? newDayInfo?.places[0];
-    if (!p) return;
+    if (!p) {
+      saving = false;
+      return;
+    }
     const res = await call("POST", "", { title, stop_id: p.stop_id, day_offset: p.day_offset });
     saving = false;
     if (!res) return;
     const b = (await res.json()) as Booking;
     onSaved(b);
     newTitle = "";
-    adding = false;
     openId = b.id;
-    editId = b.id;
-    show(`booking-${b.id}`);
+    // gleich weiter im selben Popup: alle Angaben der neuen Buchung
+    openSheet({ kind: "booking", id: b.id });
   }
 
   async function patch(b: Booking, fields: Record<string, unknown>) {
@@ -152,6 +195,7 @@
     const files = ticketRestores(tickets, b.id);
     const res = await call("DELETE", `/${b.id}`);
     if (!res) return;
+    if (editId === b.id) closeSheet();
     onRemoved(b.id);
     offerUndo(`„${b.title}“ gelöscht`, async () => {
       const again = await call("POST", "", restoreBody(b));
@@ -161,7 +205,7 @@
       // Tickets kommen mit, solange der Aufräumlauf sie nicht gelöscht hat
       const { added, lost } = await restoreTickets(tripId, nb.id, files);
       added.forEach(onTicketAdded);
-      if (lost) onError(`${lost} Ticket(s) von „${b.title}“ konnten nicht wiederhergestellt werden.`);
+      if (lost) fail(`${lost} Ticket(s) von „${b.title}“ konnten nicht wiederhergestellt werden.`);
     });
   }
 
@@ -232,29 +276,120 @@
   {/if}
 {/snippet}
 
-<section class="bookings">
-  {#if adding}
-  <form class="add" onsubmit={create}>
-    <!-- svelte-ignore a11y_autofocus -->
-    <input bind:value={newTitle} placeholder="Name, z.B. Uffizien" aria-label="Name der neuen Buchung" maxlength="200" autofocus />
-    {#if days.length}
-      <select bind:value={newDay} onchange={() => (newPlace = 0)} aria-label="Tag der neuen Buchung">
-        {#each days as d (d.dayNumber)}<option value={d.dayNumber}>{d.label}</option>{/each}
-      </select>
-      {#if newDayInfo && newDayInfo.places.length > 1}
-        <select bind:value={newPlace} aria-label="Ort der neuen Buchung">
-          {#each newDayInfo.places as p, i}<option value={i}>📍 {p.name} ({p.role})</option>{/each}
-        </select>
-      {/if}
-    {:else}
-      <p class="hint">Erst Start und Ziel der Reise anlegen, dann gibt es Reisetage.</p>
-    {/if}
-    <div class="add-actions">
-      <button type="button" class="cancel" onclick={() => { adding = false; newTitle = ""; }}>Abbrechen</button>
-      <button type="submit" disabled={!newTitle.trim() || saving || readonly || !days.length}>+ Buchung anlegen</button>
+{#snippet bookingForm(b: Booking)}
+  {@const bd = dayOf(b)}
+  <div class="edit">
+    <label>
+      Name
+      <input value={b.title} onchange={(e) => e.currentTarget.value.trim() && patch(b, { title: e.currentTarget.value })} />
+    </label>
+    <div class="statuses" role="group" aria-label="Status">
+      {#each BOOKING_STATUSES as st}
+        <button type="button" class="st s-{st}" class:on={b.status === st} aria-pressed={b.status === st}
+          disabled={readonly} onclick={() => b.status !== st && patch(b, { status: st as BookingStatus })}>{BOOKING_STATUS_LABEL[st]}</button>
+      {/each}
     </div>
-  </form>
-  {/if}
+    <label>
+      Tag
+      <select value={bd?.dayNumber ?? 0} onchange={(e) => {
+        const d = days.find((x) => x.dayNumber === Number(e.currentTarget.value));
+        if (d) patch(b, { stop_id: d.places[0].stop_id, day_offset: d.places[0].day_offset });
+      }}>
+        {#each days as d (d.dayNumber)}<option value={d.dayNumber}>{d.label}</option>{/each}
+        {#if !bd}<option value={0}>Tag nicht mehr im Plan</option>{/if}
+      </select>
+    </label>
+    {#if bd && bd.places.length > 1}
+      <label>
+        Ort an diesem Tag
+        <select value={placeKey(b)} onchange={(e) => {
+          const p = bd.places.find((x) => placeKey(x) === e.currentTarget.value);
+          if (p) patch(b, { stop_id: p.stop_id, day_offset: p.day_offset });
+        }}>
+          {#each bd.places as p}<option value={placeKey(p)}>{p.name} ({p.role})</option>{/each}
+        </select>
+      </label>
+    {/if}
+    <div class="field-row">
+      <label>
+        Art
+        <select value={b.kind} onchange={(e) => patch(b, { kind: e.currentTarget.value as BookingKind })}>
+          {#each BOOKING_KINDS as k}<option value={k}>{BOOKING_KIND_ICON[k]} {BOOKING_KIND_LABEL[k]}</option>{/each}
+        </select>
+      </label>
+    </div>
+    <div class="field-row">
+      <label>
+        Von
+        <input type="time" value={b.start_time} onchange={(e) => patch(b, { start_time: e.currentTarget.value })} />
+      </label>
+      <label>
+        Bis
+        <input type="time" value={b.end_time} onchange={(e) => patch(b, { end_time: e.currentTarget.value })} />
+      </label>
+    </div>
+    <div class="field-row">
+      <label>
+        Personen
+        <input type="number" min="0" max="99" inputmode="numeric" value={b.people || ""}
+          onchange={(e) => patch(b, { people: Number(e.currentTarget.value) || 0 })} />
+      </label>
+      <label>
+        Preis gesamt (€)
+        <input type="text" inputmode="decimal" value={euros(b.price_cents)}
+          onchange={(e) => patch(b, { price_cents: cents(e.currentTarget.value) })} />
+      </label>
+    </div>
+    <label>
+      Buchungsnummer
+      <input value={b.booking_ref} onchange={(e) => patch(b, { booking_ref: e.currentTarget.value })} />
+    </label>
+    <label>
+      Link
+      <input type="url" placeholder="https://…" value={b.url}
+        onchange={(e) => patch(b, { url: normalizeUrl(e.currentTarget.value) })} />
+    </label>
+    <div class="addr-box">
+      <label>
+        Eigene Adresse (nur für Navi und Karte)
+        <input
+          placeholder="z.B. Uffizien, Florenz – Vorschlag antippen"
+          value={b.address}
+          autocomplete="off"
+          oninput={(e) => onAddrInput(b, e.currentTarget.value)}
+          onchange={(e) => onAddrChange(b, e.currentTarget.value)}
+          onblur={onAddrBlur}
+        />
+      </label>
+      {#if addrFor === b.id && addrResults.length}
+        <ul class="results">
+          {#each addrResults as r}
+            <li><button type="button" onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()} onclick={() => pickAddress(b, r)}>{r.label}</button></li>
+          {/each}
+        </ul>
+      {/if}
+    </div>
+    <label>
+      Notiz
+      <textarea rows="3" value={b.notes} onchange={(e) => patch(b, { notes: e.currentTarget.value })}></textarea>
+    </label>
+    {#if ticketsOn}
+      <TicketFiles {tripId} target={{ bookingId: b.id }} title={b.title} tickets={ticketsOf(b.id)} {readonly} onAdded={onTicketAdded} onRemoved={onTicketRemoved} />
+    {:else}
+      <p class="no-tickets">Tickets hochladen ist auf diesem Server nicht eingerichtet.</p>
+    {/if}
+    <div class="actions">
+      {#if navUrl(b.address, b.lat, b.lon)}
+        <a class="nav-btn" href={navUrl(b.address, b.lat, b.lon)} target="_blank" rel="noopener">🚘 Navigieren</a>
+      {/if}
+      {#if b.url}<a class="ext" href={b.url} target="_blank" rel="noopener">Buchung öffnen ↗</a>{/if}
+      <button type="button" class="delete" disabled={readonly} onclick={() => remove(b)}>🗑 Löschen</button>
+    </div>
+    <p class="saved-hint">Jede Änderung ist schon gespeichert.</p>
+  </div>
+{/snippet}
+
+<section class="bookings">
 
   {#each groups as g (g.day?.dayNumber ?? "none")}
     <h3 class="day-head" class:gone={!g.day}>
@@ -282,14 +417,7 @@
             {#if l.stop.lodging_ztl && !l.stop.lodging_ztl_reported}<span class="tix" title="ZTL: Kennzeichen noch nicht gemeldet">🚫 ZTL</span>{/if}
             <span class="status {l.filled ? 'lodging-on' : 's-to_book'}">{l.filled ? "Unterkunft" : "eintragen"}</span>
           </button>
-          {#if openLodging === l.stop.id && editLodging === l.stop.id && !readonly}
-            <div class="edit">
-              <LodgingForm {tripId} stop={l.stop} {readonly} onSaved={onStopSaved} {onError}
-                tickets={lodgingFiles(l.stop.id)} {ticketsOn} {lodgingFilesOn} {onTicketAdded} {onTicketRemoved} />
-              <button type="button" class="done" onclick={() => (editLodging = null)}>✓ Fertig</button>
-              <p class="saved-hint">Jede Änderung ist schon gespeichert.</p>
-            </div>
-          {:else if openLodging === l.stop.id}
+          {#if openLodging === l.stop.id}
             <div class="view">
               {#if !l.filled}<p class="hint">Noch keine Unterkunft eingetragen.</p>{/if}
               <FactList facts={lodgingFacts(l.stop)} />
@@ -297,7 +425,7 @@
               <div class="actions">
                 {#if lodgingNavUrl(l.stop)}<a class="nav-btn" href={lodgingNavUrl(l.stop)} target="_blank" rel="noopener">🚘 Navigieren</a>{/if}
                 {#if l.stop.lodging_url}<a class="ext" href={l.stop.lodging_url} target="_blank" rel="noopener">Buchung öffnen ↗</a>{/if}
-                <button type="button" class="edit-btn" disabled={readonly} onclick={() => { editLodging = l.stop.id; show(`lodging-${l.stop.id}`); }}>✏ Bearbeiten</button>
+                <button type="button" class="edit-btn" disabled={readonly} onclick={() => openSheet({ kind: "lodging", stopId: l.stop.id })}>✏ Bearbeiten</button>
               </div>
             </div>
           {/if}
@@ -327,7 +455,7 @@
             </p>
           {/if}
 
-          {#if openId === b.id && editId !== b.id}
+          {#if openId === b.id}
             <div class="view">
               <FactList facts={bookingFacts(b, bd?.label ?? "", stopOf(b)?.name ?? "")} />
               {@render fileButtons(ticketsOf(b.id), b.title, "🎟 Ticket öffnen")}
@@ -336,119 +464,8 @@
                   <a class="nav-btn" href={navUrl(b.address, b.lat, b.lon)} target="_blank" rel="noopener">🚘 Navigieren</a>
                 {/if}
                 {#if b.url}<a class="ext" href={b.url} target="_blank" rel="noopener">Buchung öffnen ↗</a>{/if}
-                <button type="button" class="edit-btn" disabled={readonly} onclick={() => { editId = b.id; show(`booking-${b.id}`); }}>✏ Bearbeiten</button>
+                <button type="button" class="edit-btn" disabled={readonly} onclick={() => openSheet({ kind: "booking", id: b.id })}>✏ Bearbeiten</button>
               </div>
-            </div>
-          {:else if openId === b.id}
-            <div class="edit">
-              <label>
-                Name
-                <input value={b.title} onchange={(e) => e.currentTarget.value.trim() && patch(b, { title: e.currentTarget.value })} />
-              </label>
-              <div class="statuses" role="group" aria-label="Status">
-                {#each BOOKING_STATUSES as st}
-                  <button type="button" class="st s-{st}" class:on={b.status === st} aria-pressed={b.status === st}
-                    disabled={readonly} onclick={() => b.status !== st && patch(b, { status: st as BookingStatus })}>{BOOKING_STATUS_LABEL[st]}</button>
-                {/each}
-              </div>
-              <label>
-                Tag
-                <select value={bd?.dayNumber ?? 0} onchange={(e) => {
-                  const d = days.find((x) => x.dayNumber === Number(e.currentTarget.value));
-                  if (d) patch(b, { stop_id: d.places[0].stop_id, day_offset: d.places[0].day_offset });
-                }}>
-                  {#each days as d (d.dayNumber)}<option value={d.dayNumber}>{d.label}</option>{/each}
-                  {#if !bd}<option value={0}>Tag nicht mehr im Plan</option>{/if}
-                </select>
-              </label>
-              {#if bd && bd.places.length > 1}
-                <label>
-                  Ort an diesem Tag
-                  <select value={placeKey(b)} onchange={(e) => {
-                    const p = bd.places.find((x) => placeKey(x) === e.currentTarget.value);
-                    if (p) patch(b, { stop_id: p.stop_id, day_offset: p.day_offset });
-                  }}>
-                    {#each bd.places as p}<option value={placeKey(p)}>{p.name} ({p.role})</option>{/each}
-                  </select>
-                </label>
-              {/if}
-              <div class="field-row">
-                <label>
-                  Art
-                  <select value={b.kind} onchange={(e) => patch(b, { kind: e.currentTarget.value as BookingKind })}>
-                    {#each BOOKING_KINDS as k}<option value={k}>{BOOKING_KIND_ICON[k]} {BOOKING_KIND_LABEL[k]}</option>{/each}
-                  </select>
-                </label>
-              </div>
-              <div class="field-row">
-                <label>
-                  Von
-                  <input type="time" value={b.start_time} onchange={(e) => patch(b, { start_time: e.currentTarget.value })} />
-                </label>
-                <label>
-                  Bis
-                  <input type="time" value={b.end_time} onchange={(e) => patch(b, { end_time: e.currentTarget.value })} />
-                </label>
-              </div>
-              <div class="field-row">
-                <label>
-                  Personen
-                  <input type="number" min="0" max="99" inputmode="numeric" value={b.people || ""}
-                    onchange={(e) => patch(b, { people: Number(e.currentTarget.value) || 0 })} />
-                </label>
-                <label>
-                  Preis gesamt (€)
-                  <input type="text" inputmode="decimal" value={euros(b.price_cents)}
-                    onchange={(e) => patch(b, { price_cents: cents(e.currentTarget.value) })} />
-                </label>
-              </div>
-              <label>
-                Buchungsnummer
-                <input value={b.booking_ref} onchange={(e) => patch(b, { booking_ref: e.currentTarget.value })} />
-              </label>
-              <label>
-                Link
-                <input type="url" placeholder="https://…" value={b.url}
-                  onchange={(e) => patch(b, { url: normalizeUrl(e.currentTarget.value) })} />
-              </label>
-              <div class="addr-box">
-                <label>
-                  Eigene Adresse (nur für Navi und Karte)
-                  <input
-                    placeholder="z.B. Uffizien, Florenz – Vorschlag antippen"
-                    value={b.address}
-                    autocomplete="off"
-                    oninput={(e) => onAddrInput(b, e.currentTarget.value)}
-                    onchange={(e) => onAddrChange(b, e.currentTarget.value)}
-                    onblur={onAddrBlur}
-                  />
-                </label>
-                {#if addrFor === b.id && addrResults.length}
-                  <ul class="results">
-                    {#each addrResults as r}
-                      <li><button type="button" onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()} onclick={() => pickAddress(b, r)}>{r.label}</button></li>
-                    {/each}
-                  </ul>
-                {/if}
-              </div>
-              <label>
-                Notiz
-                <textarea rows="3" value={b.notes} onchange={(e) => patch(b, { notes: e.currentTarget.value })}></textarea>
-              </label>
-              {#if ticketsOn}
-                <TicketFiles {tripId} target={{ bookingId: b.id }} title={b.title} tickets={ticketsOf(b.id)} {readonly} onAdded={onTicketAdded} onRemoved={onTicketRemoved} />
-              {:else}
-                <p class="no-tickets">Tickets hochladen ist auf diesem Server nicht eingerichtet.</p>
-              {/if}
-              <div class="actions">
-                {#if navUrl(b.address, b.lat, b.lon)}
-                  <a class="nav-btn" href={navUrl(b.address, b.lat, b.lon)} target="_blank" rel="noopener">🚘 Navigieren</a>
-                {/if}
-                {#if b.url}<a class="ext" href={b.url} target="_blank" rel="noopener">Buchung öffnen ↗</a>{/if}
-                <button type="button" class="delete" disabled={readonly} onclick={() => remove(b)}>🗑 Löschen</button>
-              </div>
-              <button type="button" class="done" onclick={() => (editId = null)}>✓ Fertig</button>
-              <p class="saved-hint">Jede Änderung ist schon gespeichert.</p>
             </div>
           {/if}
         </li>
@@ -459,6 +476,75 @@
   {/each}
 </section>
 
+{#if sheet}
+  <EditSheet
+    title={sheet.kind === "booking" ? `✏️ Du bearbeitest: ${sheetBooking?.title ?? "Buchung"}`
+      : sheet.kind === "lodging" ? `✏️ Du bearbeitest: ${sheetLodging?.stop.lodging_name || `Unterkunft in ${sheetLodging?.stop.name ?? ""}`}`
+      : sheet.step === "mail" ? "✉ Neue Buchung aus Mail" : "➕ Neue Buchung"}
+    closeLabel={sheet.kind === "add" ? "✕" : "✓ Fertig"}
+    dirty={sheet.kind === "add" && sheet.step === "manual" && !!newTitle.trim()}
+    onClose={closeSheet}
+    footer={sheet.kind === "add" && sheet.step === "manual" ? addFooter : undefined}
+  >
+    {#if sheetError}<p class="sheet-error" role="alert">⚠️ {sheetError}</p>{/if}
+    {#if sheet.kind === "booking" && sheetBooking}
+      {@render bookingForm(sheetBooking)}
+    {:else if sheet.kind === "lodging" && sheetLodging}
+      {@const l = sheetLodging}
+      <div class="edit">
+        <LodgingForm {tripId} stop={l.stop} {readonly} onSaved={onStopSaved} onError={fail}
+          tickets={lodgingFiles(l.stop.id)} {ticketsOn} {lodgingFilesOn} {onTicketAdded} {onTicketRemoved} />
+        <p class="saved-hint">Jede Änderung ist schon gespeichert.</p>
+      </div>
+    {:else if sheet.kind === "add" && sheet.step === "choose"}
+      <div class="choices">
+        <button type="button" class="choice" onclick={() => sheet?.kind === "add" && (sheet.step = "manual")}>
+          <span class="choice-title">✏️ Von Hand eintragen</span>
+          <span class="choice-sub">Name und Tag, alles Weitere danach</span>
+        </button>
+        <button type="button" class="choice" onclick={() => sheet?.kind === "add" && (sheet.step = "mail")}>
+          <span class="choice-title">✉️ Aus Mail importieren</span>
+          <span class="choice-sub">.eml-Datei wählen oder Text einfügen</span>
+        </button>
+      </div>
+    {:else if sheet.kind === "add" && sheet.step === "manual"}
+      <form id="new-booking" class="add" onsubmit={create}>
+        <label>
+          Name
+          <!-- svelte-ignore a11y_autofocus -->
+          <input bind:value={newTitle} placeholder="z.B. Uffizien" maxlength="200" autofocus />
+        </label>
+        {#if days.length}
+          <label>
+            Tag
+            <select bind:value={newDay} onchange={() => (newPlace = 0)}>
+              {#each days as d (d.dayNumber)}<option value={d.dayNumber}>{d.label}</option>{/each}
+            </select>
+          </label>
+          {#if newDayInfo && newDayInfo.places.length > 1}
+            <label>
+              Ort an diesem Tag
+              <select bind:value={newPlace}>
+                {#each newDayInfo.places as p, i}<option value={i}>📍 {p.name} ({p.role})</option>{/each}
+              </select>
+            </label>
+          {/if}
+        {:else}
+          <p class="hint">Erst Start und Ziel der Reise anlegen, dann gibt es Reisetage.</p>
+        {/if}
+      </form>
+    {:else if sheet.kind === "add" && sheet.step === "mail"}
+      <MailImport {tripId} {stops} {startDate}
+        onSaved={(b) => { lastAdded = `booking-${b.id}`; openId = b.id; onSaved(b); }}
+        {onTicketAdded} onError={fail} onClose={closeSheet} />
+    {/if}
+  </EditSheet>
+{/if}
+
+{#snippet addFooter(close: () => void)}
+  <button type="button" class="foot-btn cancel" onclick={close}>Abbrechen</button>
+  <button type="submit" form="new-booking" class="foot-btn primary" disabled={!newTitle.trim() || saving || readonly || !days.length}>Anlegen</button>
+{/snippet}
 <style>
   .bookings {
     display: flex;
@@ -788,41 +874,84 @@
     color: var(--danger);
     cursor: pointer;
   }
+  /* Popup: neue Buchung von Hand */
   .add {
     display: flex;
     flex-direction: column;
-    gap: 0.4rem;
-    padding: 0.6rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    background: var(--surface);
+    gap: 0.6rem;
+  }
+  .add label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-2);
   }
   .add input,
   .add select {
     width: 100%;
     min-height: var(--tap);
+    font-size: 16px;
   }
-  .add button {
+  .foot-btn {
+    flex: 1;
     min-height: var(--tap);
     padding: 0 1rem;
-    border: none;
     border-radius: var(--radius-sm);
-    background: var(--accent);
-    color: var(--on-accent);
-    font-weight: 600;
+    font-weight: 700;
     cursor: pointer;
   }
-  .add-actions {
-    display: flex;
-    gap: 0.4rem;
+  .foot-btn.primary {
+    border: none;
+    background: var(--accent);
+    color: var(--on-accent);
   }
-  .add-actions > button {
-    flex: 1;
-  }
-  .add .cancel {
+  .foot-btn.cancel {
+    border: 1px solid var(--border-strong);
     background: var(--surface);
     color: var(--text);
-    border: 1px solid var(--border-strong);
+  }
+  .foot-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  /* Popup: Auswahl „von Hand“ oder „aus Mail“ */
+  .choices {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  .choice {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0.15rem;
+    width: 100%;
+    min-height: 4rem;
+    padding: 0.7rem 0.9rem;
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-sm);
+    background: var(--accent-soft);
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+  }
+  .choice-title {
+    font-size: 1.05rem;
+    font-weight: 700;
+  }
+  .choice-sub {
+    font-size: 0.82rem;
+    color: var(--text-2);
+  }
+  .sheet-error {
+    margin: 0 0 0.6rem;
+    padding: 0.4rem 0.6rem;
+    border-radius: var(--radius-sm);
+    background: var(--danger-soft);
+    color: var(--danger);
   }
   .empty {
     margin: 0.5rem 0;
@@ -832,8 +961,5 @@
     border: 1px dashed var(--border-strong);
     border-radius: var(--radius-sm);
   }
-  .add button:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
+
 </style>

@@ -11,6 +11,7 @@
   import { estimateTolls, tollsForLegs, fmtEuro } from "$lib/tolls.js";
   import { lodgingNavUrl } from "$lib/gmaps.js";
   import LodgingParking from "$lib/components/LodgingParking.svelte";
+  import InviteLink from "$lib/components/InviteLink.svelte";
   import TripMap from "$lib/components/TripMap.svelte";
   import RouteStrip from "$lib/components/RouteStrip.svelte";
   import GapsCard from "$lib/components/GapsCard.svelte";
@@ -756,7 +757,8 @@
               <input bind:value={shareName} placeholder="Benutzername" aria-label="Benutzername" autocapitalize="none" autocomplete="off" spellcheck="false" />
               <button type="submit">Hinzufügen</button>
             </form>
-            <p class="share-hint">Die Person muss sich vorher selbst registriert haben. Danach sieht sie die Reise in ihrer Liste und kann mitplanen.</p>
+            <p class="share-hint">Über den Benutzernamen: die Person muss schon registriert sein. Danach sieht sie die Reise in ihrer Liste und kann mitplanen.</p>
+            <InviteLink tripId={trip.id} />
           {/if}
           {#if shareError}<p class="share-error">{shareError}</p>{/if}
         </div>

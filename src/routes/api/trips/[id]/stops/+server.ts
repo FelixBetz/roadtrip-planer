@@ -41,6 +41,7 @@ export const PUT: RequestHandler = async ({ locals, params, request }) => {
         const kind = KINDS.includes(s.kind as StopKind) ? (s.kind as StopKind) : 'stage';
         return {
             id: typeof s.id === 'number' ? s.id : null,
+            restore_id: typeof s.id !== 'number' && Number.isInteger(s.restore_id) ? (s.restore_id as number) : null,
             kind,
             name: str(s.name, 120),
             lat, lon,

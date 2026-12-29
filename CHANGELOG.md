@@ -33,6 +33,8 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 - 2026-12-29: „Rückgängig“ für 8 Sekunden nach dem Löschen oder Verschieben eines Orts und nach dem Löschen einer
   Ausgabe; die Rückfrage vorher entfällt. Wiederhergestellt wird alles (Reihenfolge, Notizen, Unterkunft,
   Aufteilung). Eine ganze Reise löschen fragt weiterhin vorher.
+- 2026-12-29: Ein wiederhergestellter Ort, dessen Unterkunft schon in die Kosten übernommen war, bekommt seine alte
+  Nummer zurück; die Unterkunft erscheint so nicht noch einmal als Vorschlag.
 
 ### Geändert
 

@@ -2,6 +2,8 @@ import { neon } from '@neondatabase/serverless';
 import { DATABASE_URL } from '$env/static/private';
 import type { User, Trip, NewTrip, Stop, StopInput, RouteData, TripMember } from './types.js';
 import type { Person, Expense, ExpenseShare } from './costs.js';
+import { allowedRestoreIds } from './undo.js';
+import { lodgingCid } from './lodgingCosts.js';
 
 const sql = neon(DATABASE_URL);
 
@@ -188,6 +190,17 @@ export async function getAllStops(tripId: number): Promise<Stop[]> {
  */
 export async function replaceStops(tripId: number, baseVersion: number, stops: StopInput[], userId: number): Promise<void> {
     const keep = stops.map((s) => s.id).filter((id): id is number => typeof id === 'number');
+    // Rückgängig: gelöschte Orte mit übernommener Unterkunft bekommen ihre alte id zurück
+    const wanted = stops.flatMap((s) => (s.id == null && s.restore_id ? [s.restore_id] : []));
+    let allowed = new Set<number>();
+    if (wanted.length) {
+        const [taken, cids] = await Promise.all([
+            sql`SELECT id FROM trip_stops WHERE id = ANY(${wanted}::INTEGER[])`,
+            sql`SELECT client_id FROM trip_expenses WHERE trip_id = ${tripId} AND client_id = ANY(${wanted.map(lodgingCid)}::TEXT[])`,
+        ]);
+        allowed = allowedRestoreIds(wanted, new Set(taken.map((r) => r.id as number)), new Set(cids.map((r) => r.client_id as string)));
+    }
+    const newId = (s: StopInput) => (s.restore_id && allowed.has(s.restore_id) ? s.restore_id : null);
     try {
         await sql.transaction([
             // Erst die Version hochzählen (sperrt die Zeile). Passt die Basis nicht, bricht der
@@ -208,10 +221,10 @@ export async function replaceStops(tripId: number, baseVersion: number, stops: S
                     WHERE id = ${s.id} AND trip_id = ${tripId}
                 `
                 : sql`
-                    INSERT INTO trip_stops (trip_id, position, kind, name, lat, lon, notes, rest_days, rest_notes, visit_minutes,
+                    INSERT INTO trip_stops (id, trip_id, position, kind, name, lat, lon, notes, rest_days, rest_notes, visit_minutes,
                                             lodging_name, lodging_address, lodging_url, lodging_checkin, lodging_checkout,
                                             lodging_price, lodging_booking_ref, lodging_phone, lodging_lat, lodging_lon)
-                    VALUES (${tripId}, ${i + 1}, ${s.kind}, ${s.name}, ${s.lat}, ${s.lon}, ${s.notes},
+                    VALUES (COALESCE(${newId(s)}::INTEGER, nextval(pg_get_serial_sequence('trip_stops', 'id'))), ${tripId}, ${i + 1}, ${s.kind}, ${s.name}, ${s.lat}, ${s.lon}, ${s.notes},
                             ${s.rest_days}, ${s.rest_notes}, ${s.visit_minutes}, ${s.lodging_name}, ${s.lodging_address},
                             ${s.lodging_url}, ${s.lodging_checkin}, ${s.lodging_checkout}, ${s.lodging_price},
                             ${s.lodging_booking_ref}, ${s.lodging_phone}, ${s.lodging_lat}, ${s.lodging_lon})

@@ -1,7 +1,8 @@
 // Run with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { restoreStops, restorePayload, parseRestore } from './undo.js';
+import { restoreStops, restorePayload, parseRestore, allowedRestoreIds } from './undo.js';
+import { lodgingCid } from './lodgingCosts.js';
 import type { Expense } from './costs.js';
 
 const s = (id: number | null, name: string, extra: object = {}) =>
@@ -10,7 +11,7 @@ const s = (id: number | null, name: string, extra: object = {}) =>
 test('undo puts the old order back; deleted places come back with all their data', () => {
     const before = [s(1, 'Ulm'), s(2, 'Bozen', { notes: 'Altstadt', lodging_name: 'Laurin', lodging_lat: 46.5, lodging_lon: 11.35 }), s(3, 'Rom')];
     const list = restoreStops(before, new Set([1, 3]));
-    assert.deepEqual(list.map((x) => [x.id, x.name]), [[1, 'Ulm'], [null, 'Bozen'], [3, 'Rom']]);
+    assert.deepEqual(list.map((x) => [x.id, x.restore_id, x.name]), [[1, null, 'Ulm'], [null, 2, 'Bozen'], [3, null, 'Rom']]);
     assert.equal(list[1].notes, 'Altstadt');
     assert.equal(list[1].lodging_lat, 46.5);
 });
@@ -30,4 +31,11 @@ test('a restore with unknown people or nonsense is refused', () => {
     assert.ok('error' in parseRestore(JSON.stringify(e), new Set([1, 2])));
     assert.ok('error' in parseRestore('{"kind":"x"}', new Set([1])));
     assert.ok('error' in parseRestore('not json', new Set([1])));
+});
+
+test('a deleted place gets its old ID back only if its lodging was taken over in this trip', () => {
+    // 2: Unterkunft übernommen, Ort gelöscht -> alte ID zurück (sonst erschiene der Vorschlag erneut)
+    // 3: nichts übernommen -> neue ID genügt; 4: ID ist belegt; 99: fremde ID ohne Ausgabe der Reise
+    const allowed = allowedRestoreIds([2, 3, 4, 99], new Set([4]), new Set([lodgingCid(2), lodgingCid(4)]));
+    assert.deepEqual([...allowed], [2]);
 });

@@ -65,7 +65,11 @@ export interface Stop {
 export type NewStop = Omit<Stop, 'id' | 'trip_id' | 'position'>;
 
 /** Eintrag beim Speichern der Ortsliste: bestehende Orte mit id, neue ohne. */
-export type StopInput = NewStop & { id?: number | null };
+export type StopInput = NewStop & {
+    id?: number | null;
+    /** Rückgängig: alte id eines gelöschten Orts (nur angenommen, wenn erlaubt, siehe allowedRestoreIds) */
+    restore_id?: number | null;
+};
 
 export interface RouteLeg {
     /** [lat, lon]-Paare, vereinfacht */

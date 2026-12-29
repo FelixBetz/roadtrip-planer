@@ -3,13 +3,27 @@
  * Hier nur die Regeln, wie der alte Stand vollständig zurückkommt (ohne Browser, damit testbar).
  */
 import { validateExpense, type Expense, type ExpenseKind, type SplitMode } from './costs.js';
+import { lodgingCid } from './lodgingCosts.js';
 
 /**
  * Ortsliste von vorher wiederherstellen: Orte, die es noch gibt, behalten ihre id (der Server setzt
- * Reihenfolge und Lage zurück, Texte bleiben); gelöschte kommen als neue Orte mit allen Angaben zurück.
+ * Reihenfolge und Lage zurück, Texte bleiben); gelöschte kommen als neue Orte mit allen Angaben zurück,
+ * mit restore_id = alte id (siehe allowedRestoreIds).
  */
-export function restoreStops<T extends { id: number | null }>(before: T[], currentIds: Set<number>): T[] {
-    return before.map((s) => (s.id !== null && currentIds.has(s.id) ? { ...s } : { ...s, id: null }));
+export function restoreStops<T extends { id: number | null }>(before: T[], currentIds: Set<number>): (T & { restore_id: number | null })[] {
+    return before.map((s) =>
+        s.id !== null && currentIds.has(s.id) ? { ...s, restore_id: null } : { ...s, id: null, restore_id: s.id },
+    );
+}
+
+/**
+ * Welche gewünschten alten ids ein wiederhergestellter Ort bekommen darf: nur freie ids, deren
+ * Unterkunft in dieser Reise schon in die Kosten übernommen wurde (Ausgabe mit lodgingCid(id)).
+ * Sonst bekäme der Ort eine neue id und dieselbe Unterkunft erschiene erneut als Vorschlag.
+ * Andere ids vom Gerät werden nicht angenommen; ohne Übernahme genügt eine neue id.
+ */
+export function allowedRestoreIds(wanted: number[], existingStopIds: Set<number>, tripClientIds: Set<string>): Set<number> {
+    return new Set(wanted.filter((id) => Number.isInteger(id) && id > 0 && !existingStopIds.has(id) && tripClientIds.has(lodgingCid(id))));
 }
 
 /** Gelöschte Ausgabe zum Wiederherstellen (alles außer der id, mit Aufteilung und client_id) */

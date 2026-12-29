@@ -69,6 +69,10 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
   in einem Druck. Die Auswahl wird auf dem Gerät gemerkt; Strg+P druckt weiter die ganze Seite.
 - 2026-12-29: „Was fehlt noch?“ in der Planung: fehlende Unterkunft, Adresse ohne Kartenpunkt, fehlender Preis und
   Fahrtage über 8 Stunden. Ein Tipp springt zum Ort, ✕ blendet einen Punkt auf diesem Gerät aus.
+- 2026-12-29: Planung am Handy: die Karte füllt den Bildschirm, die Ortsliste liegt als Blatt darüber und lässt
+  sich am Griff in drei Stufen ziehen oder antippen (auch mit Pfeiltasten). Ein Ort auf der Karte zieht die Liste
+  auf und zeigt ihn. Startdatum und Optionen stehen in einer Zeile zum Aufklappen, die Gesamtstrecke am Ende der
+  Liste. Am PC bleibt alles, wie es war.
 - 2026-12-29: Kartenkacheln kommen von `tile.openstreetmap.org` statt von `a.`/`b.`/`c.`, wie OpenStreetMap es
   empfiehlt.
 

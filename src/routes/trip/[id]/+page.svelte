@@ -1,7 +1,7 @@
 <script lang="ts">
   import BetaBadge from "$lib/components/BetaBadge.svelte";
   import Logo from "$lib/components/Logo.svelte";
-  import { onMount, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { isReadonly } from "$lib/offline.svelte.js";
   import type { PageData } from "./$types.js";
   import type { GeocodeResult, RouteData, Stop, StopKind, Trip, TripMember } from "$lib/types.js";
@@ -15,6 +15,8 @@
   import TripMap from "$lib/components/TripMap.svelte";
   import RouteStrip from "$lib/components/RouteStrip.svelte";
   import GapsCard from "$lib/components/GapsCard.svelte";
+  import EditSheet from "$lib/components/EditSheet.svelte";
+  import { highlight } from "$lib/reveal.js";
   import { nextSheet, stepSheet, snapSheet, type Sheet } from "$lib/sheet.js";
   import { offerUndo } from "$lib/undoToast.svelte.js";
   import { restoreStops } from "$lib/undo.js";
@@ -39,6 +41,14 @@
   let saveError = $state<string | null>(null);
   let notice = $state<string | null>(null);
   let selectedId = $state<number | null>(null);
+  /** Ort im Popup „Ort bearbeiten“ */
+  let editStopId = $state<number | null>(null);
+  const editStop = $derived(editStopId === null ? undefined : stops.find((x) => x.id === editStopId));
+  function closeStopSheet() {
+    const id = editStopId;
+    editStopId = null;
+    if (id !== null) tick().then(() => highlight(`stop-${id}`));
+  }
 
   let mapRef: TripMap | undefined = $state();
 
@@ -337,8 +347,8 @@
   }
 
   function toggleShare() {
-    shareOpen = !shareOpen;
-    if (shareOpen) membersCall("GET");
+    shareOpen = true;
+    membersCall("GET");
   }
 
   async function addMember(e: SubmitEvent) {
@@ -657,6 +667,49 @@
   <title>{trip.name} – Roadtrip-Planer</title>
 </svelte:head>
 
+{#snippet tripOptions()}
+  <label class="opt">
+    Start
+    <input
+      type="date"
+      value={trip.start_date}
+      onchange={(e) => patchTrip({ start_date: e.currentTarget.value })}
+    />
+  </label>
+  <label class="opt check">
+    <input
+      type="checkbox"
+      checked={Boolean(trip.avoid_highways)}
+      disabled={busy}
+      onchange={(e) => patchTrip({ avoid_highways: e.currentTarget.checked })}
+    />
+    Autobahn meiden
+  </label>
+  <label class="opt check">
+    <input
+      type="checkbox"
+      checked={Boolean(trip.avoid_tolls)}
+      disabled={busy}
+      onchange={(e) => patchTrip({ avoid_tolls: e.currentTarget.checked })}
+    />
+    Maut meiden
+  </label>
+
+  <div class="stats">
+    {#if route}
+      <span><strong>{fmtKm(plan.distance)}</strong></span>
+      <span><strong>{fmtDuration(plan.duration)}</strong> Fahrzeit</span>
+      {#if route.tolls?.distance || tollCost}
+        <span class="toll-stat" title={tollTitle}>
+          {#if route.tolls?.distance}<strong>{fmtKm(route.tolls.distance)}</strong>{" "}{/if}Maut{#if tollCost}{" · "}<a href="/trip/{trip.id}/summary#maut">ca. <strong>{fmtEuro(tollCost.total)}</strong>{tollCost.incomplete ? "+" : ""}</a>{/if}<BetaBadge />
+        </span>
+      {/if}
+    {/if}
+    <span><strong>{plan.driveDays}</strong> Fahrtage</span>
+    {#if plan.restDays}<span><strong>{plan.restDays}</strong> Erkundungstag{plan.restDays > 1 ? "e" : ""}</span>{/if}
+  </div>
+{/snippet}
+
 <div class="page">
   <header class="top no-print">
     <a href="/" class="back"><span class="back-logo"><Logo size={24} /></span>← Meine Reisen</a>
@@ -667,33 +720,7 @@
       aria-label="Name der Reise"
     />
     <div class="share-wrap">
-      <button class="share-btn" onclick={toggleShare} aria-expanded={shareOpen}>👥 Teilen</button>
-      {#if shareOpen}
-        <div class="share-panel">
-          <h3>Wer plant mit?</h3>
-          <ul class="members">
-            {#each members as m (m.user_id)}
-              <li>
-                <span>{m.username}{m.user_id === me ? " (du)" : ""}</span>
-                {#if m.is_owner}
-                  <span class="role">Besitzer</span>
-                {:else if isOwner || m.user_id === me}
-                  <button class="link" onclick={() => removeMember(m)}>{m.user_id === me ? "Verlassen" : "Entfernen"}</button>
-                {/if}
-              </li>
-            {/each}
-          </ul>
-          {#if isOwner}
-            <form class="share-form" onsubmit={addMember}>
-              <input bind:value={shareName} placeholder="Benutzername" aria-label="Benutzername" autocapitalize="none" autocomplete="off" spellcheck="false" />
-              <button type="submit">Hinzufügen</button>
-            </form>
-            <p class="share-hint">Über den Benutzernamen: die Person muss schon registriert sein. Danach sieht sie die Reise in ihrer Liste und kann mitplanen.</p>
-            <InviteLink tripId={trip.id} />
-          {/if}
-          {#if shareError}<p class="share-error">{shareError}</p>{/if}
-        </div>
-      {/if}
+      <button class="share-btn" onclick={toggleShare} aria-haspopup="dialog">👥 Teilen</button>
     </div>
     <a class="summary-link tabbar-dup" href="/trip/{trip.id}/summary">📅 Tagesübersicht</a>
     <a class="summary-link tabbar-dup" href="/trip/{trip.id}/bookings">🎫 Buchungen</a>
@@ -701,52 +728,12 @@
   </header>
 
   <!-- Handy: Einstellungen in einer Zeile, damit die Karte Platz hat -->
-  <button type="button" class="opts-toggle no-print" aria-expanded={optsOpen} onclick={() => (optsOpen = !optsOpen)}>
+  <button type="button" class="opts-toggle no-print" aria-haspopup="dialog" onclick={() => (optsOpen = true)}>
     <span>{[trip.start_date ? `Start ${trip.start_date.split("-").reverse().join(".")}` : "Kein Startdatum", route ? fmtKm(plan.distance) : "", route ? fmtDuration(plan.duration) : ""].filter(Boolean).join(" · ")}</span>
-    <span class="opts-more">{optsOpen ? "weniger ▴" : "Einstellungen ▾"}</span>
+    <span class="opts-more">⚙️ Einstellungen</span>
   </button>
-  <section class="options no-print" class:collapsed={!optsOpen}>
-    <label class="opt">
-      Start
-      <input
-        type="date"
-        value={trip.start_date}
-        onchange={(e) => patchTrip({ start_date: e.currentTarget.value })}
-      />
-    </label>
-    <label class="opt check">
-      <input
-        type="checkbox"
-        checked={Boolean(trip.avoid_highways)}
-        disabled={busy}
-        onchange={(e) => patchTrip({ avoid_highways: e.currentTarget.checked })}
-      />
-      Autobahn meiden
-    </label>
-    <label class="opt check">
-      <input
-        type="checkbox"
-        checked={Boolean(trip.avoid_tolls)}
-        disabled={busy}
-        onchange={(e) => patchTrip({ avoid_tolls: e.currentTarget.checked })}
-      />
-      Maut meiden
-    </label>
-
-    <div class="stats">
-      {#if route}
-        <span><strong>{fmtKm(plan.distance)}</strong></span>
-        <span><strong>{fmtDuration(plan.duration)}</strong> Fahrzeit</span>
-        {#if route.tolls?.distance || tollCost}
-          <span class="toll-stat" title={tollTitle}>
-            {#if route.tolls?.distance}<strong>{fmtKm(route.tolls.distance)}</strong>{" "}{/if}Maut{#if tollCost}{" · "}<a href="/trip/{trip.id}/summary#maut">ca. <strong>{fmtEuro(tollCost.total)}</strong>{tollCost.incomplete ? "+" : ""}</a>{/if}<BetaBadge />
-          </span>
-        {/if}
-      {/if}
-      <span><strong>{plan.driveDays}</strong> Fahrtage</span>
-      {#if plan.restDays}<span><strong>{plan.restDays}</strong> Erkundungstag{plan.restDays > 1 ? "e" : ""}</span>{/if}
-    </div>
-  </section>
+  <!-- PC: in der Seite; Handy: im Popup „Reise-Einstellungen“ -->
+  <section class="options no-print">{@render tripOptions()}</section>
 
   <!-- Auf Papier: die Orte als Liste statt Karte und Bearbeitung -->
   <section class="print-only print-plan">
@@ -884,40 +871,9 @@
               </div>
 
               {#if s.id === selectedId}
-                <div class="stop-edit">
-                  <label>
-                    Name
-                    <input value={s.name} onchange={(e) => patchStop(s, { name: e.currentTarget.value })} />
-                  </label>
-                  {#if !isFirst && !isLast}
-                    <label>
-                      Art
-                      <select value={s.kind} onchange={(e) => changeKind(s, e.currentTarget.value as StopKind)}>
-                        {#each kindOptions as k}
-                          <option value={k}>{KIND_LABEL[k]}{k === "stage" ? " (Übernachtung)" : k === "poi" ? " (Sehenswürdigkeit)" : " (nur Routing)"}</option>
-                        {/each}
-                      </select>
-                    </label>
-                  {/if}
-                  {#if s.kind === "poi" && !isFirst && !isLast}
-                    <label>
-                      Aufenthalt (Minuten)
-                      <input
-                        type="number" min="0" step="15" inputmode="numeric"
-                        value={s.visit_minutes}
-                        onchange={(e) => patchStop(s, { visit_minutes: Number(e.currentTarget.value) })}
-                      />
-                    </label>
-                  {/if}
-                  <label>
-                    Notizen
-                    <textarea
-                      rows="4"
-                      placeholder={s.kind === "poi" ? "Was willst du dir anschauen? Parken, Eintritt…" : "Check-in, Parken, Tipps…"}
-                      value={s.notes}
-                      onchange={(e) => patchStop(s, { notes: e.currentTarget.value })}
-                    ></textarea>
-                  </label>
+                <div class="stop-view">
+                  {#if s.notes}<p class="stop-notes">📝 {s.notes}</p>{/if}
+                  {#if s.kind === "stage" && s.rest_days > 0 && s.rest_notes}<p class="stop-notes">🧭 {s.rest_notes}</p>{/if}
                   {#if s.kind === "stage" && !isFirst && !isLast}
                     <div class="lodging-line">
                       <a class="lodging-link" class:missing={!lodgingLine(s)} href={lodgingHref(trip.id, s.id)}>
@@ -932,30 +888,12 @@
                       {/if}
                     </div>
                   {/if}
-                  {#if s.kind === "stage" && !isLast}
-                    <label>
-                      Erkundungstage hier
-                      <input
-                        type="number" min="0" max="30" inputmode="numeric"
-                        value={s.rest_days}
-                        onchange={(e) => patchStop(s, { rest_days: Number(e.currentTarget.value) })}
-                      />
-                    </label>
-                    {#if s.rest_days > 0}
-                      <label>
-                        Programm an den Erkundungstagen
-                        <textarea
-                          rows="3"
-                          placeholder="z.B. Altstadt anschauen, Ötzi-Museum…"
-                          value={s.rest_notes}
-                          onchange={(e) => patchStop(s, { rest_notes: e.currentTarget.value })}
-                        ></textarea>
-                      </label>
-                    {/if}
-                  {/if}
-                  <a class="bookings-link" href="/trip/{trip.id}/bookings{countsAt(s.id).total ? `?stop=${s.id}` : ''}">
-                    🎫 {bookingCountLabel(countsAt(s.id)) || "Buchungen"} →
-                  </a>
+                  <div class="stop-view-actions">
+                    <a class="bookings-link" href="/trip/{trip.id}/bookings{countsAt(s.id).total ? `?stop=${s.id}` : ''}">
+                      🎫 {bookingCountLabel(countsAt(s.id)) || "Buchungen"} →
+                    </a>
+                    <button type="button" class="edit-stop-btn" disabled={isReadonly()} onclick={() => (editStopId = s.id)}>✏️ Bearbeiten</button>
+                  </div>
                 </div>
               {/if}
             </li>
@@ -1020,6 +958,108 @@
     <RouteStrip {stops} {route} {plan} {selectedId} onSelect={select} />
   </section>
 </div>
+
+
+{#if shareOpen}
+  <EditSheet title="👥 Wer plant mit?" closeLabel="✓ Fertig" onClose={() => (shareOpen = false)}>
+    <div class="share-panel">
+    <ul class="members">
+      {#each members as m (m.user_id)}
+        <li>
+          <span>{m.username}{m.user_id === me ? " (du)" : ""}</span>
+          {#if m.is_owner}
+            <span class="role">Besitzer</span>
+          {:else if isOwner || m.user_id === me}
+            <button class="link" onclick={() => removeMember(m)}>{m.user_id === me ? "Verlassen" : "Entfernen"}</button>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+    {#if isOwner}
+      <form class="share-form" onsubmit={addMember}>
+        <input bind:value={shareName} placeholder="Benutzername" aria-label="Benutzername" autocapitalize="none" autocomplete="off" spellcheck="false" />
+        <button type="submit">Hinzufügen</button>
+      </form>
+      <p class="share-hint">Über den Benutzernamen: die Person muss schon registriert sein. Danach sieht sie die Reise in ihrer Liste und kann mitplanen.</p>
+      <InviteLink tripId={trip.id} />
+    {/if}
+    {#if shareError}<p class="share-error">{shareError}</p>{/if}
+    </div>
+  </EditSheet>
+{/if}
+
+{#if optsOpen}
+  <EditSheet title="⚙️ Reise-Einstellungen" closeLabel="✓ Fertig" onClose={() => (optsOpen = false)}>
+    <div class="options in-sheet">{@render tripOptions()}</div>
+    <p class="saved-hint">Jede Änderung ist schon gespeichert.</p>
+  </EditSheet>
+{/if}
+
+{#if editStop}
+  {@const s = editStop}
+  {@const ei = stops.findIndex((x) => x.id === s.id)}
+  {@const isFirst = ei === 0}
+  {@const isLast = ei === stops.length - 1 && stops.length > 1}
+  <EditSheet title="✏️ Du bearbeitest: {s.name || 'Ort'}" closeLabel="✓ Fertig" onClose={closeStopSheet}>
+    <div class="stop-edit">
+      <label>
+        Name
+        <input value={s.name} onchange={(e) => patchStop(s, { name: e.currentTarget.value })} />
+      </label>
+      {#if !isFirst && !isLast}
+        <label>
+          Art
+          <select value={s.kind} onchange={(e) => changeKind(s, e.currentTarget.value as StopKind)}>
+            {#each kindOptions as k}
+              <option value={k}>{KIND_LABEL[k]}{k === "stage" ? " (Übernachtung)" : k === "poi" ? " (Sehenswürdigkeit)" : " (nur Routing)"}</option>
+            {/each}
+          </select>
+        </label>
+      {/if}
+      {#if s.kind === "poi" && !isFirst && !isLast}
+        <label>
+          Aufenthalt (Minuten)
+          <input
+            type="number" min="0" step="15" inputmode="numeric"
+            value={s.visit_minutes}
+            onchange={(e) => patchStop(s, { visit_minutes: Number(e.currentTarget.value) })}
+          />
+        </label>
+      {/if}
+      <label>
+        Notizen
+        <textarea
+          rows="4"
+          placeholder={s.kind === "poi" ? "Was willst du dir anschauen? Parken, Eintritt…" : "Check-in, Parken, Tipps…"}
+          value={s.notes}
+          onchange={(e) => patchStop(s, { notes: e.currentTarget.value })}
+        ></textarea>
+      </label>
+      {#if s.kind === "stage" && !isLast}
+        <label>
+          Erkundungstage hier
+          <input
+            type="number" min="0" max="30" inputmode="numeric"
+            value={s.rest_days}
+            onchange={(e) => patchStop(s, { rest_days: Number(e.currentTarget.value) })}
+          />
+        </label>
+        {#if s.rest_days > 0}
+          <label>
+            Programm an den Erkundungstagen
+            <textarea
+              rows="3"
+              placeholder="z.B. Altstadt anschauen, Ötzi-Museum…"
+              value={s.rest_notes}
+              onchange={(e) => patchStop(s, { rest_notes: e.currentTarget.value })}
+            ></textarea>
+          </label>
+        {/if}
+      {/if}
+    </div>
+    <p class="saved-hint">Jede Änderung ist schon gespeichert.</p>
+  </EditSheet>
+{/if}
 
 <style>
   :global(*, *::before, *::after) {
@@ -1103,6 +1143,18 @@
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
     font-size: 0.9rem;
   }
+  .options.in-sheet {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.8rem;
+    padding: 0;
+    margin: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .options.in-sheet .stats {
+    margin-left: 0;
+  }
   .opt {
     display: flex;
     align-items: center;
@@ -1166,21 +1218,8 @@
     cursor: pointer;
     white-space: nowrap;
   }
+  /* im Popup „Wer plant mit?“ */
   .share-panel {
-    position: absolute;
-    right: 0;
-    top: calc(100% + 6px);
-    z-index: 1100;
-    width: 300px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
-    padding: 0.75rem 0.9rem;
-    font-size: 0.9rem;
-  }
-  .share-panel h3 {
-    margin: 0 0 0.5rem;
     font-size: 0.95rem;
   }
   .members {
@@ -1426,11 +1465,53 @@
     cursor: default;
   }
 
+  /* im Popup (EditSheet), das selbst Abstand hat */
   .stop-edit {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
-    padding: 0 0.7rem 0.7rem;
+    gap: 0.6rem;
+  }
+  .saved-hint {
+    margin: 0.6rem 0 0;
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+  /* ausgewählter Ort in der Liste: lesen, Bearbeiten öffnet das Popup */
+  .stop-view {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    padding: 0 0.7rem 0.6rem;
+  }
+  .stop-notes {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--text-2);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+  .stop-view-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+  }
+  .edit-stop-btn {
+    min-height: var(--tap);
+    padding: 0 1rem;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: var(--accent);
+    color: var(--on-accent);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .edit-stop-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
   }
   .lodging-line {
     display: flex;
@@ -1589,9 +1670,6 @@
       flex: 1;
       margin-left: 0;
       text-align: center;
-    }
-    .share-panel {
-      width: min(300px, calc(100vw - 1.5rem));
     }
     .options {
       padding: 0.6rem 0.75rem;
@@ -1782,7 +1860,7 @@
       color: var(--link);
       white-space: nowrap;
     }
-    .options.collapsed {
+    .options:not(.in-sheet) {
       display: none;
     }
     /* nicht unter den Griff scrollen */

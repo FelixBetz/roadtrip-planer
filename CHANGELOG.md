@@ -139,7 +139,9 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
   Dialog. Oben steht „✏️ Du bearbeitest: …“ oder „➕ Neue …“ mit „✓ Fertig“ oder „✕“; „Zurück“ und Esc schließen,
   Tippen daneben nicht. Wer Eingaben verwerfen würde, wird kurz gefragt. Danach springt die Liste zum Eintrag und
   hebt ihn kurz hervor. Buchungsseite: „+ Buchung“ (von Hand oder aus Mail), Buchung bearbeiten, Unterkunft
-  bearbeiten. Kosten: neue, wartende und gespeicherte Ausgaben.
+  bearbeiten. Kosten: neue, wartende und gespeicherte Ausgaben. Planung: ein ausgewählter Ort zeigt Notizen,
+  Unterkunft und Buchungen, „✏️ Bearbeiten“ öffnet das Popup; „👥 Teilen“ und am Handy „⚙️ Einstellungen“ öffnen
+  ebenfalls ein Popup.
 
 ### Behoben
 

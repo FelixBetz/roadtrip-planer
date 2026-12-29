@@ -62,6 +62,9 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
   nur bei Reisen bis 7 Tage und für A4 angeordnet, auch vom Handy aus. Kosten mit Abrechnung und allen Ausgaben als
   Tabelle (Kopf auf jeder Seite); Planung als Ortsliste statt Karte; „Heute“ ohne Knöpfe. Kosten haben jetzt
   einen Knopf „🖨 Drucken“.
+- 2026-12-29: „🖨 Drucken“ fragt zuerst, was gedruckt wird: Tagesübersicht (alle Tage oder von/bis; Zwischenziele,
+  Unterkunft, Buchungsnummer und Telefon, Preise und Maut, Notizen einzeln), Abrechnung und Ausgabenliste; alles
+  in einem Druck. Die Auswahl wird auf dem Gerät gemerkt; Strg+P druckt weiter die ganze Seite.
 - 2026-12-29: Kartenkacheln kommen von `tile.openstreetmap.org` statt von `a.`/`b.`/`c.`, wie OpenStreetMap es
   empfiehlt.
 

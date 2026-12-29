@@ -215,3 +215,19 @@ export function fmtCents(cents: number): string {
 export function centsToInput(cents: number): string {
     return (cents / 100).toFixed(2).replace('.', ',');
 }
+
+/**
+ * Für wen eine Ausgabe ist, in Worten: "alle" (alle Mitglieder der Reise), Namen, bei Prozent mit
+ * Anteil, bei festen Beträgen mit Hinweis. people: Personen der Reise (ehemalige mit former).
+ */
+export function splitLabel(e: Expense, people: Person[]): string {
+    const nameOf = (id: number) => people.find((p) => p.id === id)?.name ?? '?';
+    const members = people.filter((p) => !p.former);
+    if (e.split_mode === 'shares' || e.split_mode === 'percent') {
+        const pct = sharePercents(e);
+        return e.shares.map((s) => `${nameOf(s.person_id)} ${fmtPercent(pct.get(s.person_id) ?? 0)}`).join(', ');
+    }
+    const all = members.length > 1 && e.shares.length === members.length && members.every((p) => e.shares.some((s) => s.person_id === p.id));
+    const forWhom = all ? 'alle' : e.shares.map((s) => nameOf(s.person_id)).join(', ');
+    return e.split_mode === 'amounts' ? `${forWhom}, feste Beträge` : forWhom;
+}

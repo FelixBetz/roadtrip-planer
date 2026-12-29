@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { shareCents, balances, settle, validateExpense, parseEuro, parsePercent, evenPercents, sharePercents, type Expense } from './costs.js';
+import { shareCents, balances, settle, validateExpense, parseEuro, parsePercent, evenPercents, sharePercents, splitLabel, type Expense } from './costs.js';
 
 const people = [{ id: 1, name: 'Felix' }, { id: 2, name: 'Anna' }, { id: 3, name: 'Tom' }, { id: 4, name: 'Lisa' }];
 
@@ -138,4 +138,12 @@ test('old share-based expenses keep their cents and show as percent', () => {
     assert.deepEqual([...sharePercents(e)], [[1, 5000], [2, 2500], [3, 2500]]);
     const odd = exp({ ...e, shares: [{ person_id: 1, value: 1 }, { person_id: 2, value: 1 }, { person_id: 3, value: 1 }] });
     assert.equal([...sharePercents(odd).values()].reduce((a, v) => a + v, 0), 10000);
+});
+test('who an expense is for, in words', () => {
+    const two = [{ id: 1, name: 'Felix' }, { id: 2, name: 'Anna' }, { id: 3, name: 'Tom', former: true }];
+    const both = [{ person_id: 1, value: 1 }, { person_id: 2, value: 1 }];
+    assert.equal(splitLabel(exp({ amount_cents: 100, paid_by: 1, shares: both }), two), 'alle');
+    assert.equal(splitLabel(exp({ amount_cents: 100, paid_by: 1, shares: [{ person_id: 2, value: 1 }] }), two), 'Anna');
+    assert.equal(splitLabel(exp({ amount_cents: 100, paid_by: 1, split_mode: 'amounts', shares: both }), two), 'alle, feste Beträge');
+    assert.equal(splitLabel(exp({ amount_cents: 100, paid_by: 1, split_mode: 'percent', shares: [{ person_id: 1, value: 7000 }, { person_id: 2, value: 3000 }] }), two), 'Felix 70 %, Anna 30 %');
 });

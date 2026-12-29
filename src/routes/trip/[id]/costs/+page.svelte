@@ -6,9 +6,14 @@
   import {
     balances, settle, shareCents, sharePercents, validateExpense, parseEuro, parsePercent, evenPercents,
     fmtCents, fmtPercent, centsToInput, percentToInput, FULL_PERCENT,
-    type Expense, type SplitMode,
+    splitLabel as splitCostLabel, type Expense, type SplitMode,
   } from "$lib/costs.js";
-  import { fmtDate } from "$lib/plan.js";
+  import { fmtDate, buildPlan } from "$lib/plan.js";
+  import PrintDialog from "$lib/components/PrintDialog.svelte";
+  import CostsPrint from "$lib/components/CostsPrint.svelte";
+  import { printTarget, type PrintOptions } from "$lib/printOptions.js";
+  import { handOver, takeOver as takePrint, printWith } from "$lib/printNow.js";
+  import { goto } from "$app/navigation";
   import { isReadonly } from "$lib/offline.svelte.js";
   import { offerUndo } from "$lib/undoToast.svelte.js";
   import { restorePayload } from "$lib/undo.js";
@@ -144,6 +149,28 @@
     updateOutbox((l) => removePending(l, p.cid));
     if (draft.cid === p.cid) cancelEdit();
   }
+
+  // ── Drucken mit Auswahl ────────────────────────────────────
+  let printOpen = $state(false);
+  let printOpts = $state<PrintOptions | null>(null);
+  const dayCount = $derived(buildPlan(data.stops, null, trip.start_date).days.length);
+
+  function doPrint(o: PrintOptions) {
+    if (printTarget(o) === "summary") {
+      handOver(o);
+      goto(`/trip/${trip.id}/summary?print`);
+      return;
+    }
+    setTimeout(() => printWith(o, (x) => (printOpts = x)), 50);
+  }
+
+  onMount(() => {
+    const url = new URL(location.href);
+    if (!url.searchParams.has("print")) return;
+    history.replaceState(history.state, "", url.pathname);
+    const o = takePrint();
+    if (o) setTimeout(() => printWith(o, (x) => (printOpts = x)), 300);
+  });
 
   onMount(() => {
     loadOutbox();
@@ -374,16 +401,7 @@
   const date = (d: string) => (d ? fmtDate(new Date(d + "T00:00:00")) : "");
   /** "2026-07-14" -> "14.07." */
   const shortDate = (d: string) => (d ? `${d.slice(8, 10)}.${d.slice(5, 7)}.` : "");
-  const splitLabel = (e: Expense) => {
-    const names = e.shares.map((s) => nameOf(s.person_id));
-    const forWhom = members.length > 1 && members.every((p) => e.shares.some((s) => s.person_id === p.id)) && e.shares.length === members.length ? "alle" : names.join(", ");
-    if (e.split_mode === "shares" || e.split_mode === "percent") {
-      const pct = sharePercents(e);
-      return e.shares.map((s) => `${nameOf(s.person_id)} ${fmtPercent(pct.get(s.person_id) ?? 0)}`).join(", ");
-    }
-    if (e.split_mode === "amounts") return `${forWhom}, feste Beträge`;
-    return forWhom;
-  };
+  const splitLabel = (e: Expense) => splitCostLabel(e, people);
 </script>
 
 <svelte:head>
@@ -396,12 +414,18 @@
     <a href="/trip/{trip.id}" class="back-link tabbar-dup">← Planung</a>
     <h1>💶 Kosten · {trip.name}</h1>
     <a href="/trip/{trip.id}/summary" class="back-link tabbar-dup">📅 Tagesübersicht</a>
-    {#if expenses.length}<button class="print-btn" onclick={() => window.print()}>🖨 Drucken</button>{/if}
+    <button class="print-btn" onclick={() => (printOpen = true)}>🖨 Drucken</button>
   </div>
+
+  {#if printOpen}
+    <PrintDialog page="costs" dayCount={dayCount} onPrint={doPrint} onClose={() => (printOpen = false)} />
+  {/if}
+  <!-- Auf Papier: Abrechnung und Ausgaben als Tabellen (Strg+P: beides) -->
+  <CostsPrint {people} {expenses} me={data.me} balance={printOpts?.balance ?? true} list={printOpts?.expenses ?? true} />
 
   {#if error}<p class="alert">⚠️ {error}</p>{/if}
 
-  <section class="card">
+  <section class="card no-print">
     <div class="card-head">
       <h2>⚖️ Abrechnung</h2>
       {#if expenses.length}
@@ -594,24 +618,8 @@
   {/if}
 
   {#if expenses.length}
-    <section class="card">
+    <section class="card no-print">
       <h2>🧾 Ausgaben</h2>
-      <!-- Auf Papier als Tabelle; der Kopf wiederholt sich auf jeder Seite -->
-      <table class="print-list print-only">
-        <thead><tr><th>Datum</th><th>Wofür</th><th>Ausgelegt von</th><th>Für</th><th class="num">Betrag</th></tr></thead>
-        <tbody>
-          {#each expenses as e (e.id)}
-            <tr>
-              <td>{shortDate(e.date)}</td>
-              <td>{e.kind === "transfer" ? "Ausgleich" : e.title}</td>
-              <td>{nameOf(e.paid_by)}</td>
-              <td>{e.kind === "transfer" ? nameOf(e.shares[0]?.person_id) : splitLabel(e)}</td>
-              <td class="num">{fmtCents(e.amount_cents)}</td>
-            </tr>
-          {/each}
-        </tbody>
-        <tfoot><tr><td colspan="4">Gesamt ohne Ausgleichszahlungen</td><td class="num">{fmtCents(totalSpent)}</td></tr></tfoot>
-      </table>
       <ul class="list no-print">
         {#each expenses as e (e.id)}
           <li class:transfer={e.kind === "transfer"} class:editing={draft.id === e.id}>
@@ -1159,29 +1167,5 @@
       background: none;
       border: 1px solid var(--border);
     }
-    .print-list {
-      display: table;
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 9.5pt;
-    }
-    .print-list th,
-    .print-list td {
-      text-align: left;
-      padding: 0.15rem 0.35rem;
-      border-bottom: 1px solid var(--border);
-      vertical-align: top;
-    }
-    .print-list th {
-      border-bottom: 1.5px solid #000;
-    }
-    .print-list .num {
-      text-align: right;
-      white-space: nowrap;
-    }
-    .print-list tfoot td {
-      font-weight: 700;
-      border-top: 1.5px solid #000;
-      border-bottom: none;
-    }
-  }</style>
+  }
+</style>

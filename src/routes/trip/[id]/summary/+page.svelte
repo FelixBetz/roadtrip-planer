@@ -8,6 +8,12 @@
   import { googleMapsUrl, adacUrl, lodgingNavUrl } from "$lib/gmaps.js";
   import { nights, addressUrl } from "$lib/lodging.js";
   import type { Stop } from "$lib/types.js";
+  import { onMount } from "svelte";
+  import { goto } from "$app/navigation";
+  import PrintDialog from "$lib/components/PrintDialog.svelte";
+  import CostsPrint from "$lib/components/CostsPrint.svelte";
+  import { dayChosen, printTarget, type PrintOptions } from "$lib/printOptions.js";
+  import { handOver, takeOver, printWith } from "$lib/printNow.js";
 
   let { data }: { data: PageData } = $props();
 
@@ -41,16 +47,51 @@
   const lodgingMissing = $derived(lodgingStops.filter((s) => !s.lodging_price).length);
 
   const color = (i: number) => SESSION_COLORS[i % SESSION_COLORS.length];
+
+  // ── Drucken mit Auswahl ────────────────────────────────────
+  let printOpen = $state(false);
+  /** Auswahl, solange mit ihr gedruckt wird; sonst (z.B. Strg+P) die ganze Seite */
+  let printOpts = $state<PrintOptions | null>(null);
+  const skipDay = (n: number) => !!printOpts && !dayChosen(printOpts, n);
+
+  function doPrint(o: PrintOptions) {
+    if (printTarget(o) === "costs") {
+      handOver(o);
+      goto(`/trip/${trip.id}/costs?print`);
+      return;
+    }
+    // kurz warten, bis der Auswahldialog zu ist
+    setTimeout(() => printWith(o, (x) => (printOpts = x)), 50);
+  }
+
+  onMount(() => {
+    const url = new URL(location.href);
+    if (!url.searchParams.has("print")) return;
+    history.replaceState(history.state, "", url.pathname);
+    const o = takeOver();
+    if (o) setTimeout(() => printWith(o, (x) => (printOpts = x)), 300);
+  });
 </script>
 
 <svelte:head>
   <title>{trip.name} – Tagesübersicht</title>
 </svelte:head>
 
-<div class="summary-page">
+{#if printOpen}
+  <PrintDialog page="summary" dayCount={plan.days.length} onPrint={doPrint} onClose={() => (printOpen = false)} />
+{/if}
+
+<div
+  class="summary-page"
+  class:p-no-pois={printOpts && !printOpts.pois}
+  class:p-no-lodging={printOpts && !printOpts.lodging}
+  class:p-no-contact={printOpts && !printOpts.contact}
+  class:p-no-prices={printOpts && !printOpts.prices}
+  class:p-no-notes={printOpts && !printOpts.notes}
+>
   <div class="top-bar">
     <a href="/trip/{trip.id}" class="back-link tabbar-dup">← Zurück zur Planung</a>
-    <button class="print" onclick={() => window.print()}>🖨 Drucken</button>
+    <button class="print" onclick={() => (printOpen = true)}>🖨 Drucken</button>
   </div>
 
   <header class="cover">
@@ -90,14 +131,17 @@
         </div>
       {/if}
     </div>
+    {#if printOpts && (printOpts.from || printOpts.to)}
+      <p class="print-only print-range">Ausdruck: Tag {printOpts.from ?? 1} bis {printOpts.to ?? plan.days.length}</p>
+    {/if}
     {#if tollCost}
-      <p class="tolls">
+      <p class="tolls price">
         💶 Maut ca. <strong>{fmtEuro(tollCost.total)}{tollCost.incomplete ? "+" : ""}</strong>
         · <a href="#maut">Aufteilung und Rechenweg</a> <BetaBadge />
       </p>
     {/if}
     {#if lodgingTotal > 0}
-      <p class="tolls">
+      <p class="tolls price">
         🛏️ Unterkünfte <strong>{fmtEuro(lodgingTotal, true)}{lodgingMissing ? "+" : ""}</strong>
         {#if lodgingMissing}· bei {lodgingMissing} {lodgingMissing === 1 ? "Unterkunft" : "Unterkünften"} fehlt der Preis{/if}
         {#if tollCost}· mit Maut ca. <strong>{fmtEuro(lodgingTotal + tollCost.total)}</strong>{/if}
@@ -143,7 +187,7 @@
       {#if day.type === "drive"}
         {@const isFinal = day.to === stops[stops.length - 1]}
         {@const startNotes = day.from === stops[0] ? day.from.notes : ""}
-        <article class="day" style="--c:{color(day.colorIndex)}">
+        <article class="day" class:print-skip={skipDay(day.dayNumber)} style="--c:{color(day.colorIndex)}">
           <div class="day-head">
             <span class="day-no">Tag {day.dayNumber}</span>
             {#if day.date}<span class="day-date">{fmtDate(day.date)}</span>{/if}
@@ -181,13 +225,13 @@
           {#if startNotes || day.pois.length || day.to.notes || hasLodging(day.to)}
             <ul class="day-items">
               {#if startNotes}
-                <li>
+                <li class="notes-li">
                   <span class="item-name">🚩 {day.from.name}</span>
                   <span class="item-notes">{startNotes}</span>
                 </li>
               {/if}
               {#each day.pois as p}
-                <li>
+                <li class="poi">
                   <span class="item-name">📍 {p.stop.name}</span>
                   <span class="item-meta">
                     {fmtDuration(p.fromDayStartDuration)} ab {day.from.name}{#if p.stop.visit_minutes}{" · "}{fmtDuration(p.stop.visit_minutes * 60)} Aufenthalt{/if}
@@ -196,7 +240,7 @@
                 </li>
               {/each}
               {#if hasLodging(day.to)}
-                <li>
+                <li class="lodging">
                   <span class="item-name">🛏️ {day.to.lodging_name || "Unterkunft"}</span>
                   {#if lodgingNavUrl(day.to)}
                     <a
@@ -221,16 +265,16 @@
                     {#if day.to.lodging_checkout}<span>Check-out bis {day.to.lodging_checkout}</span>{/if}
                     {#if day.to.lodging_price}
                       {@const n = nights(day.to)}
-                      <span>💶 {fmtEuro(day.to.lodging_price, true)}{#if n > 1} ({fmtEuro(day.to.lodging_price / n, true)}/Nacht){/if}</span>
+                      <span class="price">💶 {fmtEuro(day.to.lodging_price, true)}{#if n > 1} ({fmtEuro(day.to.lodging_price / n, true)}/Nacht){/if}</span>
                     {/if}
-                    {#if day.to.lodging_booking_ref}<span>Buchung {day.to.lodging_booking_ref}</span>{/if}
-                    {#if day.to.lodging_phone}<a href="tel:{day.to.lodging_phone.replace(/[^\d+]/g, '')}">📞 {day.to.lodging_phone}</a>{/if}
+                    {#if day.to.lodging_booking_ref}<span class="contact">Buchung {day.to.lodging_booking_ref}</span>{/if}
+                    {#if day.to.lodging_phone}<a class="contact" href="tel:{day.to.lodging_phone.replace(/[^\d+]/g, '')}">📞 {day.to.lodging_phone}</a>{/if}
                     {#if day.to.lodging_url}<a class="no-print" href={day.to.lodging_url} target="_blank" rel="noopener">Buchung öffnen ↗</a>{/if}
                   </span>
                 </li>
               {/if}
               {#if day.to.notes}
-                <li>
+                <li class="notes-li">
                   <span class="item-name">{isFinal ? "🏁" : "🏨"} {day.to.name}</span>
                   <span class="item-notes">{day.to.notes}</span>
                 </li>
@@ -239,7 +283,7 @@
           {/if}
         </article>
       {:else}
-        <article class="day rest">
+        <article class="day rest" class:print-skip={skipDay(day.dayNumber)}>
           <div class="day-head">
             <span class="day-no">Tag {day.dayNumber}</span>
             {#if day.date}<span class="day-date">{fmtDate(day.date)}</span>{/if}
@@ -247,7 +291,7 @@
           </div>
           {#if day.at.rest_notes && day.restIndex === 1}
             <ul class="day-items">
-              <li><span class="item-notes">{day.at.rest_notes}</span></li>
+              <li class="notes-li"><span class="item-notes">{day.at.rest_notes}</span></li>
             </ul>
           {/if}
         </article>
@@ -256,7 +300,7 @@
   </div>
 
   {#if tollCost}
-    <section class="toll-card" id="maut">
+    <section class="toll-card price" id="maut">
       <h2>💶 Maut nach Etappen <BetaBadge /></h2>
       <p class="adac">
         <a href={adacUrl(stops)} target="_blank" rel="noopener">Genauen Preis beim ADAC-Routenplaner prüfen ↗</a>
@@ -315,6 +359,10 @@
         {#each TOLL_SOURCES as src, i}<a href={src.url} target="_blank" rel="noopener">{src.label}</a>{i < TOLL_SOURCES.length - 1 ? " · " : ""}{/each}
       </p>
     </section>
+  {/if}
+
+  {#if printOpts && (printOpts.balance || printOpts.expenses)}
+    <CostsPrint people={data.people} expenses={data.expenses} me={data.me} balance={printOpts.balance} list={printOpts.expenses} />
   {/if}
 
   <footer class="summary-footer">Tagesübersicht · {trip.name}</footer>
@@ -801,6 +849,17 @@
     }
     .toll-card {
       break-before: auto;
+    }
+    /* Auswahl beim Drucken */
+    .print-skip,
+    .p-no-pois .poi,
+    .p-no-lodging .lodging,
+    .p-no-contact .contact,
+    .p-no-prices .price,
+    .p-no-prices .day-toll,
+    .p-no-notes .notes-li,
+    .p-no-notes .item-notes {
+      display: none !important;
     }
   }
 </style>

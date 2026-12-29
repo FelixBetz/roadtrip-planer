@@ -30,6 +30,7 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
 | „Heute“-Ansicht                                 | erledigt |
 | Rückgängig nach Löschen und Verschieben         | erledigt |
 | Ausgaben schneller eintragen                    | erledigt |
+| Druckansicht und Auswahl beim Drucken           | erledigt |
 | „Was fehlt noch?“                               | offen    |
 | Karte groß mit Ortsliste (eigener Branch)       | offen    |
 | Buchungen (Events, Tickets)                     | geplant, siehe [buchungen.md](buchungen.md) |
@@ -46,12 +47,14 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
   oder als bezahlt markieren nur mit Netz. (Felix, 2026-12-29)
 - Braucht eine Änderung eine neue Spalte, läuft `npm run setup-db` immer vor dem Push, und nur mit Felix'
   ausdrücklichem OK. (Felix, 2026-12-29)
+- Keine Abfahrtszeit je Fahrtag und keine Warnung bei später Ankunft. (Felix, 2026-12-29)
+- Maut nicht als Ausgabe übernehmen, die Werte sind nur geschätzt. (Felix, 2026-12-29)
 
 ## Offene Punkte
 
-- Maut als Ausgabe in die Kosten übernehmen.
-- Warnung bei zu später Ankunft an der Unterkunft; braucht eine Abfahrtszeit je Fahrtag und den spätesten
-  Check-in.
+- ~~Maut als Ausgabe in die Kosten übernehmen.~~
+- ~~Warnung bei zu später Ankunft an der Unterkunft.~~
+- ~~Kartenkacheln über `tile.openstreetmap.org` laden.~~ Erledigt (2026-12-29).
 - Beim Bearbeiten einer Ausgabe mit ✎ gleich ins Titelfeld springen.
 
 ## Siehe auch

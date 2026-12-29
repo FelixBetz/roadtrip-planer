@@ -11,6 +11,8 @@
   import { lodgingNavUrl } from "$lib/gmaps.js";
   import TripMap from "$lib/components/TripMap.svelte";
   import RouteStrip from "$lib/components/RouteStrip.svelte";
+  import { offerUndo } from "$lib/undoToast.svelte.js";
+  import { restoreStops } from "$lib/undo.js";
 
   let { data }: { data: PageData } = $props();
 
@@ -147,7 +149,7 @@
    * (Index in der Liste). Hat inzwischen jemand anderes die Orte geändert, lehnt der Server ab
    * und schickt den aktuellen Stand – dann wird nichts überschrieben.
    */
-  async function saveStops(list: StopDraft[], selectIndex: number | null = null) {
+  async function saveStops(list: StopDraft[], selectIndex: number | null = null): Promise<boolean> {
     busy = true;
     saveError = null;
     localSeq++;
@@ -165,17 +167,28 @@
             `Du siehst jetzt den aktuellen Stand, bitte mach sie nochmal.`,
           12000,
         );
-        return;
+        return false;
       }
       if (!res.ok) throw new Error((await res.json().catch(() => null))?.message ?? res.statusText);
       const json = (await res.json()) as TripState;
       applyState(json);
       selectedId = selectIndex !== null ? (stops[selectIndex]?.id ?? null) : null;
+      return true;
     } catch (e) {
       saveError = `Speichern fehlgeschlagen: ${(e as Error).message}`;
+      return false;
     } finally {
       busy = false;
     }
+  }
+
+  /** Speichern und kurz „Rückgängig“ anbieten: stellt die Orte von vorher vollständig wieder her */
+  async function saveWithUndo(list: StopDraft[], selectIndex: number | null, text: string) {
+    const before = currentDrafts();
+    if (!(await saveStops(list, selectIndex))) return;
+    offerUndo(text, () => {
+      saveStops(restoreStops(before, new Set(stops.map((s) => s.id))), null);
+    });
   }
 
   const currentDrafts = () => stops.map((s) => draft(s));
@@ -311,15 +324,15 @@
   function moveStopTo(index: number, lat: number, lon: number) {
     const list = currentDrafts();
     list[index] = { ...list[index], lat, lon };
-    saveStops(list, stops[index]?.id === selectedId ? index : null);
+    const name = stops[index]?.kind === "via" ? "Wegpunkt" : `„${stops[index]?.name}“`;
+    saveWithUndo(list, stops[index]?.id === selectedId ? index : null, `${name} verschoben`);
   }
 
   function removeStop(index: number) {
     const s = stops[index];
-    if (s.kind !== "via" && (s.notes || s.rest_notes) && !confirm(`„${s.name}“ mit Notizen wirklich löschen?`)) return;
     const list = currentDrafts();
     list.splice(index, 1);
-    saveStops(list, null);
+    saveWithUndo(list, null, s.kind === "via" ? "Wegpunkt gelöscht" : `„${s.name}“ gelöscht`);
   }
 
   /** Indizes der sichtbaren Orte (alles außer gezogenen Wegpunkten zwischen Start und Ziel) */
@@ -346,7 +359,7 @@
     if (to > 0) groups[to - 1].vias = [];     // Strecke, in die er eingefügt wird, ändert sich
     groups.splice(to, 0, moved);
     const list = groups.flatMap((g) => [g.stop, ...g.vias]);
-    saveStops(list, moved.stop.id === selectedId ? list.indexOf(moved.stop) : null);
+    saveWithUndo(list, moved.stop.id === selectedId ? list.indexOf(moved.stop) : null, `„${moved.stop.name}“ verschoben`);
   }
 
   function moveStop(index: number, dir: -1 | 1) {

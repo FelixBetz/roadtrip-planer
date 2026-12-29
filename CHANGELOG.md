@@ -30,6 +30,9 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
   Tastatur Platz. Am PC bleiben die Links oben.
 - 2026-12-29: „Heute“-Ansicht während der Reise: Ziel, Strecke, Unterkunft mit Check-in, Buchungsnummer, Telefon,
   „Navigieren“, „Ausgabe eintragen“ und ein Ausblick auf morgen. Läuft eine Reise, öffnet die App beim Start dort.
+- 2026-12-29: „Rückgängig“ für 8 Sekunden nach dem Löschen oder Verschieben eines Orts und nach dem Löschen einer
+  Ausgabe; die Rückfrage vorher entfällt. Wiederhergestellt wird alles (Reihenfolge, Notizen, Unterkunft,
+  Aufteilung). Eine ganze Reise löschen fragt weiterhin vorher.
 
 ### Geändert
 

@@ -93,6 +93,8 @@ src/lib/
   theme.ts                  Hell/Dunkel/Automatisch (Wahl auf dem Gerät)
   tripNav.ts                Leiste unten am Handy (Einträge, Platz für die Tastatur)
   today.ts                  Welcher Reisetag ist heute, läuft gerade eine Reise
+  undo.ts                   Rückgängig: alten Stand von Orten und Ausgaben wiederherstellen
+  undoToast.svelte.ts       Hinweis „… gelöscht · Rückgängig“
 src/app.css                 Gemeinsame Gestaltung: Farben, Abstände, Radien, hell und dunkel
 src/service-worker.ts       Service Worker: App-Dateien, Seiten ohne Netz, Kartenkacheln
 src/routes/

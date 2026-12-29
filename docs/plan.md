@@ -28,7 +28,7 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
 | Gestaltung und Dunkelmodus                      | erledigt |
 | Leiste unten am Handy                           | erledigt |
 | „Heute“-Ansicht                                 | erledigt |
-| Rückgängig nach Löschen und Verschieben         | offen    |
+| Rückgängig nach Löschen und Verschieben         | erledigt |
 | Ausgaben schneller eintragen                    | offen    |
 | „Was fehlt noch?“                               | offen    |
 | Karte groß mit Ortsliste (eigener Branch)       | offen    |

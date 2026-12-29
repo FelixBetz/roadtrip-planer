@@ -10,6 +10,8 @@
   } from "$lib/costs.js";
   import { fmtDate } from "$lib/plan.js";
   import { isReadonly } from "$lib/offline.svelte.js";
+  import { offerUndo } from "$lib/undoToast.svelte.js";
+  import { restorePayload } from "$lib/undo.js";
   import { lodgingSuggestions, plannedPriceDiffers, type LodgingSuggestion } from "$lib/lodgingCosts.js";
   import {
     readOutbox, writeOutbox, putPending, removePending, pendingFor, outcomeOf,
@@ -343,11 +345,13 @@
     openForm(false);
   }
 
-  function deleteExpense(e: Expense) {
-    if (confirm(`„${e.kind === "transfer" ? "Ausgleich" : e.title}“ über ${fmtCents(e.amount_cents)} löschen?`)) {
-      if (draft.id === e.id) draft = emptyDraft();
-      act("deleteExpense", { id: e.id });
-    }
+  /** Löschen ohne Rückfrage; stattdessen kurz „Rückgängig“ (legt dieselbe Ausgabe wieder an) */
+  async function deleteExpense(e: Expense) {
+    if (draft.id === e.id) cancelEdit();
+    if (!(await act("deleteExpense", { id: e.id }))) return;
+    offerUndo(`„${e.kind === "transfer" ? "Ausgleich" : e.title}“ gelöscht`, () => {
+      act("restoreExpense", { expense: restorePayload(e) });
+    });
   }
 
   function markPaid(t: { from: number; to: number; cents: number }) {

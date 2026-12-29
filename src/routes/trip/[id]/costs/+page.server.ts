@@ -2,6 +2,7 @@ import { fail } from '@sveltejs/kit';
 import { requireTrip } from '$lib/server/trip.js';
 import { getCostPeople, getExpenses, createExpense, updateExpense, deleteExpense, getExpenseCreator, getAllStops } from '$lib/db.js';
 import { parseEuro, parsePercent, validateExpense, type Expense, type ExpenseShare, type SplitMode } from '$lib/costs.js';
+import { parseRestore } from '$lib/undo.js';
 import type { Actions, PageServerLoad } from './$types.js';
 
 const MAX_EXPENSES = 1000;
@@ -77,6 +78,19 @@ export const actions: Actions = {
         const trip = await requireTrip(locals.user, params.id);
         const f = await request.formData();
         await deleteExpense(trip.id, intOf(f, 'id'));
+    },
+
+    /** Rückgängig nach dem Löschen: dieselbe Ausgabe wieder anlegen (mit Aufteilung und client_id) */
+    restoreExpense: async ({ locals, params, request }) => {
+        const trip = await requireTrip(locals.user, params.id);
+        const f = await request.formData();
+        const known = new Set((await getCostPeople(trip.id)).map((p) => p.id));
+        const e = parseRestore(String(f.get('expense') ?? ''), known);
+        if ('error' in e) return fail(400, { error: `Wiederherstellen nicht möglich: ${e.error}` });
+        if (e.amount_cents > MAX_CENTS) return fail(400, { error: 'Ungültiger Betrag.' });
+        const { client_id, ...rest } = e;
+        await createExpense(trip.id, rest, locals.user!.id, client_id ?? null);
+        return { saved: true };
     },
 
     /** Ausgleichszahlung als erledigt eintragen: from hat to den Betrag gegeben */

@@ -1,13 +1,20 @@
 <script lang="ts">
   /**
    * Alle Buchungen einer Reise (Seite „Buchungen“): anlegen mit Name und Reisetag, der Ort kommt aus
-   * dem Tag (am Fahrtag umstellbar). Nach Tagen gruppiert, antippen zum Bearbeiten.
+   * dem Tag (am Fahrtag umstellbar). Nach Tagen gruppiert; antippen zeigt den Stand (Lese-Ansicht),
+   * erst „Bearbeiten“ öffnet das Formular. Neue Buchungen und fehlende Unterkünfte öffnen gleich das Formular.
    * Am Ankunftstag steht jeweils die Unterkunft des Etappenziels (gespeichert am Ort, siehe LodgingForm).
    * Jedes Feld speichert beim Verlassen; Löschen bietet kurz „Rückgängig“ an.
    */
   import type { Booking, BookingFile, BookingKind, BookingStatus, GeocodeResult, Stop } from "$lib/types.js";
   import TicketFiles from "./TicketFiles.svelte";
   import LodgingForm from "./LodgingForm.svelte";
+  import FactList from "./FactList.svelte";
+  import { bookingFacts, lodgingFacts } from "$lib/bookingFacts.js";
+  import { fmtDayDate, isToday } from "$lib/plan.js";
+  import { lodgingNavUrl } from "$lib/gmaps.js";
+  import { ticketUrl } from "$lib/pwa.js";
+  import { openTickets } from "$lib/ticketViewer.svelte.js";
   import { onMount } from "svelte";
   import { lodgingEntries, type LodgingEntry } from "$lib/lodgingEntries.js";
   import { ticketRestores, filesOf } from "$lib/tickets.js";
@@ -55,8 +62,15 @@
   const days = $derived(tripDays(stops, startDate));
   const lodging = $derived(lodgingEntries(stops).filter((l) => onlyStop === null || l.stop.id === onlyStop));
   const groups = $derived(groupByDay(bookings, stops, startDate, lodging));
-  /** aufgeklappte Unterkunft (Orts-ID) */
+  /** aufgeklappte Unterkunft (Orts-ID) und ob sie im Formular steht */
   let openLodging = $state<number | null>(null);
+  let editLodging = $state<number | null>(null);
+  function toggleLodging(l: LodgingEntry) {
+    const opening = openLodging !== l.stop.id;
+    openLodging = opening ? l.stop.id : null;
+    // fehlt die Unterkunft noch, gleich zum Eintragen
+    editLodging = opening && !l.filled ? l.stop.id : null;
+  }
   const lodgingSub = (l: LodgingEntry) =>
     [`${l.nights} ${l.nights === 1 ? "Nacht" : "Nächte"}`, l.stop.lodging_checkin && `Check-in ab ${l.stop.lodging_checkin}`]
       .filter(Boolean).join(" · ");
@@ -65,6 +79,7 @@
     const m = /^#lodging-(\d+)$/.exec(location.hash);
     if (!m) return;
     openLodging = Number(m[1]);
+    editLodging = lodging.some((l) => l.stop.id === openLodging && !l.filled) ? openLodging : null;
     setTimeout(() => document.getElementById(`lodging-${m[1]}`)?.scrollIntoView({ block: "start" }), 50);
   });
   const dayOf = (b: Booking): TripDay | null => days.find((d) => d.dayNumber === bookingDay(stops, b)) ?? null;
@@ -78,6 +93,14 @@
   const newDayInfo = $derived(days.find((d) => d.dayNumber === newDay) ?? days[0]);
   let saving = $state(false);
   let openId = $state<number | null>(null);
+  /** Buchung im Formular (sonst Lese-Ansicht) */
+  let editId = $state<number | null>(null);
+  function toggleBooking(id: number) {
+    openId = openId === id ? null : id;
+    editId = null;
+  }
+  /** Kopf eines Reisetags: Datum groß, „Tag 3 · Florenz“ klein */
+  const dayDate = (d: TripDay) => (d.date ? new Date(d.date + "T00:00:00") : null);
 
   async function call(method: string, path: string, body?: unknown): Promise<Response | null> {
     try {
@@ -108,6 +131,7 @@
     onSaved(b);
     newTitle = "";
     openId = b.id;
+    editId = b.id;
   }
 
   async function patch(b: Booking, fields: Record<string, unknown>) {
@@ -186,6 +210,19 @@
   }
 </script>
 
+{#snippet fileButtons(files: BookingFile[], title: string, label: string)}
+  {#if files.length}
+    <div class="files">
+      {#each files as f, i (f.id)}
+        <a class="file-btn" href={ticketUrl(tripId, f.id)} title={f.filename}
+          onclick={(e) => { if (e.ctrlKey || e.metaKey) return; e.preventDefault(); openTickets(tripId, files, i, title); }}>
+          {label}{#if files.length > 1} {i + 1}{/if}
+        </a>
+      {/each}
+    </div>
+  {/if}
+{/snippet}
+
 <section class="bookings">
   <form class="add" onsubmit={create}>
     <input bind:value={newTitle} placeholder="Name, z.B. Uffizien" aria-label="Name der neuen Buchung" maxlength="200" />
@@ -205,13 +242,22 @@
   </form>
 
   {#each groups as g (g.day?.dayNumber ?? "none")}
-    <h3 class="day-head" class:gone={!g.day}>{g.day ? g.day.label : "⚠️ Tag nicht mehr im Plan"}</h3>
+    <h3 class="day-head" class:gone={!g.day}>
+      {#if g.day}
+        {@const d = dayDate(g.day)}
+        <span class="day-date">{d ? fmtDayDate(d) : `Tag ${g.day.dayNumber}`}</span>
+        {#if isToday(d)}<span class="today-tag">Heute</span>{/if}
+        <span class="day-no">{d ? `Tag ${g.day.dayNumber} · ` : ""}{g.day.where}</span>
+      {:else}
+        ⚠️ Tag nicht mehr im Plan
+      {/if}
+    </h3>
     <ul class="list">
       {#if g.lodging}
         {@const l = g.lodging}
         <li id="lodging-{l.stop.id}" class="lodging" class:open={openLodging === l.stop.id} class:pending={!l.filled}>
           <button type="button" class="row" aria-expanded={openLodging === l.stop.id}
-            onclick={() => (openLodging = openLodging === l.stop.id ? null : l.stop.id)}>
+            onclick={() => toggleLodging(l)}>
             <span class="icon" aria-hidden="true">🛏️</span>
             <span class="what">
               <strong>{l.filled ? l.stop.lodging_name || l.stop.lodging_address : "Unterkunft fehlt"}</strong>
@@ -221,10 +267,23 @@
             {#if l.stop.lodging_ztl && !l.stop.lodging_ztl_reported}<span class="tix" title="ZTL: Kennzeichen noch nicht gemeldet">🚫 ZTL</span>{/if}
             <span class="status {l.filled ? 'lodging-on' : 's-to_book'}">{l.filled ? "Unterkunft" : "eintragen"}</span>
           </button>
-          {#if openLodging === l.stop.id}
+          {#if openLodging === l.stop.id && editLodging === l.stop.id && !readonly}
             <div class="edit">
               <LodgingForm {tripId} stop={l.stop} {readonly} onSaved={onStopSaved} {onError}
                 tickets={lodgingFiles(l.stop.id)} {ticketsOn} {lodgingFilesOn} {onTicketAdded} {onTicketRemoved} />
+              <button type="button" class="done" onclick={() => (editLodging = null)}>✓ Fertig</button>
+              <p class="saved-hint">Jede Änderung ist schon gespeichert.</p>
+            </div>
+          {:else if openLodging === l.stop.id}
+            <div class="view">
+              {#if !l.filled}<p class="hint">Noch keine Unterkunft eingetragen.</p>{/if}
+              <FactList facts={lodgingFacts(l.stop)} />
+              {@render fileButtons(lodgingFiles(l.stop.id), l.stop.lodging_name || `Unterkunft ${l.stop.name}`, "📄 Bestätigung")}
+              <div class="actions">
+                {#if lodgingNavUrl(l.stop)}<a class="nav-btn" href={lodgingNavUrl(l.stop)} target="_blank" rel="noopener">🚘 Navigieren</a>{/if}
+                {#if l.stop.lodging_url}<a class="ext" href={l.stop.lodging_url} target="_blank" rel="noopener">Buchung öffnen ↗</a>{/if}
+                <button type="button" class="edit-btn" disabled={readonly} onclick={() => (editLodging = l.stop.id)}>✏ Bearbeiten</button>
+              </div>
             </div>
           {/if}
         </li>
@@ -233,7 +292,7 @@
         {@const sh = shifted.get(b.id)}
         {@const bd = dayOf(b)}
         <li id="booking-{b.id}" class:open={openId === b.id} class:pending={b.status !== "booked"}>
-          <button type="button" class="row" aria-expanded={openId === b.id} onclick={() => (openId = openId === b.id ? null : b.id)}>
+          <button type="button" class="row" aria-expanded={openId === b.id} onclick={() => toggleBooking(b.id)}>
             <span class="icon" aria-hidden="true">{BOOKING_KIND_ICON[b.kind]}</span>
             <span class="what">
               <strong>{b.title}</strong>
@@ -253,7 +312,19 @@
             </p>
           {/if}
 
-          {#if openId === b.id}
+          {#if openId === b.id && editId !== b.id}
+            <div class="view">
+              <FactList facts={bookingFacts(b, bd?.label ?? "", stopOf(b)?.name ?? "")} />
+              {@render fileButtons(ticketsOf(b.id), b.title, "🎟 Ticket öffnen")}
+              <div class="actions">
+                {#if navUrl(b.address, b.lat, b.lon)}
+                  <a class="nav-btn" href={navUrl(b.address, b.lat, b.lon)} target="_blank" rel="noopener">🚘 Navigieren</a>
+                {/if}
+                {#if b.url}<a class="ext" href={b.url} target="_blank" rel="noopener">Buchung öffnen ↗</a>{/if}
+                <button type="button" class="edit-btn" disabled={readonly} onclick={() => (editId = b.id)}>✏ Bearbeiten</button>
+              </div>
+            </div>
+          {:else if openId === b.id}
             <div class="edit">
               <label>
                 Name
@@ -361,6 +432,8 @@
                 {#if b.url}<a class="ext" href={b.url} target="_blank" rel="noopener">Buchung öffnen ↗</a>{/if}
                 <button type="button" class="delete" disabled={readonly} onclick={() => remove(b)}>🗑 Löschen</button>
               </div>
+              <button type="button" class="done" onclick={() => (editId = null)}>✓ Fertig</button>
+              <p class="saved-hint">Jede Änderung ist schon gespeichert.</p>
             </div>
           {/if}
         </li>
@@ -378,12 +451,87 @@
     gap: 0.4rem;
   }
   .day-head {
-    margin: 0.6rem 0 0;
+    margin: 0.8rem 0 0;
     font-size: 0.85rem;
     color: var(--text-2);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.1rem 0.6rem;
   }
   .day-head.gone {
     color: var(--warn);
+  }
+  .day-date {
+    font-size: 1.1rem;
+    font-weight: 800;
+    color: var(--heading);
+  }
+  .day-no {
+    font-size: 0.85rem;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .today-tag {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--link);
+    background: var(--accent-soft);
+    border-radius: 999px;
+    padding: 0.05rem 0.5rem;
+  }
+  .view {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 0.2rem 0.6rem 0.7rem;
+  }
+  .files {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .file-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+    padding: 0 0.9rem;
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-sm);
+    background: var(--accent-soft);
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .edit-btn {
+    margin-left: auto;
+    min-height: var(--tap);
+    padding: 0 1rem;
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-sm);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .edit-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .done {
+    min-height: var(--tap);
+    border: none;
+    border-radius: var(--radius-sm);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .saved-hint {
+    margin: -0.3rem 0 0;
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--muted);
   }
   .hint {
     margin: 0;

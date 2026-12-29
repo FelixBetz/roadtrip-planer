@@ -219,6 +219,10 @@ test('Reisetage ohne Startdatum: nur mit Tagnummer', () => {
     assert.deepEqual(tripDays([ulm], START), []);
 });
 
+test('Reisetag: Ort für die Kopfzeile der Buchungsseite', () => {
+    assert.deepEqual(tripDays(stops, START).map((d) => d.where), ['Florenz', 'Florenz (Erkundungstag)', 'Florenz (Erkundungstag)', 'Rom']);
+});
+
 test('Buchungsseite: nach Reisetag gruppiert und nach Uhrzeit; ohne Tag im Plan zuletzt', () => {
     const a = booking(florenz.id, { day_offset: 1, start_time: '15:00', title: 'B' });
     const b = booking(florenz.id, { day_offset: 1, start_time: '09:00', title: 'A' });

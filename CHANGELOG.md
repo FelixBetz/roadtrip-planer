@@ -121,6 +121,12 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 - 2026-12-29: Bestätigungen von Unterkünften (PDF, JPG, PNG) hochladen, ansehen und offline öffnen wie Tickets,
   auf der Buchungsseite und in „Heute“. Braucht `npm run setup-db` (neue Spalte `stop_id` in
   `trip_booking_files`); ohne läuft die App wie bisher.
+- 2026-12-29: Buchungsseite: Antippen einer Buchung oder Unterkunft zeigt den Stand zum Lesen (alle eingetragenen
+  Felder, Buchungsnummer zum Kopieren, Link und Telefon antippbar, Tickets und Bestätigungen zum Öffnen,
+  „Navigieren“); erst „✏ Bearbeiten“ öffnet das Formular, „✓ Fertig“ führt zurück. Neue Buchungen und eine fehlende
+  Unterkunft öffnen gleich das Formular. Löschen und „Unterkunft leeren“ gibt es nur beim Bearbeiten.
+- 2026-12-29: Tagesköpfe auf der Buchungsseite und in der Tagesübersicht: das Datum groß („Mi, 14. Juli“), „Tag 3 ·
+  Ort“ klein darunter oder daneben, am heutigen Tag ein Etikett „Heute“.
 
 ### Behoben
 

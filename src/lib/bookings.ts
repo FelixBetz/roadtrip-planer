@@ -64,6 +64,8 @@ export interface TripDay {
     /** ISO, null ohne Startdatum */
     date: string | null;
     label: string;
+    /** Ort des Tages, z.B. „Florenz (Erkundungstag)“ */
+    where: string;
     /** Orte des Tages, der übliche zuerst (Ziel des Fahrtags bzw. Ort des Erkundungstags) */
     places: DayPlace[];
 }
@@ -86,7 +88,7 @@ export function tripDays(stops: Stop[], startDate: string): TripDay[] {
             : [{ stop_id: d.at.id, day_offset: d.restIndex, name: d.at.name, role: 'Erkundungstag' }];
         const where = d.type === 'drive' ? d.to.name : `${d.at.name} (Erkundungstag)`;
         const when = date ? ` · ${fmtDate(new Date(date + 'T00:00:00'))}` : '';
-        return { dayNumber: d.dayNumber, date, label: `Tag ${d.dayNumber}${when} · ${where}`, places };
+        return { dayNumber: d.dayNumber, date, label: `Tag ${d.dayNumber}${when} · ${where}`, where, places };
     });
 }
 

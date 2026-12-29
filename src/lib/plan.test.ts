@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPlan, fmtKm, fmtDuration, type DriveDay, type RestDay } from './plan.js';
+import { buildPlan, fmtKm, fmtDuration, fmtDayDate, isToday, type DriveDay, type RestDay } from './plan.js';
 import type { RouteData, Stop, StopKind } from './types.js';
 
 let nextId = 1;
@@ -144,4 +144,17 @@ test('fmtDuration zeigt Minuten oder Stunden', () => {
     assert.equal(fmtDuration(45 * 60), '45 min');
     assert.equal(fmtDuration(2 * 3600 + 5 * 60), '2:05 h');
     assert.equal(fmtDuration(59.6 * 60), '1:00 h');
+});
+
+test('Datum eines Tags kurz: Wochentag, Tag, Monat', () => {
+    assert.equal(fmtDayDate(new Date(2027, 6, 14)), 'Mi, 14. Juli');
+    assert.equal(fmtDayDate(new Date(2027, 0, 1)), 'Fr, 1. Januar');
+    assert.equal(fmtDayDate(null), '');
+});
+
+test('heute nach dem lokalen Datum des Geräts', () => {
+    const now = new Date();
+    assert.equal(isToday(new Date(now.getFullYear(), now.getMonth(), now.getDate())), true);
+    assert.equal(isToday(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)), false);
+    assert.equal(isToday(null), false);
 });

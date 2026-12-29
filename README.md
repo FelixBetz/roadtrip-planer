@@ -23,6 +23,9 @@ SvelteKit 5 + TypeScript, Leaflet/OpenStreetMap, Neon Postgres, Hosting auf Verc
 - **Gemeinsam planen**: „👥 Teilen“ auf der Planungsseite gibt eine Reise für andere registrierte Nutzer
   frei. Alle Mitglieder können mitplanen; die Seite holt alle paar Sekunden den aktuellen Stand.
   Ändern zwei gleichzeitig die Route, wird die zweite Änderung abgelehnt statt die erste zu überschreiben.
+- **Als App installierbar (PWA)**: iPhone in Safari über Teilen → „Zum Home-Bildschirm“, Android in Chrome
+  über das Menü → „App installieren“. Ohne Netz bleiben zuvor geöffnete Seiten lesbar, mit dem Hinweis
+  „Offline, Stand von …“; Bearbeiten ist dann gesperrt. Beim Abmelden werden die gespeicherten Seiten gelöscht.
 
 ## Einrichtung
 
@@ -70,10 +73,14 @@ src/lib/
   server/trip.ts            Berechtigung (Besitzer/Mitglied) + Route neu berechnen, wenn Stopps sich ändern
   components/TripMap.svelte Leaflet-Karte inkl. Drag & Drop
   components/RouteStrip.svelte  schematische Gesamtstrecke
+  pwa.ts                    Regeln des Service Workers (was offline aufgehoben wird)
+  offline.svelte.ts         Offline-Zustand der Seite, Cache beim Abmelden leeren
+src/service-worker.ts       Service Worker: App-Dateien, Seiten ohne Netz, Kartenkacheln
 src/routes/
   trip/[id]/                Planung (Karte + Stopp-Liste)
   trip/[id]/summary/        Tagesübersicht
   api/trips/[id]/...        GET Stand (Abgleich), PATCH Reise, PUT Stopps, PATCH einzelner Stopp,
                             members (Teilen)
+static/manifest.webmanifest App-Manifest; die Icons in static/icons/ erzeugt scripts/make-icons.ps1
   api/geocode/...           Ortssuche + Reverse-Geocoding
 ```

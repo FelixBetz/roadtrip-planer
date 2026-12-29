@@ -1,6 +1,7 @@
 <script lang="ts">
   import BetaBadge from "$lib/components/BetaBadge.svelte";
   import { onMount, untrack } from "svelte";
+  import { isReadonly } from "$lib/offline.svelte.js";
   import type { PageData } from "./$types.js";
   import type { GeocodeResult, RouteData, Stop, StopKind, Trip, TripMember } from "$lib/types.js";
   import { buildPlan, fmtKm, fmtDuration, KIND_LABEL } from "$lib/plan.js";
@@ -182,11 +183,17 @@
   async function patchStop(s: Stop, fields: Partial<Stop>) {
     Object.assign(s, fields);
     localSeq++;
-    const res = await fetch(`/api/trips/${trip.id}/stops/${s.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(fields),
-    });
+    let res: Response;
+    try {
+      res = await fetch(`/api/trips/${trip.id}/stops/${s.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(fields),
+      });
+    } catch {
+      saveError = "Änderung konnte nicht gespeichert werden: keine Verbindung.";
+      return;
+    }
     if (res.status === 404) {
       showNotice("⚠️ Dieser Ort wurde inzwischen von jemand anderem gelöscht.", 10000);
       trip.version = -1; // erzwingt beim nächsten Abgleich den kompletten Stand
@@ -916,6 +923,7 @@
         {stops}
         {route}
         legColor={plan.legColor}
+        readonly={isReadonly()}
         {selectedId}
         {busy}
         onSelect={select}

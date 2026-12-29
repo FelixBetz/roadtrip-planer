@@ -14,6 +14,8 @@
     legColor: number[];
     selectedId: number | null;
     busy: boolean;
+    /** Ohne Netz: nur ansehen, nichts verschieben oder einfügen */
+    readonly?: boolean;
     onSelect: (id: number) => void;
     /** Stopp (oder Wegpunkt) auf der Karte verschoben */
     onMoveStop: (index: number, lat: number, lon: number) => void;
@@ -27,9 +29,12 @@
   }
 
   let {
-    stops, route, legColor, selectedId, busy,
+    stops, route, legColor, selectedId, busy, readonly = false,
     onSelect, onMoveStop, onInsertVia, onInsertStop, onAppendStop, onRemoveVia,
   }: Props = $props();
+
+  /** Bearbeiten gesperrt: während der Berechnung oder ohne Netz */
+  const locked = $derived(busy || readonly);
 
   let mapEl: HTMLDivElement;
   let map: any = null;
@@ -113,7 +118,9 @@
     L = (await import("leaflet")).default;
     map = L.map(mapEl, { doubleClickZoom: false }).setView([46.5, 11], 6);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: '© <a href="https://www.openstreetmap.org/">OpenStreetMap</a> contributors',
+      attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
+      // CORS statt undurchsichtiger Antworten: so kann der Service Worker angesehene Kacheln offline aufheben
+      crossOrigin: true,
       maxZoom: 19,
     }).addTo(map);
     layer = L.layerGroup().addTo(map);
@@ -122,7 +129,7 @@
     map.on("mousemove", onMouseMove);
     map.on("mouseup", onMouseUp);
     map.on("click", (e: any) => {
-      if (busy) return;
+      if (locked) return;
       if (suppressClick) { suppressClick = false; return; }
       if (rerouteHandle) { cancelReroute(); return; } // Tippen neben die Strecke bricht das Verlegen ab
       L.popup()
@@ -142,7 +149,7 @@
 
   // Neu zeichnen, sobald sich Daten ändern
   $effect(() => {
-    void stops; void route; void legColor; void selectedId; void busy; void showTolls;
+    void stops; void route; void legColor; void selectedId; void locked; void showTolls;
     render();
   });
 
@@ -156,7 +163,7 @@
 
   // … und neu zeichnen, wenn sie da sind
   $effect(() => {
-    void chargers; void busy;
+    void chargers; void locked;
     renderChargers();
   });
 
@@ -240,7 +247,7 @@
       c.address ? `<span class="charger-addr">${escapeHtml(c.address)}</span>` : "",
     ].filter(Boolean);
     return `<div class="charger-pop"><strong>⚡ ${escapeHtml(c.name)}</strong>${rows.map((r) => `<div>${r}</div>`).join("")}
-      <div class="map-popup">${busy ? "" : `<button type="button" data-action="add">📍 Als Zwischenziel einfügen</button>`}</div>
+      <div class="map-popup">${locked ? "" : `<button type="button" data-action="add">📍 Als Zwischenziel einfügen</button>`}</div>
       <a href="https://www.google.com/maps/search/?api=1&amp;query=${c.lat},${c.lon}" target="_blank" rel="noopener">In Google Maps öffnen ↗</a></div>`;
   }
 
@@ -266,7 +273,7 @@
     if (!map || !L || !layer) return;
     layer.clearLayers();
     // Anderer Stand der Orte (eigene Änderung oder Abgleich) => Etappen-Index stimmt nicht mehr
-    if (rerouteHandle && (busy || stops !== rerouteStops)) cancelReroute();
+    if (rerouteHandle && (locked || stops !== rerouteStops)) cancelReroute();
 
     const legsOk = route && route.legs.length === stops.length - 1;
 
@@ -291,7 +298,7 @@
         interactive: false,
       }).addTo(layer);
 
-      if (!legsOk || busy) continue;
+      if (!legsOk || locked) continue;
       const leg = route!.legs[i];
       // Unsichtbare, breite Linie als Griff für Klick + Drag & Drop
       const hit = L.polyline(coords, { color: "#000", weight: 18, opacity: 0, className: "route-hit" }).addTo(layer);
@@ -332,16 +339,16 @@
           ? L.divIcon({ className: "", html: `<div class="via-hit"><div class="via-dot"></div></div>`, iconSize: [44, 44], iconAnchor: [22, 22] })
           : L.divIcon({ className: "", html: `<div class="via-dot"></div>`, iconSize: [14, 14], iconAnchor: [7, 7] });
         const m = L.marker([s.lat, s.lon], {
-          draggable: !busy,
+          draggable: !locked,
           icon,
           title: coarse ? "Wegpunkt" : "Wegpunkt – ziehen zum Verschieben, Doppelklick zum Entfernen",
         }).addTo(layer);
         m.on("dragend", () => { const p = m.getLatLng(); onMoveStop(i, p.lat, p.lng); });
-        m.on("dblclick contextmenu", (e: any) => { L.DomEvent.stop(e); if (!busy) onRemoveVia(i); });
+        m.on("dblclick contextmenu", (e: any) => { L.DomEvent.stop(e); if (!locked) onRemoveVia(i); });
         if (coarse) {
           m.on("click", (e: any) => {
             L.DomEvent.stop(e);
-            if (busy) return;
+            if (locked) return;
             L.popup({ offset: [0, -12] })
               .setLatLng(m.getLatLng())
               .setContent(popupButtons([["remove", "✕ Wegpunkt entfernen"]]))
@@ -359,7 +366,7 @@
         s.id === selectedId ? "selected" : "",
       ].join(" ");
       const m = L.marker([s.lat, s.lon], {
-        draggable: !busy,
+        draggable: !locked,
         zIndexOffset: s.kind === "poi" ? 500 : 1000,
         icon: L.divIcon({
           className: "",

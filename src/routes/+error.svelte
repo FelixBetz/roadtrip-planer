@@ -1,0 +1,62 @@
+<script lang="ts">
+  // Fehlerseite mit Weg zurück: in der installierten App gibt es keine Zurück-Taste des Browsers
+  import { page } from "$app/state";
+</script>
+
+<svelte:head>
+  <title>Fehler – Roadtrip-Planer</title>
+</svelte:head>
+
+<main class="error-page">
+  <h1>{page.status === 404 ? "Seite nicht gefunden" : "Da ist etwas schiefgelaufen"}</h1>
+  {#if page.error?.message && page.status !== 404}<p>{page.error.message}</p>{/if}
+  <div class="actions">
+    <a href="/">Zu meinen Reisen</a>
+    <button type="button" onclick={() => history.back()}>Zurück</button>
+  </div>
+</main>
+
+<style>
+  .error-page {
+    max-width: 26rem;
+    margin: 18vh auto 0;
+    padding: 1.5rem;
+    text-align: center;
+    font-family: system-ui, -apple-system, sans-serif;
+  }
+  h1 {
+    color: #1e3a8a;
+    font-size: 1.4rem;
+  }
+  p {
+    color: #4b5563;
+  }
+  .actions {
+    display: flex;
+    gap: 0.6rem;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 1.5rem;
+  }
+  a,
+  button {
+    font: inherit;
+    font-weight: 600;
+    min-height: 44px;
+    padding: 0 1.1rem;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  a {
+    background: #1e3a8a;
+    color: #fff;
+  }
+  button {
+    background: #fff;
+    color: #1e3a8a;
+    border: 1px solid #c7d2fe;
+  }
+</style>

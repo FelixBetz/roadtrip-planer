@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#1e3a8a" />
+<title>Offline – Roadtrip-Planer</title>
+<style>
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #f3f4f6; color: #111827; }
+  main { max-width: 26rem; margin: 18vh auto 0; padding: 1.5rem; text-align: center; }
+  h1 { color: #1e3a8a; font-size: 1.4rem; }
+  p { color: #4b5563; line-height: 1.5; }
+  .actions { display: flex; gap: 0.6rem; justify-content: center; flex-wrap: wrap; margin-top: 1.5rem; }
+  a, button { font: inherit; font-weight: 600; min-height: 44px; padding: 0 1.1rem; border-radius: 8px; display: inline-flex; align-items: center; text-decoration: none; cursor: pointer; }
+  a { background: #1e3a8a; color: #fff; }
+  button { background: #fff; color: #1e3a8a; border: 1px solid #c7d2fe; }
+</style>
+</head>
+<body>
+<main>
+  <h1>📡 Keine Verbindung</h1>
+  <p>Diese Seite war noch nicht offline gespeichert. Reisen, die du vorher mit Netz geöffnet hast, kannst du weiter ansehen.</p>
+  <div class="actions">
+    <a href="/">Zu meinen Reisen</a>
+    <button type="button" onclick="location.reload()">Erneut versuchen</button>
+  </div>
+</main>
+</body>
+</html>

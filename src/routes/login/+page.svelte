@@ -1,7 +1,12 @@
 <script lang="ts">
   import type { ActionData } from "./$types.js";
+  import { onMount } from "svelte";
+  import { clearPersonalCaches } from "$lib/offline.svelte.js";
 
   let { form }: { form: ActionData } = $props();
+
+  // Abgemeldet oder Benutzerwechsel: gespeicherte Reisen des vorigen Benutzers vom Gerät löschen
+  onMount(clearPersonalCaches);
 </script>
 
 <svelte:head>

@@ -1,6 +1,7 @@
 <script lang="ts">
   /**
-   * Buchungen eines Orts in der Planung: schnell anlegen (Name und Tag), antippen zum Bearbeiten.
+   * Alle Buchungen einer Reise (Seite „Buchungen“): anlegen mit Name und Reisetag, der Ort kommt aus
+   * dem Tag (am Fahrtag umstellbar). Nach Tagen gruppiert, antippen zum Bearbeiten.
    * Jedes Feld speichert beim Verlassen; Löschen bietet kurz „Rückgängig“ an.
    */
   import type { Booking, BookingFile, BookingKind, BookingStatus, GeocodeResult, Stop } from "$lib/types.js";
@@ -9,7 +10,7 @@
   import { restoreTickets } from "$lib/ticketRestore.js";
   import {
     BOOKING_KINDS, BOOKING_KIND_LABEL, BOOKING_KIND_ICON, BOOKING_STATUSES, BOOKING_STATUS_LABEL,
-    dayChoices, restoreBody, shiftedBookings, shortDate,
+    groupByDay, restoreBody, shiftedBookings, shortDate, tripDays, bookingDay, type TripDay,
   } from "$lib/bookings.js";
   import { navUrl } from "$lib/gmaps.js";
   import { url as normalizeUrl } from "$lib/lodging.js";
@@ -17,10 +18,9 @@
 
   interface Props {
     tripId: number;
-    stop: Stop;
     stops: Stop[];
     startDate: string;
-    /** Buchungen dieses Orts */
+    /** Buchungen der Reise (oder gefiltert, z.B. nur eines Orts) */
     bookings: Booking[];
     readonly?: boolean;
     /** Tickets der Reise (oder nur dieser Buchungen) */
@@ -35,20 +35,22 @@
     onError: (text: string) => void;
   }
   let {
-    tripId, stop, stops, startDate, bookings, readonly = false, tickets = [], ticketsOn = false,
+    tripId, stops, startDate, bookings, readonly = false, tickets = [], ticketsOn = false,
     onTicketAdded = () => {}, onTicketRemoved = () => {}, onSaved, onRemoved, onError,
   }: Props = $props();
   const ticketsOf = (id: number) => tickets.filter((f) => f.booking_id === id);
 
-  const choices = $derived(dayChoices(stops, startDate, stop.id));
-  const dayLabel = (offset: number) => choices.find((c) => c.offset === offset)?.label ?? `Tag nicht mehr im Plan`;
-  const sorted = $derived(
-    [...bookings].sort((a, b) => a.day_offset - b.day_offset || (a.start_time || "99").localeCompare(b.start_time || "99")),
-  );
+  const days = $derived(tripDays(stops, startDate));
+  const groups = $derived(groupByDay(bookings, stops, startDate));
+  const dayOf = (b: Booking): TripDay | null => days.find((d) => d.dayNumber === bookingDay(stops, b)) ?? null;
+  const placeKey = (p: { stop_id: number; day_offset: number }) => `${p.stop_id}:${p.day_offset}`;
   const shifted = $derived(new Map(shiftedBookings(bookings, stops, startDate).map((x) => [x.booking.id, x])));
+  const stopOf = (b: Booking) => stops.find((s) => s.id === b.stop_id);
 
   let newTitle = $state("");
-  let newOffset = $state(0);
+  let newDay = $state(1);
+  let newPlace = $state(0);
+  const newDayInfo = $derived(days.find((d) => d.dayNumber === newDay) ?? days[0]);
   let saving = $state(false);
   let openId = $state<number | null>(null);
 
@@ -72,7 +74,9 @@
     const title = newTitle.trim();
     if (!title || saving) return;
     saving = true;
-    const res = await call("POST", "", { title, stop_id: stop.id, day_offset: newOffset });
+    const p = newDayInfo?.places[newPlace] ?? newDayInfo?.places[0];
+    if (!p) return;
+    const res = await call("POST", "", { title, stop_id: p.stop_id, day_offset: p.day_offset });
     saving = false;
     if (!res) return;
     const b = (await res.json()) as Booking;
@@ -123,7 +127,9 @@
     }
     addrTimer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}&lat=${stop.lat}&lon=${stop.lon}`);
+        const at = stopOf(b);
+        const near = at ? `&lat=${at.lat}&lon=${at.lon}` : "";
+        const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}${near}`);
         addrResults = res.ok ? await res.json() : [];
         addrFor = b.id;
       } catch {
@@ -156,19 +162,36 @@
 </script>
 
 <section class="bookings">
-  <h3>🎫 Buchungen</h3>
+  <form class="add" onsubmit={create}>
+    <input bind:value={newTitle} placeholder="Name, z.B. Uffizien" aria-label="Name der neuen Buchung" maxlength="200" />
+    {#if days.length}
+      <select bind:value={newDay} onchange={() => (newPlace = 0)} aria-label="Tag der neuen Buchung">
+        {#each days as d (d.dayNumber)}<option value={d.dayNumber}>{d.label}</option>{/each}
+      </select>
+      {#if newDayInfo && newDayInfo.places.length > 1}
+        <select bind:value={newPlace} aria-label="Ort der neuen Buchung">
+          {#each newDayInfo.places as p, i}<option value={i}>📍 {p.name} ({p.role})</option>{/each}
+        </select>
+      {/if}
+    {:else}
+      <p class="hint">Erst Start und Ziel der Reise anlegen, dann gibt es Reisetage.</p>
+    {/if}
+    <button type="submit" disabled={!newTitle.trim() || saving || readonly || !days.length}>+ Buchung anlegen</button>
+  </form>
 
-  {#if sorted.length}
+  {#each groups as g (g.day?.dayNumber ?? "none")}
+    <h3 class="day-head" class:gone={!g.day}>{g.day ? g.day.label : "⚠️ Tag nicht mehr im Plan"}</h3>
     <ul class="list">
-      {#each sorted as b (b.id)}
+      {#each g.bookings as b (b.id)}
         {@const sh = shifted.get(b.id)}
-        <li class:open={openId === b.id}>
+        {@const bd = dayOf(b)}
+        <li id="booking-{b.id}" class:open={openId === b.id} class:pending={b.status !== "booked"}>
           <button type="button" class="row" aria-expanded={openId === b.id} onclick={() => (openId = openId === b.id ? null : b.id)}>
             <span class="icon" aria-hidden="true">{BOOKING_KIND_ICON[b.kind]}</span>
             <span class="what">
               <strong>{b.title}</strong>
               <small>
-                {dayLabel(b.day_offset)}{#if b.start_time}{" · "}{b.start_time}{#if b.end_time}–{b.end_time}{/if}{/if}
+                📍 {stopOf(b)?.name ?? "?"}{#if b.start_time}{" · "}{b.start_time}{#if b.end_time}–{b.end_time}{/if}{/if}
               </small>
             </span>
             {#if ticketsOf(b.id).length}<span class="tix" title="Tickets">📎 {ticketsOf(b.id).length}</span>{/if}
@@ -195,14 +218,28 @@
                     disabled={readonly} onclick={() => b.status !== st && patch(b, { status: st as BookingStatus })}>{BOOKING_STATUS_LABEL[st]}</button>
                 {/each}
               </div>
-              <div class="field-row">
+              <label>
+                Tag
+                <select value={bd?.dayNumber ?? 0} onchange={(e) => {
+                  const d = days.find((x) => x.dayNumber === Number(e.currentTarget.value));
+                  if (d) patch(b, { stop_id: d.places[0].stop_id, day_offset: d.places[0].day_offset });
+                }}>
+                  {#each days as d (d.dayNumber)}<option value={d.dayNumber}>{d.label}</option>{/each}
+                  {#if !bd}<option value={0}>Tag nicht mehr im Plan</option>{/if}
+                </select>
+              </label>
+              {#if bd && bd.places.length > 1}
                 <label>
-                  Tag
-                  <select value={b.day_offset} onchange={(e) => patch(b, { day_offset: Number(e.currentTarget.value) })}>
-                    {#each choices as c}<option value={c.offset}>{c.label}</option>{/each}
-                    {#if !choices.some((c) => c.offset === b.day_offset)}<option value={b.day_offset}>Tag nicht mehr im Plan</option>{/if}
+                  Ort an diesem Tag
+                  <select value={placeKey(b)} onchange={(e) => {
+                    const p = bd.places.find((x) => placeKey(x) === e.currentTarget.value);
+                    if (p) patch(b, { stop_id: p.stop_id, day_offset: p.day_offset });
+                  }}>
+                    {#each bd.places as p}<option value={placeKey(p)}>{p.name} ({p.role})</option>{/each}
                   </select>
                 </label>
+              {/if}
+              <div class="field-row">
                 <label>
                   Art
                   <select value={b.kind} onchange={(e) => patch(b, { kind: e.currentTarget.value as BookingKind })}>
@@ -282,31 +319,32 @@
         </li>
       {/each}
     </ul>
-  {/if}
-
-  <form class="add" onsubmit={create}>
-    <input bind:value={newTitle} placeholder="+ Buchung, z.B. Uffizien" aria-label="Name der neuen Buchung" maxlength="200" />
-    {#if choices.length > 1}
-      <select bind:value={newOffset} aria-label="Tag der neuen Buchung">
-        {#each choices as c}<option value={c.offset}>{c.label}</option>{/each}
-      </select>
-    {/if}
-    <button type="submit" disabled={!newTitle.trim() || saving || readonly}>Anlegen</button>
-  </form>
+  {:else}
+    <p class="hint">Noch keine Buchungen. Museen, Führungen, Fähren oder Restaurants oben anlegen.</p>
+  {/each}
 </section>
 
 <style>
   .bookings {
-    border-top: 1px solid var(--border);
-    padding-top: 0.5rem;
     display: flex;
     flex-direction: column;
     gap: 0.4rem;
   }
-  h3 {
-    margin: 0;
+  .day-head {
+    margin: 0.6rem 0 0;
     font-size: 0.85rem;
     color: var(--text-2);
+  }
+  .day-head.gone {
+    color: var(--warn);
+  }
+  .hint {
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+  .list > li.pending {
+    border-left: 4px solid var(--warn-border);
   }
   .list {
     list-style: none;
@@ -537,16 +575,16 @@
   }
   .add {
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
     gap: 0.4rem;
+    padding: 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
   }
-  .add input {
-    flex: 1 1 10rem;
-    min-width: 0;
-    min-height: var(--tap);
-  }
+  .add input,
   .add select {
-    flex: 1 1 8rem;
+    width: 100%;
     min-height: var(--tap);
   }
   .add button {

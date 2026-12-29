@@ -13,6 +13,7 @@ export function tripNavItems(tripId: number, pathname: string, running: boolean)
         ...(running ? [{ label: 'Heute', icon: '📍', href: `${base}/today` }] : []),
         { label: 'Planung', icon: '🗺️', href: base },
         { label: 'Tage', icon: '📅', href: `${base}/summary` },
+        { label: 'Buchungen', icon: '🎫', href: `${base}/bookings` },
         { label: 'Kosten', icon: '💶', href: `${base}/costs` },
     ];
     const path = pathname.replace(/\/$/, '');

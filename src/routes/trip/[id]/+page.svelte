@@ -18,7 +18,6 @@
   import { nextSheet, stepSheet, snapSheet, type Sheet } from "$lib/sheet.js";
   import { offerUndo } from "$lib/undoToast.svelte.js";
   import { restoreStops } from "$lib/undo.js";
-  import BookingList from "$lib/components/BookingList.svelte";
   import { bookingsToRestore } from "$lib/bookings.js";
   import { ticketRestores } from "$lib/tickets.js";
   import { restoreTickets } from "$lib/ticketRestore.js";
@@ -244,7 +243,7 @@
     });
   }
 
-  // ── Buchungen (gespeichert von BookingList) ──────────────────
+  // ── Buchungen (bearbeitet auf der Seite „Buchungen“; hier nur Rückgängig beim Löschen eines Orts) ──
 
   function bookingSaved(b: Booking) {
     localSeq++;
@@ -252,21 +251,12 @@
     bookings = i < 0 ? [...bookings, b] : bookings.map((x) => (x.id === b.id ? b : x));
   }
 
-  function bookingRemoved(id: number) {
-    localSeq++;
-    bookings = bookings.filter((x) => x.id !== id);
-    tickets = tickets.filter((f) => f.booking_id !== id);
-  }
 
   function ticketAdded(f: BookingFile) {
     localSeq++;
     tickets = [...tickets.filter((x) => x.id !== f.id), f];
   }
 
-  function ticketRemoved(id: number) {
-    localSeq++;
-    tickets = tickets.filter((x) => x.id !== id);
-  }
 
   const bookingsAt = (stopId: number) => bookings.filter((b) => b.stop_id === stopId);
 
@@ -765,6 +755,7 @@
       {/if}
     </div>
     <a class="summary-link tabbar-dup" href="/trip/{trip.id}/summary">📅 Tagesübersicht</a>
+    <a class="summary-link tabbar-dup" href="/trip/{trip.id}/bookings">🎫 Buchungen</a>
     <a class="summary-link tabbar-dup" href="/trip/{trip.id}/costs">💶 Kosten</a>
   </header>
 
@@ -1089,21 +1080,9 @@
                       </label>
                     {/if}
                   {/if}
-                  <BookingList
-                    tripId={trip.id}
-                    stop={s}
-                    {stops}
-                    startDate={trip.start_date}
-                    bookings={bookingsAt(s.id)}
-                    readonly={isReadonly()}
-                    {tickets}
-                    ticketsOn={data.ticketsOn}
-                    onTicketAdded={ticketAdded}
-                    onTicketRemoved={ticketRemoved}
-                    onSaved={bookingSaved}
-                    onRemoved={bookingRemoved}
-                    onError={(t) => (saveError = t)}
-                  />
+                  <a class="bookings-link" href="/trip/{trip.id}/bookings{bookingsAt(s.id).length ? `?stop=${s.id}` : ''}">
+                    🎫 {bookingsAt(s.id).length ? `${bookingsAt(s.id).length} ${bookingsAt(s.id).length === 1 ? "Buchung" : "Buchungen"}` : "Buchungen"} →
+                  </a>
                 </div>
               {/if}
             </li>
@@ -1982,4 +1961,14 @@
     .print-plan td:nth-child(4) {
       width: 12em;
     }
-  }</style>
+  }  .bookings-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+    padding: 0 0.2rem;
+    color: var(--link);
+    font-size: 0.88rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+</style>

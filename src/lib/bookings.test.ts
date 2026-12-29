@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     bookingDate, shiftedBookings, openBookings, nextPlannedDate, parseBooking, dayChoices, bookingsByDay,
-    bookingCid, bookingSuggestions, bookingGaps, bookingsToRestore, restoreBody,
+    bookingCid, bookingSuggestions, bookingGaps, bookingsToRestore, restoreBody, tripDays, bookingDay, groupByDay,
 } from './bookings.js';
 import type { Booking, Stop, StopKind } from './types.js';
 
@@ -190,4 +190,41 @@ test('Rückgängig: Buchungen gelöschter Orte kommen an den wiederhergestellten
     assert.deepEqual(r, [{ from: a.id, body: { ...restoreBody(a), stop_id: 77 } }]);
     assert.equal(restoreBody(a).planned_date, '2026-07-14');
     assert.equal('id' in restoreBody(a), false);
+});
+
+test('Reisetage zum Anlegen über das Datum: Ort des Tages zuerst, am Fahrtag auch Zwischenziel und Start', () => {
+    const days = tripDays(stops, START);
+    assert.deepEqual(days.map((d) => d.label), [
+        'Tag 1 · Mo., 13.07. · Florenz',
+        'Tag 2 · Di., 14.07. · Florenz (Erkundungstag)',
+        'Tag 3 · Mi., 15.07. · Florenz (Erkundungstag)',
+        'Tag 4 · Do., 16.07. · Rom',
+    ]);
+    assert.deepEqual(days[0].places.map((p) => [p.name, p.stop_id, p.day_offset, p.role]), [
+        ['Florenz', florenz.id, 0, 'Ziel'],
+        ['Verona', verona.id, 0, 'Zwischenziel'],
+        ['Ulm', ulm.id, 0, 'Start'],
+    ]);
+    assert.deepEqual(days[2].places.map((p) => [p.stop_id, p.day_offset]), [[florenz.id, 2]]);
+    assert.equal(days[0].date, '2026-07-13');
+    // jeder Ort führt zurück auf genau diesen Tag
+    for (const d of days) for (const p of d.places) assert.equal(bookingDay(stops, booking(p.stop_id, { day_offset: p.day_offset })), d.dayNumber);
+});
+
+test('Reisetage ohne Startdatum: nur mit Tagnummer', () => {
+    assert.deepEqual(tripDays(stops, '').map((d) => [d.label, d.date]), [
+        ['Tag 1 · Florenz', null], ['Tag 2 · Florenz (Erkundungstag)', null], ['Tag 3 · Florenz (Erkundungstag)', null], ['Tag 4 · Rom', null],
+    ]);
+    assert.deepEqual(tripDays([ulm], START), []);
+});
+
+test('Buchungsseite: nach Reisetag gruppiert und nach Uhrzeit; ohne Tag im Plan zuletzt', () => {
+    const a = booking(florenz.id, { day_offset: 1, start_time: '15:00', title: 'B' });
+    const b = booking(florenz.id, { day_offset: 1, start_time: '09:00', title: 'A' });
+    const c = booking(verona.id, { title: 'Arena' });
+    const gone = booking(florenz.id, { day_offset: 7, title: 'weg' });
+    const g = groupByDay([a, gone, c, b], stops, START);
+    assert.deepEqual(g.map((x) => [x.day?.dayNumber ?? null, x.bookings.map((y) => y.title)]), [
+        [1, ['Arena']], [2, ['A', 'B']], [null, ['weg']],
+    ]);
 });

@@ -46,6 +46,58 @@ function dayNumber(plan: TripPlan, stops: Stop[], stopId: number, offset: number
     return null;
 }
 
+/** Reisetag (1-basiert) einer Buchung laut aktuellem Plan; null, wenn es ihren Tag nicht (mehr) gibt */
+export function bookingDay(stops: Stop[], b: Pick<Booking, 'stop_id' | 'day_offset'>): number | null {
+    return dayNumber(buildPlan(stops, null, ''), stops, b.stop_id, b.day_offset);
+}
+
+export interface DayPlace {
+    stop_id: number;
+    day_offset: number;
+    name: string;
+    role: 'Ziel' | 'Zwischenziel' | 'Start' | 'Erkundungstag';
+}
+
+export interface TripDay {
+    dayNumber: number;
+    /** ISO, null ohne Startdatum */
+    date: string | null;
+    label: string;
+    /** Orte des Tages, der übliche zuerst (Ziel des Fahrtags bzw. Ort des Erkundungstags) */
+    places: DayPlace[];
+}
+
+/**
+ * Die Reisetage zum Anlegen einer Buchung über das Datum. Gespeichert wird weiter Ort und
+ * day_offset; an einem Fahrtag sind Ziel, Zwischenziele und (am ersten Tag) der Start wählbar.
+ */
+export function tripDays(stops: Stop[], startDate: string): TripDay[] {
+    const plan = buildPlan(stops, null, '');
+    const dated = ISO.test(startDate);
+    return plan.days.map((d) => {
+        const date = dated ? addDays(startDate, d.dayNumber - 1) : null;
+        const places: DayPlace[] = d.type === 'drive'
+            ? [
+                { stop_id: d.to.id, day_offset: 0, name: d.to.name, role: 'Ziel' },
+                ...d.pois.map((p): DayPlace => ({ stop_id: p.stop.id, day_offset: 0, name: p.stop.name, role: 'Zwischenziel' })),
+                ...(d.from.id === stops[0]?.id ? [{ stop_id: d.from.id, day_offset: 0, name: d.from.name, role: 'Start' as const }] : []),
+            ]
+            : [{ stop_id: d.at.id, day_offset: d.restIndex, name: d.at.name, role: 'Erkundungstag' }];
+        const where = d.type === 'drive' ? d.to.name : `${d.at.name} (Erkundungstag)`;
+        const when = date ? ` · ${fmtDate(new Date(date + 'T00:00:00'))}` : '';
+        return { dayNumber: d.dayNumber, date, label: `Tag ${d.dayNumber}${when} · ${where}`, places };
+    });
+}
+
+/** Buchungen je Reisetag für die Buchungsseite, nach Uhrzeit; ohne Tag im Plan als letzte Gruppe (day = null) */
+export function groupByDay(bookings: Booking[], stops: Stop[], startDate: string): { day: TripDay | null; bookings: Booking[] }[] {
+    const days = tripDays(stops, startDate);
+    const { byDay, orphans } = bookingsByDay(bookings, stops);
+    const out: { day: TripDay | null; bookings: Booking[] }[] = days.filter((d) => byDay.has(d.dayNumber)).map((d) => ({ day: d, bookings: byDay.get(d.dayNumber)! }));
+    if (orphans.length) out.push({ day: null, bookings: [...orphans].sort(byTime) });
+    return out;
+}
+
 /** Datum einer Buchung laut aktuellem Plan; null ohne Startdatum oder wenn es den Tag nicht (mehr) gibt */
 export function bookingDate(stops: Stop[], startDate: string, b: Pick<Booking, 'stop_id' | 'day_offset'>): string | null {
     if (!ISO.test(startDate)) return null;

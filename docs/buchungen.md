@@ -50,7 +50,11 @@ Der Tag wird wie heute aus Startdatum, Etappen und Ruhetagen berechnet (`plan.ts
 - In „Heute“ öffnet ein Tipp aufs Ticket die Datei, auch im Flugmodus.
 
 ## Wo Buchungen auftauchen
-- **Planung**: beim Ort ein Abschnitt „Buchungen“ mit „+ Buchung“, schnelles Anlegen mit nur Name und Tag, Rest optional.
+- **Seite „Buchungen“** (Leiste unten, seit 2026-12-29, Felix): anlegen mit Name und Reisetag; der Ort kommt aus dem
+  Tag (Erkundungstag: der Ort; Fahrtag: das Ziel, umstellbar auf Zwischenziel oder Start). Gespeichert wird weiter
+  Ort und day_offset. Liste nach Tagen, offene markiert, aufklappen zum Bearbeiten.
+- ~~**Planung**: beim Ort ein Abschnitt „Buchungen“ mit „+ Buchung“, schnelles Anlegen mit nur Name und Tag, Rest optional.~~
+- **Planung**: am Ort nur ein Link „🎫 n Buchungen“ auf die Seite, gefiltert auf den Ort.
 - **Tagesübersicht**: unter dem Tag, nach Uhrzeit sortiert, mit Status-Markierung.
 - **Heute**: Uhrzeit, Buchungsnummer, Link, Ticket öffnen, Navi zur eigenen Adresse.
 - **Karte**: eigenes Symbol, wenn eine eigene Adresse gesetzt ist.

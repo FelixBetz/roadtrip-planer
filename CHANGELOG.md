@@ -103,6 +103,9 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
   empfiehlt.
 - 2026-12-29: Login-Tokens stehen nur noch als SHA-256-Hash in der Datenbank. Nach dem Update meldet sich
   jeder einmal neu an.
+- 2026-12-29: Buchungen haben eine eigene Seite „🎫 Buchungen“ in der Leiste: anlegen mit Name und Reisetag, der Ort
+  kommt aus dem Tag (am Fahrtag das Ziel, umstellbar auf Zwischenziel oder Start), Liste nach Tagen, offene
+  markiert. In der Planung steht am Ort nur noch ein Link „🎫 n Buchungen“.
 
 ### Behoben
 

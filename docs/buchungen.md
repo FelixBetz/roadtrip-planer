@@ -1,0 +1,70 @@
+[README](../README.md) > [Plan](plan.md) > Buchungen
+
+# Plan: Buchungen (Events, Tickets)
+
+Stand 2026-12-29, mit Felix abgestimmt. Noch nicht umgesetzt.
+
+## Ziel
+Museen, Führungen, Konzerte, Fähren, Restaurants usw. an der Reise festhalten, damit man unterwegs Uhrzeit, Buchungsnummer und Ticket sofort parat hat, auch offline. Grundsatz: Bedienbarkeit vor Aussehen.
+
+## Was eine Buchung ist
+- Hängt immer an einem Ort der Reise (Etappenziel oder Zwischenziel) und an einem Tag.
+  Bei einem Etappenziel mit Ruhetagen wählt man, an welchem Tag (Ankunftstag oder Ruhetag 1..n).
+- Optional eine eigene Adresse (z.B. „Uffizien, Florenz“). Die gilt nur für Navi und Karte und ändert die Route nicht.
+- Felder: Name, Art (Museum, Führung, Event, Fähre, Restaurant, Sonstiges), Uhrzeit von und bis (optional),
+  Anzahl Personen, Preis, Buchungsnummer, Link, Notiz, Status (Idee, noch buchen, gebucht), Ticket-Dateien.
+
+## Datenmodell (neue Tabellen, `setup-db` nur mit Felix' OK)
+`trip_bookings`
+- id, trip_id → trips (ON DELETE CASCADE), stop_id → trip_stops (ON DELETE CASCADE)
+- day_offset INTEGER (0 = Ankunftstag am Ort, 1..n = Ruhetag n)
+- planned_date TEXT: Datum zum Zeitpunkt der Buchung, für die Verschiebe-Warnung
+- title, kind, start_time, end_time, people, price_cents, booking_ref, url, notes, status
+- address, lat, lon (optional, nur Navi/Karte)
+- created_by, updated_at
+
+`trip_booking_files`
+- id, booking_id → trip_bookings (ON DELETE CASCADE), blob_path, filename, mime, size_bytes, created_at
+
+Der Tag wird wie heute aus Startdatum, Etappen und Ruhetagen berechnet (`plan.ts`). `planned_date` dient nur dem Abgleich.
+
+## Tickets (Vercel Blob, privat)
+- Privater Blob-Store, Upload per Client-Upload (keine Transferkosten). Erlaubt: PDF, PNG, JPG, max. 10 MB pro Datei.
+- Ausliefern nur über eine eigene Route, die prüft, ob die Person Mitglied der Reise ist. Keine öffentlichen URLs.
+- Löschen der Buchung oder Reise löscht auch die Blobs.
+- Hobby-Grenze 1 GB (etwa 5.000 Tickets). Bei Überschreitung ist Blob 30 Tage gesperrt; die App zeigt dann einen klaren Hinweis.
+- Neue Umgebungsvariable `BLOB_READ_WRITE_TOKEN` (Vercel: Storage → Blob anlegen und mit dem Projekt verbinden).
+- Hängt am Sicherheitskonzept (Zugriffsschutz), wird dort mit besprochen.
+
+## Offline
+- Beim Öffnen einer Reise legt der Service Worker alle Tickets dieser Reise auf dem Gerät ab (wie die übrigen Reisedaten).
+- In „Heute“ öffnet ein Tipp aufs Ticket die Datei, auch im Flugmodus.
+
+## Wo Buchungen auftauchen
+- **Planung**: beim Ort ein Abschnitt „Buchungen“ mit „+ Buchung“, schnelles Anlegen mit nur Name und Tag, Rest optional.
+- **Tagesübersicht**: unter dem Tag, nach Uhrzeit sortiert, mit Status-Markierung.
+- **Heute**: Uhrzeit, Buchungsnummer, Link, Ticket öffnen, Navi zur eigenen Adresse.
+- **Karte**: eigenes Symbol, wenn eine eigene Adresse gesetzt ist.
+- **Kalender-Export (Punkt 8)**: als Termin mit Uhrzeit, ohne Uhrzeit als Ganztagstermin.
+- **Kosten**: Knopf „In Kosten übernehmen“ wie bei der Unterkunft (`lodgingCosts.ts` als Vorbild, feste client_id je Buchung).
+- **„Was fehlt noch?“**: Buchungen mit Status „Idee“ oder „noch buchen“ erscheinen dort.
+
+## Warnung bei verschobenen Tagen
+Wenn sich durch geänderte Ruhetage, Etappen oder Startdatum der berechnete Tag einer gebuchten Buchung vom `planned_date` unterscheidet:
+„Uffizien am 14.7. gebucht, du bist laut Plan aber am 15.7. in Florenz.“ Mit Knöpfen „Plan anpassen“ (nur Hinweis) und „Datum übernehmen“ (setzt planned_date neu, wenn umgebucht wurde).
+
+## Umsetzung in Stufen
+1. Tabellen, API, Anlegen und Bearbeiten in der Planung, Anzeige in Tagesübersicht und „Heute“, Status und „Was fehlt noch?“.
+2. Verschiebe-Warnung, Kosten übernehmen, Kalender-Export.
+3. Ticket-Upload mit Vercel Blob und Offline-Ablage (nach dem Sicherheitskonzept).
+
+Tests: Tagberechnung mit day_offset und Verschiebe-Warnung in `src/lib` (wie `plan.test.ts`).
+
+## Abhängigkeiten
+- Erst nach dem Umbau der Oberfläche (anderer Thread), damit Planung, Tagesübersicht und „Heute“ nicht doppelt angefasst werden.
+- Stufe 3 erst nach dem Sicherheitskonzept.
+
+## Siehe auch
+
+- [Plan](plan.md)
+- [README](../README.md)

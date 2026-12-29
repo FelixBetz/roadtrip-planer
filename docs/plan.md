@@ -32,6 +32,7 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
 | Ausgaben schneller eintragen                    | erledigt |
 | „Was fehlt noch?“                               | offen    |
 | Karte groß mit Ortsliste (eigener Branch)       | offen    |
+| Buchungen (Events, Tickets)                     | geplant, siehe [buchungen.md](buchungen.md) |
 
 ## Entscheidungen
 
@@ -59,3 +60,4 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
 
 - [README](../README.md)
 - [CHANGELOG](../CHANGELOG.md)
+- [Plan: Buchungen](buchungen.md)

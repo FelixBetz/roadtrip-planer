@@ -121,7 +121,7 @@
           {#if stay.lodging_booking_ref}<dt>Buchung</dt><dd class="mono">{stay.lodging_booking_ref}</dd>{/if}
           {#if stay.lodging_price}
             {@const n = nights(stay)}
-            <dt>Preis</dt><dd>{fmtEuro(stay.lodging_price, true)}{#if n > 1} für {n} Nächte{/if}</dd>
+            <dt>Preis</dt><dd>{fmtEuro(stay.lodging_price, true)}{#if n > 1}{" "}für {n} Nächte{/if}</dd>
           {/if}
         </dl>
         {#if parkingText(stay)}<p style="white-space: pre-line">🅿️ {parkingText(stay)}</p>{/if}
@@ -275,6 +275,7 @@
     gap: 0.5rem;
   }
   .btn {
+    box-sizing: border-box;
     display: inline-flex;
     align-items: center;
     justify-content: center;

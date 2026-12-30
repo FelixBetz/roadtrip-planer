@@ -135,7 +135,7 @@
       {#if startDate}
         <div class="cstat">
           <span class="cval small">
-            {fmtDate(startDate)}{#if endDate} – {fmtDate(endDate)}{/if}
+            {fmtDate(startDate)}{#if endDate}{" – "}{fmtDate(endDate)}{/if}
           </span>
           <span class="clabel">Zeitraum</span>
         </div>
@@ -283,7 +283,7 @@
                     {#if day.to.lodging_checkout}<span>Check-out bis {day.to.lodging_checkout}</span>{/if}
                     {#if day.to.lodging_price}
                       {@const n = nights(day.to)}
-                      <span class="price">💶 {fmtEuro(day.to.lodging_price, true)}{#if n > 1} ({fmtEuro(day.to.lodging_price / n, true)}/Nacht){/if}</span>
+                      <span class="price">💶 {fmtEuro(day.to.lodging_price, true)}{#if n > 1}{" "}({fmtEuro(day.to.lodging_price / n, true)}/Nacht){/if}</span>
                     {/if}
                     {#if day.to.lodging_booking_ref}<span class="contact">Buchung {day.to.lodging_booking_ref}</span>{/if}
                     {#if day.to.lodging_phone}<a class="contact" href="tel:{day.to.lodging_phone.replace(/[^\d+]/g, '')}">📞 {day.to.lodging_phone}</a>{/if}
@@ -317,7 +317,7 @@
           <div class="day-head">
             {#if day.date}<span class="day-date">{fmtDayDate(day.date)}</span>{#if isToday(day.date)}<span class="today-tag">Heute</span>{/if}{/if}
             <span class="day-no">Tag {day.dayNumber}</span>
-            <span class="day-route">🏛️ Erkundungstag in {day.at.name}{#if day.restCount > 1} ({day.restIndex}/{day.restCount}){/if}</span>
+            <span class="day-route">🏛️ Erkundungstag in {day.at.name}{#if day.restCount > 1}{" "}({day.restIndex}/{day.restCount}){/if}</span>
           </div>
           {#if day.at.rest_notes && day.restIndex === 1}
             <ul class="day-items">
@@ -771,7 +771,13 @@
   .item-meta {
     color: var(--muted);
   }
+  /* Unterkunft: Name und Navigieren in einer Zeile, Adresse darunter in eigener Zeile */
+  .day-items li.lodging {
+    align-items: center;
+    row-gap: 0.2rem;
+  }
   .lodging-addr {
+    flex-basis: 100%;
     text-decoration: none;
   }
   .lodging-addr:hover {

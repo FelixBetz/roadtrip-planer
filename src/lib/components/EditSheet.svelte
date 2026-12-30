@@ -6,7 +6,7 @@
    * Tippen daneben nicht. Mit dirty fragt Schließen erst, ob die Eingaben verworfen werden sollen.
    * Ein Eintrag im Verlauf sorgt dafür, dass „Zurück“ nur das Popup schließt (wie in der Ticket-Ansicht).
    */
-  import { onMount, type Snippet } from "svelte";
+  import { onMount, tick, type Snippet } from "svelte";
   import { pushState } from "$app/navigation";
   import { page } from "$app/state";
   import UndoToast from "./UndoToast.svelte";
@@ -23,8 +23,12 @@
     /** Rückfrage beim Schließen mit dirty, z.B. „Änderungen verwerfen?“ */
     askText?: string;
     children: Snippet;
-    /** Fuß mit dem Hauptknopf; bekommt die Funktion zum Schließen (mit Rückfrage bei dirty) */
-    footer?: Snippet<[() => void]>;
+    /**
+     * Fuß mit dem Hauptknopf; bekommt die Funktion zum Schließen (mit Rückfrage bei dirty) und typing:
+     * im aktuellen Feld wird gerade getippt, die Eingabe ist aber noch nicht übernommen (das passiert erst
+     * beim Verlassen des Felds). „Speichern“ soll dann schon aktiv aussehen.
+     */
+    footer?: Snippet<[() => void, boolean]>;
   }
   let { title, onClose, closeLabel = "✕", dirty = false, askText = "Eingaben verwerfen?", children, footer }: Props = $props();
 
@@ -33,6 +37,22 @@
   let closing = false;
   /** Rückfrage „Eingaben verwerfen?“ sichtbar */
   let asking = $state(false);
+  /**
+   * Im Feld getippt, aber noch kein change: die meisten Felder übernehmen ihren Wert erst beim Verlassen.
+   * Bis dahin gilt das Popup schon als geändert, damit Schließen nachfragt und „Speichern“ aktiv ist.
+   */
+  let typing = $state(false);
+  function onInput(e: Event) {
+    const t = e.target;
+    if (t instanceof HTMLTextAreaElement || (t instanceof HTMLInputElement && !["checkbox", "radio", "file"].includes(t.type))) typing = true;
+  }
+  /** Eingabe im aktuellen Feld übernehmen (löst dessen change aus) */
+  async function commitTyping() {
+    if (!typing) return;
+    if (document.activeElement instanceof HTMLElement && dialog.contains(document.activeElement)) document.activeElement.blur();
+    typing = false;
+    await tick();
+  }
   /** sichtbare Höhe (mit Bildschirmtastatur kleiner) */
   let viewH = $state<number | null>(null);
 
@@ -60,7 +80,8 @@
   // „Zurück“ gedrückt: der Eintrag im Verlauf ist weg
   $effect(() => {
     if (!opened || closing || page.state.editSheet) return;
-    if (dirty) {
+    if (dirty || typing) {
+      commitTyping();
       pushState("", { ...page.state, editSheet: true });
       asking = true;
       return;
@@ -77,8 +98,10 @@
   });
 
   /** Schließen über Kopf, Fuß oder Esc; bei dirty erst nachfragen (auch von außen über bind:this) */
-  export function requestClose() {
-    if (dirty && !asking) {
+  export async function requestClose() {
+    const wasTyping = typing;
+    await commitTyping();
+    if ((dirty || wasTyping) && !asking) {
       asking = true;
       return;
     }
@@ -112,11 +135,11 @@
       <button type="button" class="ask-yes" onclick={discard}>Verwerfen</button>
     </div>
   {/if}
-  <div class="body" use:enterNext>
+  <div class="body" use:enterNext oninputcapture={onInput} onchangecapture={() => (typing = false)}>
     {@render children()}
   </div>
   {#if footer}
-    <footer class="foot">{@render footer(requestClose)}</footer>
+    <footer class="foot">{@render footer(requestClose, typing)}</footer>
   {/if}
   <UndoToast />
 </dialog>

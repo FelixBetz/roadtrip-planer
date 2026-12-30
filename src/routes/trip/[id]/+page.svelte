@@ -59,14 +59,25 @@
   function closeStopSheet() {
     const id = editStopId;
     editStopId = null;
+    stopError = null;
     stopStart = stopDraft = null;
     if (id !== null) tick().then(() => highlight(`stop-${id}`));
   }
+  /** Fehler beim Speichern: steht im Popup, das Popup bleibt mit den Eingaben offen */
+  let stopError = $state<string | null>(null);
+  let savingStop = $state(false);
   async function saveStopSheet() {
     const s = editStop;
     const changes = stopChanges;
     if (s && Object.keys(changes).length) {
-      await patchStop(s, changes);
+      savingStop = true;
+      stopError = null;
+      const error = await patchStop(s, changes);
+      savingStop = false;
+      if (error) {
+        stopError = error;
+        return;
+      }
       // neue Art: mit Unterkunft ändert sich die Route, also den ganzen Stand neu laden
       if ("kind" in changes && s.lodging_lat !== null) await reloadState();
     }
@@ -83,12 +94,21 @@
     optsDraft = { ...optsStart };
     optsOpen = true;
   }
+  let optsError = $state<string | null>(null);
   function closeOpts() {
     optsOpen = false;
+    optsError = null;
     optsStart = optsDraft = null;
   }
   async function saveOpts() {
-    if (Object.keys(optsChanges).length) await patchTrip(optsChanges);
+    if (Object.keys(optsChanges).length) {
+      optsError = null;
+      const error = await patchTrip(optsChanges);
+      if (error) {
+        optsError = error;
+        return;
+      }
+    }
     closeOpts();
   }
 
@@ -323,8 +343,11 @@
 
   const currentDrafts = () => stops.map((s) => draft(s));
 
-  async function patchStop(s: Stop, fields: Partial<Stop>) {
-    Object.assign(s, fields);
+  /**
+   * Ort ändern. Erst nach erfolgreichem Speichern ändert sich die Seite, damit nichts als gespeichert
+   * dasteht, was nicht gespeichert ist. Gibt bei einem Fehler den Text dazu zurück, sonst null.
+   */
+  async function patchStop(s: Stop, fields: Partial<Stop>): Promise<string | null> {
     localSeq++;
     let res: Response;
     try {
@@ -334,19 +357,21 @@
         body: JSON.stringify(fields),
       });
     } catch {
-      saveError = "Änderung konnte nicht gespeichert werden: keine Verbindung.";
-      return;
+      return "Änderung konnte nicht gespeichert werden: keine Verbindung. Deine Eingaben sind noch da, versuch es gleich noch einmal.";
     }
     if (res.status === 404) {
       showNotice("⚠️ Dieser Ort wurde inzwischen von jemand anderem gelöscht.", 10000);
       trip.version = -1; // erzwingt beim nächsten Abgleich den kompletten Stand
       refresh();
-    } else if (!res.ok) {
-      saveError = "Änderung konnte nicht gespeichert werden.";
+      return null;
     }
+    if (!res.ok) return "Änderung konnte nicht gespeichert werden. Deine Eingaben sind noch da, versuch es gleich noch einmal.";
+    Object.assign(s, fields);
+    return null;
   }
 
-  async function patchTrip(fields: Partial<Trip> | Record<string, unknown>) {
+  /** Reise ändern; gibt bei einem Fehler den Text dazu zurück (steht auch oben in der Seite), sonst null */
+  async function patchTrip(fields: Partial<Trip> | Record<string, unknown>): Promise<string | null> {
     busy = true;
     saveError = null;
     localSeq++;
@@ -358,8 +383,10 @@
       });
       if (!res.ok) throw new Error(res.statusText);
       applyState(await res.json());
+      return null;
     } catch (e) {
       saveError = `Speichern fehlgeschlagen: ${(e as Error).message}`;
+      return saveError;
     } finally {
       busy = false;
     }
@@ -791,7 +818,7 @@
           <tr>
             <td><strong>{s.name}</strong></td>
             <td>{KIND_LABEL[s.kind]}</td>
-            <td>{dayLabelFor(s)}{#if s.rest_days} · +{s.rest_days} Erk.{/if}</td>
+            <td>{dayLabelFor(s)}{#if s.rest_days}{" · "}+{s.rest_days} Erk.{/if}</td>
             <td>{#if s.lodging_name || s.lodging_address}{s.lodging_name}{#if s.lodging_address}<br />{s.lodging_address}{/if}{/if}</td>
             <td class="notes">{s.notes}{#if s.rest_notes}{s.notes ? " · " : ""}{s.rest_notes}{/if}</td>
             <td class="num">{leg ? `${fmtKm(leg.distance)} · ${fmtDuration(leg.duration)}` : ""}</td>
@@ -962,7 +989,7 @@
       {#if stops.length > 1}
         <section class="sheet-only sheet-strip">
           <h2>Gesamtstrecke</h2>
-          <RouteStrip {stops} {route} {plan} {selectedId} onSelect={select} />
+          <RouteStrip {stops} {route} {plan} {selectedId} onSelect={select} mobileVertical />
         </section>
       {/if}
     </aside>
@@ -1026,6 +1053,7 @@
 
 {#if optsOpen && optsDraft}
   <EditSheet title="⚙️ Reise-Einstellungen" dirty={Object.keys(optsChanges).length > 0} askText="Änderungen verwerfen?" onClose={closeOpts} footer={optsFooter}>
+    {#if optsError}<p class="sheet-error" role="alert">⚠️ {optsError}</p>{/if}
     <div class="options in-sheet">{@render tripOptions(optsDraft!, (f) => optsDraft && (optsDraft = { ...optsDraft, ...f }))}</div>
   </EditSheet>
 {/if}
@@ -1036,6 +1064,7 @@
   {@const isFirst = ei === 0}
   {@const isLast = ei === stops.length - 1 && stops.length > 1}
   <EditSheet title="✏️ Du bearbeitest: {editStop.name || 'Ort'}" dirty={Object.keys(stopChanges).length > 0} askText="Änderungen verwerfen?" onClose={closeStopSheet} footer={stopFooter}>
+    {#if stopError}<p class="sheet-error" role="alert">⚠️ {stopError}</p>{/if}
     <div class="stop-edit">
       <label>
         Name
@@ -1095,18 +1124,25 @@
   </EditSheet>
 {/if}
 
-{#snippet stopFooter(close: () => void)}
+{#snippet stopFooter(close: () => void, typing: boolean)}
   <button type="button" class="foot-btn cancel" onclick={close}>Abbrechen</button>
-  <button type="button" class="foot-btn primary" disabled={!Object.keys(stopChanges).length} onclick={saveStopSheet}>Speichern</button>
+  <button type="button" class="foot-btn primary" disabled={(!Object.keys(stopChanges).length && !typing) || savingStop} onclick={saveStopSheet}>Speichern</button>
 {/snippet}
-{#snippet optsFooter(close: () => void)}
+{#snippet optsFooter(close: () => void, typing: boolean)}
   <button type="button" class="foot-btn cancel" onclick={close}>Abbrechen</button>
-  <button type="button" class="foot-btn primary" disabled={!Object.keys(optsChanges).length || busy} onclick={saveOpts}>Speichern</button>
+  <button type="button" class="foot-btn primary" disabled={(!Object.keys(optsChanges).length && !typing) || busy} onclick={saveOpts}>Speichern</button>
 {/snippet}
 
 <style>
   :global(*, *::before, *::after) {
     box-sizing: border-box;
+  }
+  .sheet-error {
+    margin: 0 0 0.6rem;
+    padding: 0.4rem 0.6rem;
+    border-radius: var(--radius-sm);
+    background: var(--danger-soft);
+    color: var(--danger);
   }
   :global(body) {
     margin: 0;

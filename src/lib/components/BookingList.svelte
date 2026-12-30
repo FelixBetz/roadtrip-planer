@@ -275,7 +275,10 @@
     return !!res;
   }
 
-  async function remove(b: Booking) {
+  async function remove(draftOrSaved: Booking) {
+    // aus dem Popup kommt der Entwurf: Rückgängig stellt den gespeicherten Stand her, nicht ungespeicherte Eingaben
+    const live = bookings.find((x) => x.id === draftOrSaved.id);
+    const b = live ? ($state.snapshot(live) as Booking) : draftOrSaved;
     const files = ticketRestores(tickets, b.id);
     const res = await call("DELETE", `/${b.id}`);
     if (!res) return;
@@ -627,9 +630,9 @@
   </EditSheet>
 {/if}
 
-{#snippet editFooter(close: () => void)}
+{#snippet editFooter(close: () => void, typing: boolean)}
   <button type="button" class="foot-btn cancel" onclick={close}>Abbrechen</button>
-  <button type="button" class="foot-btn primary" disabled={!sheetDirty || savingSheet || readonly} onclick={saveSheet}>Speichern</button>
+  <button type="button" class="foot-btn primary" disabled={(!sheetDirty && !typing) || savingSheet || readonly} onclick={saveSheet}>Speichern</button>
 {/snippet}
 
 {#snippet addFooter(close: () => void)}

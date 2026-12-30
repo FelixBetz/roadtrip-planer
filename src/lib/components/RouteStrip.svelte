@@ -174,7 +174,14 @@
             <span class="vdot" class:poi class:end={n.isEnd}></span>
           </span>
           <span class="vbody">
-            <span class="vname"><strong>{stopIcon(n)} {n.stop.name}</strong>{#if note}<small>{note}</small>{/if}</span>
+            {#if onSelect}
+              <!-- Planung: Antippen wählt den Ort wie in der waagrechten Strecke -->
+              <button type="button" class="vname vselect" class:selected={n.stop.id === selectedId} onclick={() => onSelect(n.stop.id)}
+                ><strong>{stopIcon(n)} {n.stop.name}</strong>{#if note}<small>{note}</small>{/if}</button
+              >
+            {:else}
+              <span class="vname"><strong>{stopIcon(n)} {n.stop.name}</strong>{#if note}<small>{note}</small>{/if}</span>
+            {/if}
             {#if rest > 0}
               {@const restDates = restDatesAt(n.stop)}
               <span class="vrest">+{rest} Erkundungstag{rest > 1 ? "e" : ""}{#if restDates}{" · "}{restDates}{/if}</span>
@@ -502,6 +509,22 @@
     flex-wrap: wrap;
     align-items: baseline;
     column-gap: 8px;
+  }
+  .vselect {
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    background: none;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-height: 0;
+    cursor: pointer;
+  }
+  .vselect.selected strong {
+    text-decoration: underline;
+    text-decoration-color: var(--warn-border);
+    text-decoration-thickness: 3px;
   }
   .vname small {
     color: var(--muted);

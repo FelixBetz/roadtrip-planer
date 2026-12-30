@@ -124,7 +124,7 @@
     patch({ lodging_address: r.label, lodging_lat: r.lat, lodging_lon: r.lon });
   }
 
-  /** Unterkunft leeren (z.B. storniert); Parken bleibt. Kurz „Rückgängig“. */
+  /** Unterkunft leeren (z.B. storniert); Parken bleibt. Ohne Popup kurz „Rückgängig“. */
   const LODGING_FIELDS = [
     "lodging_name", "lodging_address", "lodging_url", "lodging_checkin", "lodging_checkout", "lodging_price",
     "lodging_booking_ref", "lodging_phone", "lodging_lat", "lodging_lon", "lodging_ztl", "lodging_ztl_reported",
@@ -135,7 +135,8 @@
       lodging_name: "", lodging_address: "", lodging_url: "", lodging_checkin: "", lodging_checkout: "", lodging_price: 0,
       lodging_booking_ref: "", lodging_phone: "", lodging_lat: null, lodging_lon: null, lodging_ztl: false, lodging_ztl_reported: false,
     });
-    offerUndo(`Unterkunft in ${s.name} geleert`, () => patch(before));
+    // im Popup ist erst der Entwurf geleert: gespeichert wird mit „Speichern“, zurück geht es mit „Abbrechen“
+    if (!onEdit) offerUndo(`Unterkunft in ${s.name} geleert`, () => patch(before));
   }
 </script>
 

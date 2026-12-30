@@ -8,6 +8,7 @@
 import { env } from '$env/dynamic/private';
 import type { GeocodeResult, MotorwayUse, RouteData, RouteLeg, TollSection } from '$lib/types.js';
 import { SPECIAL_ROADS, inBox } from '$lib/tolls.js';
+import { fromGeoJson } from '$lib/geocode.js';
 import { isQuotaError, nextUtcMidnight, quotaNotice, OUTAGE_NOTICE } from '$lib/routingNotice.js';
 
 export interface RoutePoint { lat: number; lon: number }
@@ -547,14 +548,26 @@ export async function geocode(text: string, near?: RoutePoint): Promise<GeocodeR
         const params: Record<string, string> = { text, size: '6', lang: 'de' };
         if (near) { params['focus.point.lat'] = String(near.lat); params['focus.point.lon'] = String(near.lon); }
         const res = await orsGeocode('autocomplete', params, key);
-        if (res.ok) return fromGeoJson(await res.json());
+        if (res.ok) {
+            const found = fromGeoJson(await res.json());
+            if (found.length) return found;
+            // ORS kennt manche Adressen nicht (z.B. in San Marino): dann Photon fragen
+            return (await photonSearch(text, near).catch(() => null)) ?? [];
+        }
         if (res.status === 401 || res.status === 403) blockOrsGeocoding();
         // sonst weiter mit Photon
     }
+    const found = await photonSearch(text, near);
+    if (!found) throw new RoutingError('Ortssuche fehlgeschlagen');
+    return found;
+}
+
+/** null, wenn Photon nicht antwortet */
+async function photonSearch(text: string, near?: RoutePoint): Promise<GeocodeResult[] | null> {
     const qs = new URLSearchParams({ q: text, limit: '6', lang: 'de' });
     if (near) { qs.set('lat', String(near.lat)); qs.set('lon', String(near.lon)); }
     const res = await fetch(`${PHOTON}/api/?${qs}`, { headers: { 'User-Agent': USER_AGENT } });
-    if (!res.ok) throw new RoutingError(`Ortssuche fehlgeschlagen (${res.status})`);
+    if (!res.ok) return null;
     return fromGeoJson(await res.json());
 }
 
@@ -575,18 +588,6 @@ export async function reverseGeocode(lat: number, lon: number): Promise<GeocodeR
         if (!res.ok) return null;
         json = await res.json();
     }
-    return fromGeoJson(json)[0] ?? null;
+    return fromGeoJson(json, false)[0] ?? null;
 }
 
-/** ORS (Pelias) und Photon liefern beide GeoJSON-FeatureCollections, nur mit anderen Properties. */
-function fromGeoJson(json: any): GeocodeResult[] {
-    const features: any[] = json?.features ?? [];
-    return features.map((f) => {
-        const p = f.properties ?? {};
-        const [lon, lat] = f.geometry?.coordinates ?? [0, 0];
-        const name: string = p.name ?? p.city ?? p.locality ?? p.label ?? 'Ort';
-        const label: string = p.label
-            ?? [p.name, p.city !== p.name ? p.city : null, p.state, p.country].filter(Boolean).join(', ');
-        return { name, label, lat, lon };
-    });
-}

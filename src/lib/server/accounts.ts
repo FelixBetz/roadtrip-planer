@@ -129,27 +129,32 @@ export async function findInvite(tokenHash: string): Promise<InviteInfo | null> 
     };
 }
 
-// -- Kalender-Abo: geheimer Link je Person und Reise (nur der Hash steht in der Datenbank) --
+// -- Kalender-Abo: geheimer Link je Person und Reise (Token zum Wiederanzeigen, gesucht wird über den Hash) --
 
-export interface CalendarFeed { with_refs: boolean; created_at: string; last_fetch: string | null }
+export interface CalendarFeed {
+    with_refs: boolean; created_at: string; last_fetch: string | null;
+    /** null bei Abos von vor dem 2026-12-30 (damals nur der Hash gespeichert) */
+    token: string | null;
+}
 
 /** Neuer Link für diese Person und Reise; ein älterer gilt danach nicht mehr. */
-export async function createCalendarFeed(tripId: number, userId: number, tokenHash: string, withRefs: boolean): Promise<void> {
+export async function createCalendarFeed(tripId: number, userId: number, token: string, tokenHash: string, withRefs: boolean): Promise<void> {
     await sql.transaction([
         sql`DELETE FROM trip_calendar_feeds WHERE trip_id = ${tripId} AND user_id = ${userId}`,
-        sql`INSERT INTO trip_calendar_feeds (trip_id, user_id, token_hash, with_refs)
-            VALUES (${tripId}, ${userId}, ${tokenHash}, ${withRefs})`,
+        sql`INSERT INTO trip_calendar_feeds (trip_id, user_id, token, token_hash, with_refs)
+            VALUES (${tripId}, ${userId}, ${token}, ${tokenHash}, ${withRefs})`,
     ]);
 }
 
 export async function getCalendarFeed(tripId: number, userId: number): Promise<CalendarFeed | null> {
-    const rows = await sql`SELECT with_refs, created_at, last_fetch FROM trip_calendar_feeds WHERE trip_id = ${tripId} AND user_id = ${userId}`;
+    const rows = await sql`SELECT with_refs, created_at, last_fetch, token FROM trip_calendar_feeds WHERE trip_id = ${tripId} AND user_id = ${userId}`;
     if (!rows[0]) return null;
     const r = rows[0];
     return {
         with_refs: r.with_refs as boolean,
         created_at: new Date(r.created_at as string).toISOString(),
         last_fetch: r.last_fetch ? new Date(r.last_fetch as string).toISOString() : null,
+        token: (r.token as string | null) ?? null,
     };
 }
 

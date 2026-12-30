@@ -93,7 +93,8 @@ bestehende Daten in Ruhe. Nach einem Update (z.B. für „Gemeinsam planen“) e
   eigenes wählen. Für alle anderen gibt es `/admin` nicht (404).
 - Ohne Anmeldung erreichbar sind nur `/login`, `/register`, `/api/cron/` (prüft selbst `CRON_SECRET`) und
   `/cal/` (Kalender-Abo, der Token im Pfad ist die Anmeldung).
-- Kalender-Abo: in `trip_calendar_feeds` steht nur der SHA-256-Hash des Tokens. Der Link liefert nur, solange
+- Kalender-Abo: in `trip_calendar_feeds` steht der Token lesbar (damit man den Link jederzeit wieder kopieren
+  kann; er gibt nur die Termine dieser Reise frei), gesucht wird über seinen SHA-256-Hash. Der Link liefert nur, solange
   die Person Besitzer oder Mitplaner der Reise ist; sonst, und bei unbekanntem Token, 404. Buchungsnummern
   und Buchungslinks nur, wenn beim Erzeugen gewählt.
 

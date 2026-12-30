@@ -253,5 +253,8 @@ await sql`
         UNIQUE (trip_id, user_id)
     )
 `;
+// Den Link jederzeit wieder kopieren können (Felix, 2026-12-30): der Token steht dafür auch lesbar drin.
+// Ältere Abos haben hier NULL; sie laufen weiter, bis man einen neuen Link erzeugt.
+await sql`ALTER TABLE trip_calendar_feeds ADD COLUMN IF NOT EXISTS token TEXT`;
 
 console.log('Database schema created successfully.');

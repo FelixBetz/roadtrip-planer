@@ -126,7 +126,12 @@ offen ist. Dazu ein Schlüsselpaar mit `npx web-push generate-vapid-keys` erzeug
 `VAPID_PRIVATE_KEY` sowie `VAPID_SUBJECT` (`mailto:` mit einer eigenen Adresse) setzen, dazu `CRON_SECRET`.
 Ohne die Schlüssel fehlt die Einstellung auf der Konto-Seite. Gesendet wird von den Cron-Läufen
 `/api/cron/morning` und `/api/cron/evening` (`vercel.json`; im Hobby-Tarif einmal täglich, irgendwann in der
-angegebenen Stunde UTC).
+angegebenen Stunde UTC). Die Erinnerung 2 Stunden vor einer Buchung braucht einen Lauf alle 5 Minuten; den
+erlaubt der Hobby-Tarif nicht, deshalb ruft ein eigener Server `/api/cron/reminders` per crontab auf:
+
+```
+*/5 * * * * curl -fsS -m 60 -H "Authorization: Bearer <CRON_SECRET>" https://roadtrip.felix-betz.de/api/cron/reminders > /dev/null
+```
 
 ## Deployment (Vercel)
 
@@ -166,5 +171,5 @@ src/routes/
 static/manifest.webmanifest App-Manifest; die Icons in static/icons/ erzeugt scripts/make-icons.ps1
   api/geocode/...           Ortssuche + Reverse-Geocoding
   api/push/                 Benachrichtigungen auf diesem Gerät (ein-/ausschalten, Schalter, Test)
-  api/cron/                 tägliche Läufe (tickets, morning, evening), geschützt mit CRON_SECRET
+  api/cron/                 Läufe (tickets, morning, evening; reminders vom eigenen Server), geschützt mit CRON_SECRET
 ```

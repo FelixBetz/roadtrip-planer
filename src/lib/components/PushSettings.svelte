@@ -12,6 +12,7 @@
   let on = $state(false);
   let morning = $state(true);
   let evening = $state(true);
+  let reminder = $state(true);
   let loaded = $state(false);
   let busy = $state(false);
   let error = $state<string | null>(null);
@@ -33,7 +34,7 @@
 
   function apply(r: PushStatus) {
     on = r.subscribed;
-    if (r.subscribed) { morning = !!r.morning_summary; evening = !!r.evening_open; }
+    if (r.subscribed) { morning = !!r.morning_summary; evening = !!r.evening_open; reminder = r.booking_reminder !== false; }
   }
 
   $effect(() => {
@@ -47,7 +48,7 @@
 
   async function enable() {
     info = null;
-    const r = await run(() => enablePush(publicKey, { morning_summary: morning, evening_open: evening }));
+    const r = await run(() => enablePush(publicKey, { morning_summary: morning, evening_open: evening, booking_reminder: reminder }));
     permission = Notification.permission;
     if (r) { sub = r.sub; apply(r.status); }
   }
@@ -62,7 +63,7 @@
   async function savePrefs() {
     if (!sub) return;
     const endpoint = sub.endpoint;
-    const r = await run(() => pushApi({ action: "prefs", endpoint, morning_summary: morning, evening_open: evening }));
+    const r = await run(() => pushApi({ action: "prefs", endpoint, morning_summary: morning, evening_open: evening, booking_reminder: reminder }));
     if (r) apply(r);
   }
 
@@ -86,6 +87,7 @@
       <p class="ok" role="status">Eingeschaltet. Während einer Reise kommen:</p>
       <label class="check"><input type="checkbox" bind:checked={morning} onchange={savePrefs} disabled={busy} /> Morgens: Tagesüberblick</label>
       <label class="check"><input type="checkbox" bind:checked={evening} onchange={savePrefs} disabled={busy} /> Abends: Was für morgen noch offen ist</label>
+      <label class="check"><input type="checkbox" bind:checked={reminder} onchange={savePrefs} disabled={busy} /> Vor Buchungen erinnern (2 Stunden vorher)</label>
       <div class="row">
         <button type="button" onclick={test} disabled={busy}>Testnachricht senden</button>
         <button type="button" class="secondary" onclick={disable} disabled={busy}>Ausschalten</button>
@@ -95,11 +97,13 @@
     {:else}
       <label class="check"><input type="checkbox" bind:checked={morning} /> Morgens: Tagesüberblick</label>
       <label class="check"><input type="checkbox" bind:checked={evening} /> Abends: Was für morgen noch offen ist</label>
+      <label class="check"><input type="checkbox" bind:checked={reminder} /> Vor Buchungen erinnern (2 Stunden vorher)</label>
       <button type="button" onclick={enable} disabled={busy}>Benachrichtigungen einschalten</button>
     {/if}
     <p class="hint">
       Morgens gegen 7 Uhr: Strecke, Fahrzeit, Unterkunft und Buchungen des Tages. Abends gegen 18 Uhr: was für morgen
-      noch fehlt (Unterkunft, ZTL-Kennzeichen, Buchungen, Tickets); ist nichts offen, kommt nichts.
+      noch fehlt (Unterkunft, ZTL-Kennzeichen, Buchungen, Tickets); ist nichts offen, kommt nichts. Vor gebuchten
+      Terminen mit Uhrzeit eine Erinnerung 2 Stunden vorher.
       {#if iosBrowser}Am iPhone nur in der App vom Home-Bildschirm (Safari: Teilen → „Zum Home-Bildschirm“).{/if}
     </p>
   {/if}

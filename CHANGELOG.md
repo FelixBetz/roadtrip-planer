@@ -10,6 +10,11 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 
 ### Hinzugefügt
 
+- 2026-12-30: Erinnerung 2 Stunden vor gebuchten Buchungen mit Uhrzeit („In 2 Stunden: …“, Uhrzeit und Ort; mit
+  Ticket öffnet ein Tipp das Ticket, sonst die Buchung). Neuer Schalter „Vor Buchungen erinnern“ je Gerät, beim
+  Einschalten über die Leiste mit an. Ausgelöst alle 5 Minuten von einer crontab auf dem eigenen Server
+  (`/api/cron/reminders`, nicht in `vercel.json`). Braucht `npm run setup-db` (Spalte
+  `push_subscriptions.booking_reminder`).
 - 2026-12-30: Frage nach Benachrichtigungen kürzer: „Nichts verpassen: Tagesplan und Erinnerungen aufs Handy.“ mit
   „Einschalten“ und „×“ (= Später) (Felix, 2026-12-30).
 - 2026-12-30: „Als App installieren“: Leiste oben (angemeldet, nicht auf der Konto-Seite), solange die App nicht

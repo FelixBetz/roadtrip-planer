@@ -3,7 +3,7 @@
  * noch offen ist), dazu kleine Helfer für Abos. Reine Logik; Senden und Datenbank in $lib/server/push.ts.
  */
 import { buildPlan, fmtDuration, fmtKm, type PlanDay } from './plan.js';
-import { bookingsByDay, shiftedBookings, shortDate } from './bookings.js';
+import { bookingDate, bookingsByDay, shiftedBookings, shortDate } from './bookings.js';
 import { addDays } from './today.js';
 import type { Booking, RouteData, Stop, Trip } from './types.js';
 
@@ -171,4 +171,57 @@ export function shouldAsk(s: AskState): boolean {
 export function parseLaterAt(v: string | null): number | null {
     const n = Number(v);
     return v && Number.isFinite(n) && n > 0 ? n : null;
+}
+
+// -- Erinnerung vor einer Buchung ---------------------------------------
+
+/** So lange vor Beginn einer Buchung kommt die Erinnerung */
+export const REMINDER_LEAD_MIN = 120;
+/** Abstand der Läufe von /api/cron/reminders (crontab auf dem VPS); jede Buchung fällt in genau ein Fenster */
+export const REMINDER_WINDOW_MIN = 5;
+
+const MIN = 60_000;
+
+/** Ortszeit in Deutschland (wie die Uhrzeiten der Buchungen gemeint sind) als Zeitpunkt in ms */
+export function berlinInstant(date: string, time: string): number {
+    const [y, m, d] = date.split('-').map(Number);
+    const [hh, mm] = time.split(':').map(Number);
+    const wall = Date.UTC(y, m - 1, d, hh, mm);
+    const offset = (at: number) => {
+        const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+            timeZone: 'Europe/Berlin', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric',
+        }).formatToParts(at).map((x) => [x.type, x.value]));
+        return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - at;
+    };
+    // zweimal: an den Tagen der Zeitumstellung kann die erste Schätzung auf der anderen Seite liegen
+    const first = wall - offset(wall);
+    return wall - offset(first);
+}
+
+/** Erinnerungen, die in diesem Lauf fällig sind: Beginn in (jetzt + Vorlauf - Fenster, jetzt + Vorlauf] */
+export function dueReminders(t: TripInput, now: number): PushMessage[] {
+    const out: PushMessage[] = [];
+    for (const b of t.bookings) {
+        if (b.status !== 'booked' || !/^\d{2}:\d{2}$/.test(b.start_time)) continue;
+        // gebucht ist gebucht: das Datum beim Buchen gilt, auch wenn sich der Plan verschoben hat
+        const date = b.planned_date || bookingDate(t.stops, t.trip.start_date, b);
+        if (!date) continue;
+        const remindAt = berlinInstant(date, b.start_time) - REMINDER_LEAD_MIN * MIN;
+        if (!(now - REMINDER_WINDOW_MIN * MIN < remindAt && remindAt <= now)) continue;
+        const place = b.address || t.stops.find((s) => s.id === b.stop_id)?.name || '';
+        const ticket = b.kind !== 'restaurant' && !!t.ticketBookingIds?.has(b.id);
+        out.push({
+            title: `In 2 Stunden: ${b.title}`,
+            body: [`${b.start_time} Uhr${place ? ` · ${place}` : ''}`, ...(ticket ? ['Ticket öffnen'] : [])].join('\n'),
+            url: `/trip/${t.trip.id}/bookings#${ticket ? 'ticket' : 'booking'}-${b.id}`,
+            tag: `booking-${b.id}`,
+        });
+    }
+    return out;
+}
+
+/** Sprungziel auf der Buchungsseite: #booking-<id> klappt die Buchung auf, #ticket-<id> zeigt ihr Ticket */
+export function bookingHash(hash: string): { id: number; ticket: boolean } | null {
+    const m = /^#(booking|ticket)-(\d+)$/.exec(hash);
+    return m ? { id: Number(m[2]), ticket: m[1] === 'ticket' } : null;
 }

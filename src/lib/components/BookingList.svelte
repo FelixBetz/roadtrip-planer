@@ -15,6 +15,7 @@
   import { lodgingNavUrl } from "$lib/gmaps.js";
   import { ticketUrl } from "$lib/pwa.js";
   import { openTickets } from "$lib/ticketViewer.svelte.js";
+  import { bookingHash } from "$lib/push.js";
   import { onMount, tick } from "svelte";
   import { reveal, highlight } from "$lib/reveal.js";
   import EditSheet from "./EditSheet.svelte";
@@ -208,6 +209,15 @@
     [`${l.nights} ${l.nights === 1 ? "Nacht" : "Nächte"}`, l.stop.lodging_checkin && `Check-in ab ${l.stop.lodging_checkin}`]
       .filter(Boolean).join(" · ");
   // aus der Planung: …/bookings?stop=<id>#lodging-<id> klappt die Unterkunft auf
+  // aus einer Erinnerung: #booking-<id> klappt die Buchung auf, #ticket-<id> zeigt dazu ihr Ticket
+  onMount(() => {
+    const h = bookingHash(location.hash);
+    const b = h && bookings.find((x) => x.id === h.id);
+    if (!h || !b) return;
+    openId = b.id;
+    show(`booking-${b.id}`);
+    if (h.ticket) openTickets(tripId, ticketsOf(b.id), 0, b.title);
+  });
   onMount(() => {
     const m = /^#lodging-(\d+)$/.exec(location.hash);
     if (!m) return;

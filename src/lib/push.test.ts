@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { berlinDate, morningMessage, eveningMessage, parseSubscription, vapidKeyBytes, isExpired, testMessage, shouldAsk, parseLaterAt, ASK_AGAIN_DAYS } from './push.js';
+import { berlinDate, morningMessage, eveningMessage, parseSubscription, vapidKeyBytes, isExpired, testMessage, shouldAsk, parseLaterAt, ASK_AGAIN_DAYS, berlinInstant, dueReminders, bookingHash } from './push.js';
 import { testTrip } from './testTrip.js';
 import type { Booking } from './types.js';
 
@@ -139,4 +139,47 @@ test('the app asks only where push works, nothing is set up yet and not too soon
     assert.equal(parseLaterAt('kaputt'), null);
     assert.equal(parseLaterAt(String(now)), now);
     assert.equal(parseLaterAt(null), null);
+});
+
+test('Berlin wall time to an instant, in winter, in summer and across the switch', () => {
+    assert.equal(new Date(berlinInstant('2027-01-02', '15:00')).toISOString(), '2027-01-02T14:00:00.000Z');
+    assert.equal(new Date(berlinInstant('2027-07-02', '15:00')).toISOString(), '2027-07-02T13:00:00.000Z');
+    assert.equal(new Date(berlinInstant('2027-03-28', '12:00')).toISOString(), '2027-03-28T10:00:00.000Z');
+    assert.equal(new Date(berlinInstant('2027-10-31', '00:30')).toISOString(), '2027-10-30T22:30:00.000Z');
+});
+
+test('reminders: two hours before booked bookings with a time, once per cron window', () => {
+    const t = base();
+    const museum = booking(12, { title: 'Ötzi-Museum', start_time: '17:30', address: 'Museumstraße 43, Bozen' });
+    const dinner = booking(12, { title: 'Abendessen', kind: 'restaurant', start_time: '17:30' });
+    const open = booking(12, { title: 'Weinprobe', start_time: '17:30', status: 'to_book' });
+    const noTime = booking(12, { title: 'Seilbahn' });
+    t.bookings = [museum, dinner, open, noTime];
+    t.ticketBookingIds = new Set([museum.id, dinner.id]);
+    const at = (iso: string) => dueReminders(t, Date.parse(iso));
+    // 17:30 MESZ am 5.5. = 15:30 UTC, Erinnerung um 13:30 UTC: der Lauf in [13:30, 13:35) schickt sie
+    assert.equal(at('2026-05-05T13:29:00Z').length, 0);
+    const due = at('2026-05-05T13:32:00Z');
+    assert.deepEqual(due, [
+        { title: 'In 2 Stunden: Ötzi-Museum', body: '17:30 Uhr · Museumstraße 43, Bozen\nTicket öffnen', url: `/trip/7/bookings#ticket-${museum.id}`, tag: `booking-${museum.id}` },
+        { title: 'In 2 Stunden: Abendessen', body: '17:30 Uhr · Bozen', url: `/trip/7/bookings#booking-${dinner.id}`, tag: `booking-${dinner.id}` },
+    ]);
+    assert.equal(at('2026-05-05T13:30:00Z').length, 2);
+    assert.equal(at('2026-05-05T13:35:00Z').length, 0);
+});
+
+test('reminders follow the booked date, and nothing without a start date', () => {
+    const t = base();
+    const moved = booking(12, { title: 'Ötzi-Museum', start_time: '10:00', planned_date: '2026-05-06' });
+    t.bookings = [moved];
+    assert.equal(dueReminders(t, Date.parse('2026-05-05T06:00:00Z')).length, 0);
+    assert.equal(dueReminders(t, Date.parse('2026-05-06T06:00:00Z')).length, 1);
+    assert.equal(dueReminders({ ...t, trip: { ...t.trip, start_date: '' }, bookings: [{ ...moved, planned_date: '' }] }, Date.parse('2026-05-06T06:00:00Z')).length, 0);
+});
+
+test('the bookings page opens a booking or its ticket from the address', () => {
+    assert.deepEqual(bookingHash('#booking-12'), { id: 12, ticket: false });
+    assert.deepEqual(bookingHash('#ticket-12'), { id: 12, ticket: true });
+    assert.equal(bookingHash('#lodging-12'), null);
+    assert.equal(bookingHash(''), null);
 });

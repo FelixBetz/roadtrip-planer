@@ -8,6 +8,7 @@ export interface PushStatus {
     subscribed: boolean;
     morning_summary?: boolean;
     evening_open?: boolean;
+    booking_reminder?: boolean;
 }
 
 export function deviceInfo() {
@@ -43,7 +44,7 @@ export async function currentStatus(): Promise<{ sub: PushSubscription | null; s
  * Erlaubnis anfragen (nur aus einem Tipp heraus), beim Push-Dienst anmelden, beim Server speichern.
  * null = Erlaubnis nicht erteilt.
  */
-export async function enablePush(publicKey: string, prefs: { morning_summary: boolean; evening_open: boolean }) {
+export async function enablePush(publicKey: string, prefs: { morning_summary: boolean; evening_open: boolean; booking_reminder: boolean }) {
     const permission = await Notification.requestPermission();
     if (permission !== 'granted') return null;
     const reg = await navigator.serviceWorker.ready;

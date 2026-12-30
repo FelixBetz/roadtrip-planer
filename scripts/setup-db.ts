@@ -297,5 +297,7 @@ await sql`
     )
 `;
 await sql`CREATE INDEX IF NOT EXISTS push_subscriptions_user ON push_subscriptions (user_id)`;
+// Erinnerung 2 Stunden vor Buchungen mit Uhrzeit (Felix, 2026-12-30)
+await sql`ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS booking_reminder BOOLEAN NOT NULL DEFAULT TRUE`;
 
 console.log('Database schema created successfully.');

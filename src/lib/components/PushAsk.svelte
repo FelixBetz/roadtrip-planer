@@ -24,7 +24,7 @@
     error = null;
     busy = true;
     try {
-      const r = await enablePush(publicKey, { morning_summary: true, evening_open: true });
+      const r = await enablePush(publicKey, { morning_summary: true, evening_open: true, booking_reminder: true });
       if (r) done = true;
       else later(); // Erlaubnis nicht erteilt; blockiert fragt shouldAsk nicht mehr
     } catch (e) {

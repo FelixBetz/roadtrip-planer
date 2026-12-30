@@ -6,9 +6,10 @@ import type { RequestHandler } from './$types.js';
 const prefsOf = (b: Record<string, unknown>): PushPrefs => ({
     morning_summary: b.morning_summary !== false,
     evening_open: b.evening_open !== false,
+    booking_reminder: b.booking_reminder !== false,
 });
 const view = (p: PushPrefs | null) =>
-    p ? { subscribed: true, morning_summary: p.morning_summary, evening_open: p.evening_open } : { subscribed: false };
+    p ? { subscribed: true, morning_summary: p.morning_summary, evening_open: p.evening_open, booking_reminder: p.booking_reminder } : { subscribed: false };
 
 /**
  * Benachrichtigungen auf diesem Gerät. POST mit action:

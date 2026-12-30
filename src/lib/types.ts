@@ -207,13 +207,19 @@ export interface NoteItem {
     id: string;
     text: string;
     done: boolean;
+    /** bei Links die Adresse (https://…), bei Kontakten die Telefonnummer; sonst leer */
+    value?: string;
 }
+
+/** Art der Notiz: bestimmt, welche Felder es gibt und wie sie angezeigt wird */
+export type NoteKind = 'text' | 'checklist' | 'links' | 'contacts';
 
 /** Allgemeine Notiz einer Reise (Packliste, ZTL-Regeln, Notfallnummern …), nicht an einen Ort gebunden */
 export interface TripNote {
     id: number;
     trip_id: number;
     title: string;
+    kind: NoteKind;
     body: string;
     items: NoteItem[];
     /** angepinnt: steht oben und erscheint auch in der Tagesübersicht */

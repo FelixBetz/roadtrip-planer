@@ -7,7 +7,7 @@
    */
   import { onMount, tick, untrack } from "svelte";
   import type { PageData } from "./$types.js";
-  import type { NoteItem, TripNote } from "$lib/types.js";
+  import type { NoteItem, NoteKind, TripNote } from "$lib/types.js";
   import EditSheet from "$lib/components/EditSheet.svelte";
   import NoteView from "$lib/components/NoteView.svelte";
   import { isReadonly } from "$lib/offline.svelte.js";
@@ -15,7 +15,10 @@
   import { changedFields } from "$lib/draft.js";
   import { reveal, highlight } from "$lib/reveal.js";
   import { offerUndo } from "$lib/undoToast.svelte.js";
-  import { sortNotes, itemsProgress, preview, newItemId, resetItems, restoreNoteBody, MAX_ITEMS } from "$lib/notes.js";
+  import {
+    sortNotes, newItemId, resetItems, restoreNoteBody, noteSummary, hasEntries, hasValue,
+    NOTE_KINDS, NOTE_KIND_LABEL, NOTE_KIND_ICON, NOTE_KIND_HINT, MAX_ITEMS,
+  } from "$lib/notes.js";
 
   let { data }: { data: PageData } = $props();
 
@@ -63,17 +66,18 @@
   }
 
   // ── Popup zum Anlegen und Bearbeiten ──────────────────────
-  type Draft = { title: string; body: string; items: NoteItem[]; pinned: boolean };
-  /** null = neue Notiz */
-  let sheet = $state<{ id: number | null } | null>(null);
+  type Draft = { title: string; kind: NoteKind; body: string; items: NoteItem[]; pinned: boolean };
+  /** id null = neue Notiz; choosing = erst die Art wählen */
+  let sheet = $state<{ id: number | null; choosing?: boolean } | null>(null);
   let start = $state.raw<Draft | null>(null);
   let draft = $state<Draft | null>(null);
-  /** Text im Feld „Neuer Punkt“, noch nicht hinzugefügt */
+  /** Felder „Neuer Eintrag“ (Name bzw. Punkt, dazu Adresse oder Nummer), noch nicht hinzugefügt */
   let newItem = $state("");
+  let newValue = $state("");
   let sheetError = $state<string | null>(null);
   let savingSheet = $state(false);
   const changes = $derived(draft && start ? changedFields(start, draft) : {});
-  const dirty = $derived(Object.keys(changes).length > 0 || !!newItem.trim());
+  const dirty = $derived(!sheet?.choosing && (Object.keys(changes).length > 0 || !!newItem.trim() || !!newValue.trim()));
 
   function fail(text: string) {
     error = text;
@@ -82,13 +86,20 @@
 
   function openSheet(n: TripNote | null) {
     sheetError = null;
-    newItem = "";
+    newItem = newValue = "";
     const d: Draft = n
-      ? { title: n.title, body: n.body, items: $state.snapshot(n.items) as NoteItem[], pinned: n.pinned }
-      : { title: "", body: "", items: [], pinned: false };
+      ? { title: n.title, kind: n.kind, body: n.body, items: $state.snapshot(n.items) as NoteItem[], pinned: n.pinned }
+      : { title: "", kind: "text", body: "", items: [], pinned: false };
     start = structuredClone(d);
     draft = d;
-    sheet = { id: n?.id ?? null };
+    sheet = { id: n?.id ?? null, choosing: !n };
+  }
+  /** Neue Notiz: Art gewählt, weiter zum Formular */
+  function choose(k: NoteKind) {
+    if (!draft || !sheet) return;
+    draft.kind = k;
+    if (start) start = { ...start, kind: k };
+    sheet = { id: null };
   }
   function closeSheet() {
     const id = sheet?.id;
@@ -99,10 +110,24 @@
   }
 
   function addItem() {
-    const text = newItem.trim();
-    if (!text || !draft || draft.items.length >= MAX_ITEMS) return;
-    draft.items = [...draft.items, { id: newItemId(), text, done: false }];
-    newItem = "";
+    if (!draft || draft.items.length >= MAX_ITEMS) return;
+    const value = hasValue(draft.kind) ? newValue.trim() : "";
+    // ohne Namen ist die Adresse bzw. Nummer der Name
+    const text = newItem.trim() || value;
+    if (!text) return;
+    draft.items = [...draft.items, value ? { id: newItemId(), text, done: false, value } : { id: newItemId(), text, done: false }];
+    newItem = newValue = "";
+  }
+  /** Enter im Feld „Neuer Eintrag“: im Namensfeld weiter zur Adresse/Nummer, sonst hinzufügen */
+  function onNewKey(e: KeyboardEvent, last: boolean) {
+    if (e.key !== "Enter" || e.isComposing) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!last) (e.currentTarget as HTMLElement).parentElement?.querySelector<HTMLInputElement>(".new-value")?.focus();
+    else {
+      addItem();
+      (e.currentTarget as HTMLElement).parentElement?.querySelector<HTMLInputElement>(".new-name")?.focus();
+    }
   }
   const editItem = (id: string, fields: Partial<NoteItem>) => {
     if (draft) draft.items = draft.items.map((i) => (i.id === id ? { ...i, ...fields } : i));
@@ -163,7 +188,14 @@
     });
   }
 
-  const sub = (n: TripNote) => [itemsProgress(n.items), preview(n.body)].filter(Boolean).join(" · ");
+  const sub = noteSummary;
+  /** Beschriftungen des Eintrags-Editors je Art */
+  const ENTRY: Record<NoteKind, { legend: string; name: string; value?: string; valueMode?: "url" | "tel"; add: string }> = {
+    text: { legend: "Punkte zum Abhaken", name: "Neuer Punkt", add: "+ Punkt" },
+    checklist: { legend: "Punkte zum Abhaken", name: "Neuer Punkt, z.B. Warnwesten", add: "+ Punkt" },
+    links: { legend: "Links", name: "Name, z.B. Fährplan", value: "Adresse, z.B. aferry.de", valueMode: "url", add: "+ Link" },
+    contacts: { legend: "Kontakte", name: "Name, z.B. ADAC Notruf", value: "Nummer, z.B. +49 89 22 22 22", valueMode: "tel", add: "+ Kontakt" },
+  };
 </script>
 
 <svelte:head>
@@ -190,11 +222,12 @@
     {#each sorted as n (n.id)}
       <li id="note-{n.id}" class:open={openId === n.id} class:pinned={n.pinned}>
         <button type="button" class="row" aria-expanded={openId === n.id} onclick={() => toggle(n.id)}>
-          <span class="icon" aria-hidden="true">{n.pinned ? "📌" : n.items.length ? "☑️" : "📝"}</span>
+          <span class="icon" aria-hidden="true">{NOTE_KIND_ICON[n.kind] ?? "📝"}</span>
           <span class="what">
             <strong>{n.title}</strong>
             {#if sub(n)}<small>{sub(n)}</small>{/if}
           </span>
+          {#if n.pinned}<span class="pin-tag" title="angepinnt">📌</span>{/if}
         </button>
         {#if openId === n.id}
           <div class="view">
@@ -216,48 +249,87 @@
 
 {#if sheet && draft}
   <EditSheet
-    title={sheet.id === null ? "➕ Neue Notiz" : `✏️ Du bearbeitest: ${start?.title ?? "Notiz"}`}
+    title={sheet.id === null ? (sheet.choosing ? "➕ Neue Notiz: welche Art?" : `➕ Neue Notiz: ${NOTE_KIND_LABEL[draft.kind]}`) : `✏️ Du bearbeitest: ${start?.title ?? "Notiz"}`}
     {dirty}
     askText={sheet.id === null ? undefined : "Änderungen verwerfen?"}
     onClose={closeSheet}
-    footer={sheetFooter}
+    footer={sheet.choosing ? undefined : sheetFooter}
   >
     {#if sheetError}<p class="sheet-error" role="alert">⚠️ {sheetError}</p>{/if}
+    {#if sheet.choosing}
+      <div class="choices">
+        {#each NOTE_KINDS as k}
+          <button type="button" class="choice" onclick={() => choose(k)}>
+            <span class="choice-title">{NOTE_KIND_ICON[k]} {NOTE_KIND_LABEL[k]}</span>
+            <span class="choice-sub">{NOTE_KIND_HINT[k]}</span>
+          </button>
+        {/each}
+      </div>
+    {:else}
+    {@const E = ENTRY[draft.kind]}
     <div class="edit">
+      {#if sheet.id !== null}
+        <div class="kinds" role="group" aria-label="Art der Notiz">
+          {#each NOTE_KINDS as k}
+            <button type="button" class="kind" class:on={draft.kind === k} aria-pressed={draft.kind === k}
+              onclick={() => draft && (draft.kind = k)}>{NOTE_KIND_ICON[k]} {NOTE_KIND_LABEL[k]}</button>
+          {/each}
+        </div>
+      {/if}
       <label>
         Titel
         <!-- svelte-ignore a11y_autofocus -->
         <textarea rows="1" class="title-field" use:autogrow={draft.title} bind:value={draft.title} maxlength="200"
-          placeholder="z.B. Packliste" autofocus={sheet.id === null}></textarea>
-      </label>
-      <label>
-        Text
-        <textarea rows="4" use:autogrow={draft.body} bind:value={draft.body} maxlength="20000"
-          placeholder="z.B. ZTL Florenz Mo–Fr 7:30–20:00, Kennzeichen beim Hotel melden"></textarea>
-        <span class="field-hint">Links und Telefonnummern werden zu Knöpfen. Mit [Name](https://…) steht nur der Name da.</span>
+          placeholder={draft.kind === "checklist" ? "z.B. Packliste" : draft.kind === "links" ? "z.B. Fähre und Maut" : draft.kind === "contacts" ? "z.B. Notfallnummern" : "z.B. ZTL-Regeln"}
+          autofocus={sheet.id === null}></textarea>
       </label>
 
-      <fieldset class="items-edit">
-        <legend>Punkte zum Abhaken</legend>
-        {#each draft.items as it, i (it.id)}
-          <div class="item-row">
-            <input type="checkbox" checked={it.done} aria-label="erledigt" onchange={(e) => editItem(it.id, { done: e.currentTarget.checked })} />
-            <textarea rows="1" class="item-text title-field" use:autogrow={it.text} value={it.text} maxlength="300" aria-label="Punkt {i + 1}"
-              onchange={(e) => e.currentTarget.value.trim() ? editItem(it.id, { text: e.currentTarget.value.trim() }) : removeItem(it.id)}></textarea>
-            <button type="button" class="mini" aria-label="nach oben" disabled={i === 0} onclick={() => moveItem(it.id, -1)}>↑</button>
-            <button type="button" class="mini" aria-label="nach unten" disabled={i === draft.items.length - 1} onclick={() => moveItem(it.id, 1)}>↓</button>
-            <button type="button" class="mini del" aria-label="Punkt löschen" onclick={() => removeItem(it.id)}>✕</button>
+      {#if hasEntries(draft.kind) || draft.items.length}
+        <fieldset class="items-edit">
+          <legend>{E.legend}</legend>
+          {#each draft.items as it, i (it.id)}
+            <div class="item-row" class:two={hasValue(draft.kind)}>
+              {#if !hasValue(draft.kind)}
+                <input type="checkbox" checked={it.done} aria-label="erledigt" onchange={(e) => editItem(it.id, { done: e.currentTarget.checked })} />
+              {/if}
+              <div class="item-fields">
+                <textarea rows="1" class="item-text title-field" use:autogrow={it.text} value={it.text} maxlength="300" aria-label="{E.legend} {i + 1}"
+                  onchange={(e) => e.currentTarget.value.trim() ? editItem(it.id, { text: e.currentTarget.value.trim() }) : !it.value && removeItem(it.id)}></textarea>
+                {#if hasValue(draft.kind)}
+                  <input class="item-text" value={it.value ?? ""} maxlength="500" aria-label="{E.valueMode === 'tel' ? 'Nummer' : 'Adresse'} {i + 1}"
+                    type={E.valueMode === "tel" ? "tel" : "url"} inputmode={E.valueMode === "tel" ? "tel" : "url"} autocomplete="off"
+                    onchange={(e) => editItem(it.id, { value: e.currentTarget.value.trim() })} />
+                {/if}
+              </div>
+              <button type="button" class="mini" aria-label="nach oben" disabled={i === 0} onclick={() => moveItem(it.id, -1)}>↑</button>
+              <button type="button" class="mini" aria-label="nach unten" disabled={i === draft.items.length - 1} onclick={() => moveItem(it.id, 1)}>↓</button>
+              <button type="button" class="mini del" aria-label="Eintrag löschen" onclick={() => removeItem(it.id)}>✕</button>
+            </div>
+          {/each}
+          <div class="item-row new" class:two={hasValue(draft.kind)}>
+            <div class="item-fields">
+              <input class="item-text new-name" bind:value={newItem} maxlength="300" placeholder={E.name} enterkeyhint={hasValue(draft.kind) ? "next" : "enter"}
+                onkeydown={(e) => onNewKey(e, !hasValue(draft!.kind))} />
+              {#if hasValue(draft.kind)}
+                <input class="item-text new-value" bind:value={newValue} maxlength="500" placeholder={E.value} autocomplete="off"
+                  type={E.valueMode === "tel" ? "tel" : "url"} inputmode={E.valueMode === "tel" ? "tel" : "url"} enterkeyhint="enter"
+                  onkeydown={(e) => onNewKey(e, true)} />
+              {/if}
+            </div>
+            <button type="button" class="add-item" disabled={!newItem.trim() && !newValue.trim()} onclick={addItem}>{E.add}</button>
           </div>
-        {/each}
-        <div class="item-row new">
-          <input class="item-text" bind:value={newItem} maxlength="300" placeholder="Neuer Punkt, z.B. Warnwesten" enterkeyhint="enter"
-            onkeydown={(e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); e.stopPropagation(); addItem(); } }} />
-          <button type="button" class="add-item" disabled={!newItem.trim()} onclick={addItem}>+ Punkt</button>
-        </div>
-        {#if draft.items.some((i) => i.done)}
-          <button type="button" class="link" onclick={() => draft && (draft.items = resetItems(draft.items))}>Alle Haken entfernen</button>
-        {/if}
-      </fieldset>
+          {#if !hasValue(draft.kind) && draft.items.some((i) => i.done)}
+            <button type="button" class="link" onclick={() => draft && (draft.items = resetItems(draft.items))}>Alle Haken entfernen</button>
+          {/if}
+        </fieldset>
+      {/if}
+
+      <label>
+        {draft.kind === "text" ? "Text" : "Text (optional)"}
+        <textarea rows={draft.kind === "text" ? 6 : 2} use:autogrow={draft.body} bind:value={draft.body} maxlength="20000"
+          placeholder={draft.kind === "text" ? "z.B. ZTL Florenz Mo–Fr 7:30–20:00, Kennzeichen beim Hotel melden" : ""}></textarea>
+        <span class="field-hint">Links und Telefonnummern werden zu Knöpfen. Mit [Name](https://…) steht nur der Name da.</span>
+      </label>
 
       <label class="pin">
         <input type="checkbox" bind:checked={draft.pinned} />
@@ -271,6 +343,7 @@
         </div>
       {/if}
     </div>
+    {/if}
   </EditSheet>
 {/if}
 
@@ -511,9 +584,21 @@
     align-self: center;
     accent-color: var(--accent);
   }
-  .item-row .item-text {
+  .item-row .item-fields {
     flex: 1;
     min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  .item-row.two {
+    padding: 0.35rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+  .item-row.new.two {
+    padding-left: 0.35rem;
+    border-style: dashed;
   }
   textarea.item-text {
     resize: none;
@@ -569,6 +654,56 @@
     min-height: var(--tap);
     font-size: 0.88rem;
     cursor: pointer;
+  }
+  .pin-tag {
+    font-size: 0.9rem;
+  }
+  .kinds {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.3rem;
+  }
+  .kind {
+    min-height: var(--tap);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+  }
+  .kind.on {
+    font-weight: 700;
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+  .choices {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  .choice {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0.15rem;
+    width: 100%;
+    min-height: 4rem;
+    padding: 0.7rem 0.9rem;
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-sm);
+    background: var(--accent-soft);
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+  }
+  .choice-title {
+    font-size: 1.05rem;
+    font-weight: 700;
+  }
+  .choice-sub {
+    font-size: 0.82rem;
+    color: var(--text-2);
   }
   .foot-btn {
     flex: 1;

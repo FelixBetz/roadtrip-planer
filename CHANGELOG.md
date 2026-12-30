@@ -10,6 +10,10 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 
 ### Hinzugefügt
 
+- 2026-12-30: Notiztypen: beim Anlegen „Text“, „Checkliste“, „Links“ oder „Kontakte“ wählen. Links und Kontakte
+  sind Einträge aus Name und Adresse bzw. Nummer und erscheinen als große Knöpfe („Anrufen“, Link öffnen); der Typ
+  lässt sich beim Bearbeiten ändern. Bestehende Notizen mit Punkten werden zu Checklisten.
+  Braucht `npm run setup-db` (Spalte `trip_notes.kind`).
 - 2026-12-30: Notizen pro Reise (neue Seite „📝 Notizen“, letzter Bereich der Navigation nach „Kosten“): mehrere Notizen mit Titel und Text,
   optional mit Punkten zum Abhaken (Packliste, To-dos), Links und Telefonnummern antippbar. Angepinnte Notizen
   stehen oben und erscheinen in der Tagesübersicht. Bearbeiten im Popup mit „Speichern“ und „Abbrechen“, Abhaken

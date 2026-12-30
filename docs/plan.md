@@ -64,6 +64,7 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
 - Mitplaner auch per Einladungslink. (Felix, 2026-12-29)
 - Allgemeine Notizen pro Reise auf einer eigenen Seite: mehrere kurze Notizen mit Abhaken und Anpinnen, angepinnte
   auch in der Tagesübersicht; Notizen zu einem Ort bleiben beim Ort. (Felix, 2026-12-30)
+- Notiztypen Text, Checkliste, Links und Kontakte, beim Anlegen zu wählen. (Felix, 2026-12-30)
 
 ## Offene Punkte
 

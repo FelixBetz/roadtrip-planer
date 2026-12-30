@@ -274,5 +274,12 @@ await sql`
     )
 `;
 await sql`CREATE INDEX IF NOT EXISTS trip_notes_trip ON trip_notes (trip_id)`;
+// Notiztypen (Felix, 2026-12-30): text, checklist, links, contacts. Beim ersten Anlegen der Spalte werden
+// Notizen mit Punkten zu Checklisten, alle anderen bleiben Text.
+{
+    const hadKind = await sql`SELECT 1 FROM information_schema.columns WHERE table_name = 'trip_notes' AND column_name = 'kind'`;
+    await sql`ALTER TABLE trip_notes ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'text'`;
+    if (!hadKind.length) await sql`UPDATE trip_notes SET kind = 'checklist' WHERE jsonb_array_length(items) > 0`;
+}
 
 console.log('Database schema created successfully.');

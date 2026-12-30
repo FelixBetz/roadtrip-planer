@@ -22,7 +22,7 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
     if ('error' in d) error(400, d.error);
     if ((await countNotes(trip.id)) >= MAX_NOTES) error(400, `Maximal ${MAX_NOTES} Notizen pro Reise.`);
     const note = await createNote(trip.id, {
-        title: d.title!, body: d.body ?? '', items: d.items ?? [], pinned: d.pinned ?? false,
+        title: d.title!, kind: d.kind ?? 'text', body: d.body ?? '', items: d.items ?? [], pinned: d.pinned ?? false,
     }, locals.user!.id);
     return json(note, { status: 201 });
 };

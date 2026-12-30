@@ -2,7 +2,24 @@
  * Allgemeine Notizen einer Reise: Prüfen der Eingaben (Server), Reihenfolge und Anzeige (Seite „Notizen“
  * und Tagesübersicht). Eine Notiz hat Titel, Text und optional Punkte zum Abhaken; angepinnte stehen oben.
  */
-import type { NoteItem, TripNote } from './types.js';
+import type { NoteItem, NoteKind, TripNote } from './types.js';
+import { url as normalizeUrl } from './lodging.js';
+
+export const NOTE_KINDS: NoteKind[] = ['text', 'checklist', 'links', 'contacts'];
+export const NOTE_KIND_LABEL: Record<NoteKind, string> = {
+    text: 'Text', checklist: 'Checkliste', links: 'Links', contacts: 'Kontakte',
+};
+export const NOTE_KIND_ICON: Record<NoteKind, string> = { text: '📝', checklist: '☑️', links: '🔗', contacts: '📞' };
+export const NOTE_KIND_HINT: Record<NoteKind, string> = {
+    text: 'Freier Text, z.B. ZTL-Regeln',
+    checklist: 'Punkte zum Abhaken, z.B. Packliste',
+    links: 'Name und Adresse, z.B. Fährplan',
+    contacts: 'Name und Nummer, z.B. Notfallnummern',
+};
+/** Hat diese Art Einträge (Punkte, Links, Kontakte)? */
+export const hasEntries = (k: NoteKind) => k !== 'text';
+/** Einträge mit zweitem Feld (Adresse oder Nummer)? */
+export const hasValue = (k: NoteKind) => k === 'links' || k === 'contacts';
 
 export const MAX_NOTES = 200;
 export const MAX_TITLE = 200;
@@ -12,6 +29,7 @@ export const MAX_ITEM_TEXT = 300;
 
 export interface NoteInput {
     title?: string;
+    kind?: NoteKind;
     body?: string;
     items?: NoteItem[];
     pinned?: boolean;
@@ -24,6 +42,9 @@ export function newItemId(): string {
     return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 }
 
+/** Telefonnummer fürs Wählen: nur Ziffern und ein + vorne */
+export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '')}`;
+
 /** Punkte prüfen: leere fallen weg, fehlende oder doppelte Kennungen bekommen eine neue */
 export function parseItems(v: unknown): NoteItem[] {
     if (!Array.isArray(v)) return [];
@@ -32,12 +53,15 @@ export function parseItems(v: unknown): NoteItem[] {
     for (const raw of v.slice(0, MAX_ITEMS)) {
         if (!raw || typeof raw !== 'object') continue;
         const r = raw as Record<string, unknown>;
-        const text = typeof r.text === 'string' ? r.text.trim().slice(0, MAX_ITEM_TEXT) : '';
+        let text = typeof r.text === 'string' ? r.text.trim().slice(0, MAX_ITEM_TEXT) : '';
+        // Link oder Kontakt ohne Namen: die Adresse bzw. Nummer ist der Name
+        if (!text && typeof r.value === 'string') text = r.value.trim().slice(0, MAX_ITEM_TEXT);
         if (!text) continue;
         let id = typeof r.id === 'string' && ITEM_ID.test(r.id) ? r.id : newItemId();
         while (seen.has(id)) id = newItemId();
         seen.add(id);
-        out.push({ id, text, done: r.done === true });
+        const value = typeof r.value === 'string' ? r.value.trim().slice(0, 500) : '';
+        out.push(value ? { id, text, done: r.done === true, value } : { id, text, done: r.done === true });
     }
     return out;
 }
@@ -51,6 +75,7 @@ export function parseNote(body: Record<string, unknown>, partial: boolean): Note
         if (!t) return { error: 'Bitte einen Titel eingeben.' };
         out.title = t;
     }
+    if (has('kind') || !partial) out.kind = NOTE_KINDS.includes(body.kind as NoteKind) ? (body.kind as NoteKind) : 'text';
     if (has('body')) out.body = typeof body.body === 'string' ? body.body.slice(0, MAX_BODY) : '';
     if (has('items')) out.items = parseItems(body.items);
     if (has('pinned')) out.pinned = body.pinned === true;
@@ -83,7 +108,19 @@ export const setItemDone = (items: NoteItem[], id: string, done: boolean): NoteI
 export const resetItems = (items: NoteItem[]): NoteItem[] => items.map((i) => (i.done ? { ...i, done: false } : i));
 
 /** Nach dem Löschen wieder anlegen (Rückgängig) */
-export const restoreNoteBody = (n: TripNote) => ({ title: n.title, body: n.body, items: n.items, pinned: n.pinned });
+export const restoreNoteBody = (n: TripNote) => ({ title: n.title, kind: n.kind, body: n.body, items: n.items, pinned: n.pinned });
+
+/** Link-Eintrag: Adresse mit https:// (wie bei Unterkünften), leer wenn ungültig */
+export const linkHref = (value: string | undefined) => normalizeUrl(value ?? '');
+
+/** Kurztext in der Liste: Fortschritt bei Checklisten, sonst Anzahl Einträge oder die erste Zeile */
+export function noteSummary(n: TripNote): string {
+    const count = (one: string, many: string) => (n.items.length ? `${n.items.length} ${n.items.length === 1 ? one : many}` : '');
+    const lead = n.kind === 'checklist' || (n.kind === 'text' && n.items.length) ? itemsProgress(n.items)
+        : n.kind === 'links' ? count('Link', 'Links')
+        : n.kind === 'contacts' ? count('Kontakt', 'Kontakte') : '';
+    return [lead, preview(n.body)].filter(Boolean).join(' · ');
+}
 
 export interface TextPart {
     text: string;

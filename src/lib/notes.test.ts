@@ -1,18 +1,18 @@
 // Run with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseNote, parseItems, sortNotes, itemsProgress, preview, setItemDone, resetItems, linkParts, shortUrl, MAX_ITEMS } from './notes.js';
+import { parseNote, parseItems, sortNotes, itemsProgress, preview, setItemDone, resetItems, linkParts, shortUrl, telHref, linkHref, noteSummary, MAX_ITEMS } from './notes.js';
 import type { TripNote } from './types.js';
 
 const note = (id: number, pinned = false): TripNote => ({
-    id, trip_id: 1, title: `N${id}`, body: '', items: [], pinned,
+    id, trip_id: 1, title: `N${id}`, kind: 'text', body: '', items: [], pinned,
     created_by: 1, updated_by: 1, updated_by_name: 'felix', updated_at: '',
 });
 
 test('a new note needs a title, the rest is optional', () => {
     assert.deepEqual(parseNote({}, false), { error: 'Bitte einen Titel eingeben.' });
     assert.deepEqual(parseNote({ title: '   ' }, false), { error: 'Bitte einen Titel eingeben.' });
-    assert.deepEqual(parseNote({ title: ' Packliste ' }, false), { title: 'Packliste' });
+    assert.deepEqual(parseNote({ title: ' Packliste ' }, false), { title: 'Packliste', kind: 'text' });
 });
 
 test('changing a note only takes the fields that were sent', () => {
@@ -78,4 +78,35 @@ test('a link written as [Name](address) shows only the name', () => {
     ]);
     assert.equal(shortUrl('https://adac.de'), 'adac.de');
     assert.equal(shortUrl('https://adac.de/'), 'adac.de');
+});
+
+test('a note has a kind; unknown kinds become text', () => {
+    assert.deepEqual(parseNote({ title: 'Notfall', kind: 'contacts' }, false), { title: 'Notfall', kind: 'contacts' });
+    assert.deepEqual(parseNote({ title: 'X', kind: 'bogus' }, false), { title: 'X', kind: 'text' });
+    assert.deepEqual(parseNote({ title: 'X' }, false), { title: 'X', kind: 'text' });
+    assert.deepEqual(parseNote({ kind: 'links' }, true), { kind: 'links' });
+});
+
+test('links and contacts keep their address or number; without a name the address is the name', () => {
+    assert.deepEqual(parseItems([
+        { id: 'a', text: 'ADAC', value: ' +49 89 22 22 22 ' },
+        { id: 'b', text: '', value: 'aferry.de' },
+        { id: 'c', text: 'ohne', value: '' },
+    ]), [
+        { id: 'a', text: 'ADAC', done: false, value: '+49 89 22 22 22' },
+        { id: 'b', text: 'aferry.de', done: false, value: 'aferry.de' },
+        { id: 'c', text: 'ohne', done: false },
+    ]);
+    assert.equal(telHref('+49 (0)89 22-22 22'), 'tel:+49089222222');
+    assert.equal(linkHref('aferry.de/fahrplan'), 'https://aferry.de/fahrplan');
+    assert.equal(linkHref('javascript:alert(1)'), '');
+});
+
+test('the list line says what is in a note', () => {
+    const n = (kind: TripNote['kind'], items: TripNote['items'], body = '') => ({ ...note(1), kind, items, body });
+    const two = [{ id: 'a', text: 'A', done: true }, { id: 'b', text: 'B', done: false }];
+    assert.equal(noteSummary(n('checklist', two)), '1 von 2 erledigt');
+    assert.equal(noteSummary(n('links', two)), '2 Links');
+    assert.equal(noteSummary(n('contacts', two.slice(0, 1), 'Im Notfall zuerst 112')), '1 Kontakt · Im Notfall zuerst 112');
+    assert.equal(noteSummary(n('text', [], 'ZTL Florenz')), 'ZTL Florenz');
 });

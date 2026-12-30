@@ -708,7 +708,7 @@ export async function notesReady(): Promise<boolean> {
 }
 
 const NOTE_SELECT = `
-    SELECT n.id, n.trip_id, n.title, n.body, n.items, n.pinned, n.created_by, n.updated_by, n.updated_at,
+    SELECT n.id, n.trip_id, n.title, n.kind, n.body, n.items, n.pinned, n.created_by, n.updated_by, n.updated_at,
            u.username AS updated_by_name
     FROM trip_notes n LEFT JOIN users u ON u.id = n.updated_by`;
 
@@ -742,8 +742,8 @@ const bumpTrip = (tripId: number, userId: number) => sql`
 export async function createNote(tripId: number, n: Required<NoteInput>, userId: number): Promise<TripNote> {
     const [rows] = await sql.transaction([
         sql`
-            INSERT INTO trip_notes (trip_id, title, body, items, pinned, created_by, updated_by)
-            VALUES (${tripId}, ${n.title}, ${n.body}, ${JSON.stringify(n.items)}::JSONB, ${n.pinned}, ${userId}, ${userId})
+            INSERT INTO trip_notes (trip_id, title, kind, body, items, pinned, created_by, updated_by)
+            VALUES (${tripId}, ${n.title}, ${n.kind}, ${n.body}, ${JSON.stringify(n.items)}::JSONB, ${n.pinned}, ${userId}, ${userId})
             RETURNING id
         `,
         bumpTrip(tripId, userId),
@@ -757,6 +757,7 @@ export async function updateNote(tripId: number, id: number, d: NoteInput, userI
         sql`
             UPDATE trip_notes
             SET title  = COALESCE(${d.title ?? null}, title),
+                kind   = COALESCE(${d.kind ?? null}, kind),
                 body   = COALESCE(${d.body ?? null}, body),
                 items  = COALESCE(${d.items ? JSON.stringify(d.items) : null}::JSONB, items),
                 pinned = COALESCE(${d.pinned ?? null}::BOOLEAN, pinned),

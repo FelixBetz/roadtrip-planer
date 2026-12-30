@@ -15,6 +15,8 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
   stehen oben und erscheinen in der Tagesübersicht. Bearbeiten im Popup mit „Speichern“ und „Abbrechen“, Abhaken
   geht direkt und überschreibt nichts, was Mitplaner gleichzeitig abhaken; offline lesbar.
   Braucht `npm run setup-db` (neue Tabelle `trip_notes`), vorher zeigt die Seite einen Hinweis.
+- 2026-12-30: Notizen: Links und Telefonnummern als kurze Knöpfe (🔗 comune.fi.it/…, 📞 Nummer); mit
+  [Name](https://…) steht nur der Name da.
 - 2026-12-30: Kalender abonnieren, als Beta (Exportieren → „Kalender abonnieren“): geheimer Link je Person und Reise,
   mit Knopf für Google Kalender; neu erzeugen und abschalten möglich, Buchungsnummern nur auf Wunsch.
   Braucht `npm run setup-db` (neue Tabelle `trip_calendar_feeds`).

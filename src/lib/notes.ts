@@ -89,21 +89,41 @@ export interface TextPart {
     text: string;
     /** Link (https://…) oder Telefonnummer (tel:…) zum Antippen */
     href?: string;
+    /** Beschriftung des Knopfs: Name aus [Name](https://…), sonst die Website ohne „www.“, bei Telefon die Nummer */
+    label?: string;
+    kind?: 'web' | 'tel';
 }
 
-const LINKABLE = /(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]])|(\+?\d[\d /-]{4,}\d)/g;
+const LINKABLE = /\[([^\]\n]{1,100})\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]])|(\+?\d[\d /-]{4,}\d)/g;
 
-/** Text mit antippbaren Links und Telefonnummern (für Notfallnummern, Adressen von Webseiten) */
+/** Kurzname einer Adresse: „comune.fi.it/…“ statt der ganzen URL */
+export function shortUrl(href: string): string {
+    try {
+        const u = new URL(href);
+        const host = u.hostname.replace(/^www\./, '');
+        return u.pathname.length > 1 || u.search ? `${host}/…` : host;
+    } catch {
+        return href;
+    }
+}
+
+/**
+ * Text mit antippbaren Links und Telefonnummern (für Notfallnummern, Adressen von Webseiten).
+ * [Name](https://…) zeigt nur den Namen.
+ */
 export function linkParts(text: string): TextPart[] {
     const out: TextPart[] = [];
     let last = 0;
     for (const m of text.matchAll(LINKABLE)) {
         const at = m.index ?? 0;
-        const digits = m[2]?.replace(/[^\d+]/g, '') ?? '';
+        const [, name, named, bare, phone] = m;
+        const digits = phone?.replace(/[^\d+]/g, '') ?? '';
         // Telefonnummer nur mit genug Ziffern (keine Uhrzeiten, Daten oder Preise)
-        if (m[2] && (digits.replace('+', '').length < 6 || /^\d{1,2}[./-]\d{1,2}[./-]\d{2,4}$/.test(m[2]))) continue;
+        if (phone && (digits.replace('+', '').length < 6 || /^\d{1,2}[./-]\d{1,2}[./-]\d{2,4}$/.test(phone))) continue;
         if (at > last) out.push({ text: text.slice(last, at) });
-        out.push({ text: m[0], href: m[1] ? m[1] : `tel:${digits}` });
+        if (named) out.push({ text: m[0], href: named, label: name.trim(), kind: 'web' });
+        else if (bare) out.push({ text: m[0], href: bare, label: shortUrl(bare), kind: 'web' });
+        else out.push({ text: m[0], href: `tel:${digits}`, label: phone, kind: 'tel' });
         last = at + m[0].length;
     }
     if (last < text.length) out.push({ text: text.slice(last) });

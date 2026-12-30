@@ -47,7 +47,7 @@
 
 <div class="note-view">
   {#if note.body.trim()}
-    <p class="body">{#each linkParts(note.body) as p}{#if p.href}<a href={p.href} target={p.href.startsWith("http") ? "_blank" : undefined} rel="noopener">{p.text}</a>{:else}{p.text}{/if}{/each}</p>
+    <p class="body">{#each linkParts(note.body) as p}{#if p.href}<a class="chip {p.kind}" href={p.href} title={p.kind === "web" ? p.href : `Anrufen: ${p.label}`} target={p.kind === "web" ? "_blank" : undefined} rel="noopener"><span aria-hidden="true">{p.kind === "tel" ? "📞" : "🔗"}</span>{p.label}{#if p.kind === "web"}<span class="ext" aria-hidden="true">↗</span>{/if}</a>{:else}{p.text}{/if}{/each}</p>
   {/if}
   {#if note.items.length}
     {#if progress}<p class="progress">{itemsProgress(note.items)}</p>{/if}
@@ -80,8 +80,32 @@
     overflow-wrap: anywhere;
     line-height: 1.45;
   }
-  .body a {
+  /* Links und Telefonnummern als kleine Knöpfe im Text: kurz beschriftet, gut zu treffen */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    max-width: 100%;
+    min-height: 2rem;
+    margin: 0.15rem 0;
+    padding: 0.15rem 0.65rem;
+    border: 1px solid var(--accent-border);
+    border-radius: 999px;
+    background: var(--accent-soft);
     color: var(--link);
+    font-weight: 600;
+    text-decoration: none;
+    vertical-align: middle;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .chip:hover {
+    border-color: var(--link);
+  }
+  .chip .ext {
+    font-size: 0.8em;
+    opacity: 0.8;
   }
   .progress,
   .empty {

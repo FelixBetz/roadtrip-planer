@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseNote, parseItems, sortNotes, itemsProgress, preview, setItemDone, resetItems, linkParts, MAX_ITEMS } from './notes.js';
+import { parseNote, parseItems, sortNotes, itemsProgress, preview, setItemDone, resetItems, linkParts, shortUrl, MAX_ITEMS } from './notes.js';
 import type { TripNote } from './types.js';
 
 const note = (id: number, pinned = false): TripNote => ({
@@ -57,11 +57,25 @@ test('preview shows the first non-empty line, shortened', () => {
 
 test('links and phone numbers in a note can be tapped', () => {
     assert.deepEqual(linkParts('Notruf 112, ADAC +49 89 20 20 4000.'), [
-        { text: 'Notruf 112, ADAC ' }, { text: '+49 89 20 20 4000', href: 'tel:+498920204000' }, { text: '.' },
+        { text: 'Notruf 112, ADAC ' },
+        { text: '+49 89 20 20 4000', href: 'tel:+498920204000', label: '+49 89 20 20 4000', kind: 'tel' },
+        { text: '.' },
     ]);
     assert.deepEqual(linkParts('ZTL: https://www.comune.fi.it/ztl.'), [
-        { text: 'ZTL: ' }, { text: 'https://www.comune.fi.it/ztl', href: 'https://www.comune.fi.it/ztl' }, { text: '.' },
+        { text: 'ZTL: ' },
+        { text: 'https://www.comune.fi.it/ztl', href: 'https://www.comune.fi.it/ztl', label: 'comune.fi.it/…', kind: 'web' },
+        { text: '.' },
     ]);
     assert.deepEqual(linkParts('7:30 bis 20:00, ab 14.07.2027'), [{ text: '7:30 bis 20:00, ab 14.07.2027' }]);
     assert.deepEqual(linkParts(''), []);
+});
+
+test('a link written as [Name](address) shows only the name', () => {
+    assert.deepEqual(linkParts('Infos: [ZTL Florenz](https://www.comune.fi.it/ztl?x=1) lesen'), [
+        { text: 'Infos: ' },
+        { text: '[ZTL Florenz](https://www.comune.fi.it/ztl?x=1)', href: 'https://www.comune.fi.it/ztl?x=1', label: 'ZTL Florenz', kind: 'web' },
+        { text: ' lesen' },
+    ]);
+    assert.equal(shortUrl('https://adac.de'), 'adac.de');
+    assert.equal(shortUrl('https://adac.de/'), 'adac.de');
 });

@@ -234,6 +234,7 @@
         Text
         <textarea rows="4" use:autogrow={draft.body} bind:value={draft.body} maxlength="20000"
           placeholder="z.B. ZTL Florenz Mo–Fr 7:30–20:00, Kennzeichen beim Hotel melden"></textarea>
+        <span class="field-hint">Links und Telefonnummern werden zu Knöpfen. Mit [Name](https://…) steht nur der Name da.</span>
       </label>
 
       <fieldset class="items-edit">
@@ -475,6 +476,11 @@
   }
   .edit textarea {
     resize: vertical;
+  }
+  .field-hint {
+    font-weight: 400;
+    font-size: 0.75rem;
+    color: var(--muted);
   }
   .items-edit {
     margin: 0;

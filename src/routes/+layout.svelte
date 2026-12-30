@@ -8,6 +8,8 @@
 	import { onMount } from 'svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import PushAsk from '$lib/components/PushAsk.svelte';
+	import InstallAsk from '$lib/components/InstallAsk.svelte';
+	import { install, watchInstall } from '$lib/install.svelte.js';
 	import { page, updated } from '$app/state';
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { net, isReadonly, checkCached, watchNetwork } from '$lib/offline.svelte.js';
@@ -15,9 +17,13 @@
 	let { children, data } = $props();
 
 	// Nicht auf der Konto-Seite fragen: dort gibt es die Einstellung selbst
-	const askPush = $derived(data.pushKey && !page.url.pathname.startsWith('/account') ? data.pushKey : null);
+	const onAccount = $derived(page.url.pathname.startsWith('/account'));
+	const askPush = $derived(data.pushKey && !onAccount ? data.pushKey : null);
+	// Installieren vor Benachrichtigungen; nur angemeldet (nicht auf Login und Registrierung)
+	const askInstall = $derived(!!install.offer && !onAccount && data.loggedIn);
 
 	onMount(watchNetwork);
+	onMount(watchInstall);
 
 	// „Automatisch“ folgt der Systemeinstellung auch, wenn sie sich bei offener App ändert
 	onMount(() => {
@@ -61,6 +67,8 @@
 		<span>✨ Neue Version verfügbar.</span>
 		<button type="button" onclick={() => location.reload()}>Neu laden</button>
 	</div>
+{:else if askInstall}
+	<InstallAsk />
 {:else if askPush}
 	<PushAsk publicKey={askPush} />
 {/if}

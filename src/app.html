@@ -18,6 +18,13 @@
 				}
 			} catch (e) {}
 		</script>
+		<script>
+			// Installationsdialog des Browsers merken, falls er vor dem Start der App kommt (src/lib/install.svelte.ts)
+			addEventListener('beforeinstallprompt', function (e) {
+				e.preventDefault();
+				window.__installPrompt = e;
+			});
+		</script>
 		<meta name="apple-mobile-web-app-title" content="Roadtrip" />
 		%sveltekit.head%
 	</head>

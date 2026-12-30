@@ -3,6 +3,7 @@
   import { readOutbox, writeOutbox, forgetUser } from "$lib/outbox.js";
   import { confirmClick } from "$lib/confirm.svelte.js";
   import PushSettings from "$lib/components/PushSettings.svelte";
+  import { install, promptInstall } from "$lib/install.svelte.js";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -66,6 +67,18 @@
       <p class="hint">Danach sind alle anderen Geräte abgemeldet; dieses bleibt angemeldet.</p>
     </form>
   </section>
+
+  {#if install.possible && !data.mustChange}
+    <section class="card">
+      <h2>App installieren</h2>
+      {#if install.possible === "prompt"}
+        <button type="button" onclick={promptInstall}>Als App installieren</button>
+      {:else}
+        <p class="hint">In Safari unten auf Teilen tippen, dann „Zum Home-Bildschirm“. Danach die App vom Home-Bildschirm öffnen.</p>
+      {/if}
+      <p class="hint">Startet schneller, funktioniert offline und kann Benachrichtigungen schicken.</p>
+    </section>
+  {/if}
 
   {#if data.pushKey && !data.mustChange}
     <PushSettings publicKey={data.pushKey} />

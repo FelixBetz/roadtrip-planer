@@ -10,6 +10,10 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 
 ### Hinzugefügt
 
+- 2026-12-30: „Als App installieren“: Leiste oben (angemeldet, nicht auf der Konto-Seite), solange die App nicht
+  installiert läuft. In Chrome, Edge und Android mit „Installieren“ (Dialog des Browsers), in Safari auf iPhone und
+  iPad mit kurzer Anleitung („Teilen“ → „Zum Home-Bildschirm“); „Später“ fragt frühestens nach 5 Tagen wieder.
+  Sie kommt vor der Frage nach Benachrichtigungen. Auf der Konto-Seite steht dazu ein Eintrag „App installieren“.
 - 2026-12-30: Die App fragt von sich aus nach Benachrichtigungen: Leiste oben auf jeder Seite (außer Konto) mit
   „Einschalten“ (fragt dann die Erlaubnis an, beide Arten an) und „Später“ (fragt frühestens nach 5 Tagen
   wieder). Nur wenn Push eingerichtet ist, das Gerät es kann, noch kein Abo hat und nicht blockiert ist; am

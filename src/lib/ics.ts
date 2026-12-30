@@ -116,7 +116,19 @@ export interface IcsOptions {
     refs?: boolean;
     /** Für Kalender-Abos: wie oft der Kalender nachschauen soll (Google richtet sich nicht danach) */
     refreshHours?: number;
+    /**
+     * Für Kalender-Abos: Uhrzeiten in dieser Zeitzone statt „floating“. Google liest floating-Zeiten in
+     * einem abonnierten Kalender als UTC (09:00 stand in Deutschland auf 10:00). Nur Europe/Berlin.
+     */
+    timeZone?: 'Europe/Berlin';
 }
+
+/** Mitteleuropäische Zeit mit Sommerzeit (letzter Sonntag im März bzw. Oktober) */
+const VTIMEZONE_BERLIN = ['BEGIN:VTIMEZONE', 'TZID:Europe/Berlin',
+    'BEGIN:DAYLIGHT', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0200', 'TZNAME:CEST', 'DTSTART:19700329T020000',
+    'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'END:DAYLIGHT',
+    'BEGIN:STANDARD', 'TZOFFSETFROM:+0200', 'TZOFFSETTO:+0100', 'TZNAME:CET', 'DTSTART:19701025T030000',
+    'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'END:STANDARD', 'END:VTIMEZONE'];
 
 /** null, wenn die Reise kein Startdatum hat (dann gibt es keine Termine). */
 export function buildIcs(trip: Trip, stops: Stop[], route: RouteData | null, now: Date, bookings: Booking[] = [], opts: IcsOptions = {}): string | null {
@@ -128,8 +140,9 @@ export function buildIcs(trip: Trip, stops: Stop[], route: RouteData | null, now
     const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//roadtrip-planer//DE', 'CALSCALE:GREGORIAN',
         'METHOD:PUBLISH', `X-WR-CALNAME:${icsEscape(trip.name)}`];
     if (opts.refreshHours) lines.push(`REFRESH-INTERVAL;VALUE=DURATION:PT${opts.refreshHours}H`, `X-PUBLISHED-TTL:PT${opts.refreshHours}H`);
+    if (opts.timeZone) lines.push(`X-WR-TIMEZONE:${opts.timeZone}`, ...VTIMEZONE_BERLIN);
     for (const e of [...eventsOf(trip, plan.days, refs), ...bookingEvents(trip, stops, bookings, refs)]) {
-        const kind = e.allDay ? ';VALUE=DATE' : '';
+        const kind = e.allDay ? ';VALUE=DATE' : opts.timeZone ? `;TZID=${opts.timeZone}` : '';
         lines.push('BEGIN:VEVENT', `UID:${e.uid}`, `DTSTAMP:${utcStamp(now)}`,
             `DTSTART${kind}:${e.start}`, `DTEND${kind}:${e.end}`, `SUMMARY:${icsEscape(e.summary)}`);
         if (e.location) lines.push(`LOCATION:${icsEscape(e.location)}`);

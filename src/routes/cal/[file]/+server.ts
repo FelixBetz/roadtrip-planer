@@ -18,7 +18,7 @@ export const GET: RequestHandler = async ({ params }) => {
     const { stops, route, bookings } = await loadTripState(trip);
     // Ohne Startdatum oder Orte ein leerer Kalender statt eines Fehlers: das Abo bleibt bestehen und
     // füllt sich, sobald die Reise geplant ist.
-    const ics = (stops.length >= 2 && buildIcs(trip, stops, route, new Date(), bookings, { refs: feed.with_refs, refreshHours: 4 }))
+    const ics = (stops.length >= 2 && buildIcs(trip, stops, route, new Date(), bookings, { refs: feed.with_refs, refreshHours: 4, timeZone: 'Europe/Berlin' }))
         || `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//roadtrip-planer//DE\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nEND:VCALENDAR\r\n`;
     return new Response(ics, {
         headers: {

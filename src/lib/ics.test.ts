@@ -148,3 +148,20 @@ test('calendar feed without refs: no booking numbers or booking links, refresh h
     assert.match(buildIcs(trip, stops, route, NOW, list, { refs: true })!, /HL-77/);
     assert.doesNotMatch(buildIcs(trip, stops, route, NOW, list)!, /REFRESH-INTERVAL/);
 });
+
+test('calendar feed with a time zone: timed events carry TZID, the calendar a VTIMEZONE', () => {
+    // Google reads floating times in a subscribed calendar as UTC: 09:00 showed as 10:00 in Germany
+    const { trip, stops, route } = testTrip();
+    const list = [booking(1, { start_time: '09:00' })];
+    const ics = buildIcs(trip, stops, route, NOW, list, { timeZone: 'Europe/Berlin' })!;
+    assert.match(ics, /\r\nX-WR-TIMEZONE:Europe\/Berlin\r\n/);
+    assert.match(ics, /\r\nBEGIN:VTIMEZONE\r\nTZID:Europe\/Berlin\r\n[\s\S]*TZOFFSETTO:\+0200[\s\S]*TZOFFSETTO:\+0100[\s\S]*END:VTIMEZONE\r\n/);
+    const ev = events(ics);
+    const b = ev.find((e) => e.UID.includes('booking'))!;
+    assert.equal(b['DTSTART;TZID=Europe/Berlin'], '20260506T090000');
+    assert.equal(b['DTEND;TZID=Europe/Berlin'], '20260506T100000');
+    assert.equal(ev[1]['DTSTART;TZID=Europe/Berlin'], '20260505T150000');
+    assert.equal(ev[2]['DTSTART;VALUE=DATE'], '20260506'); // all-day stays a date
+    // the download stays floating
+    assert.doesNotMatch(buildIcs(trip, stops, route, NOW, list)!, /TZID|VTIMEZONE/);
+});

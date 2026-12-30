@@ -257,4 +257,22 @@ await sql`
 // Ältere Abos haben hier NULL; sie laufen weiter, bis man einen neuen Link erzeugt.
 await sql`ALTER TABLE trip_calendar_feeds ADD COLUMN IF NOT EXISTS token TEXT`;
 
+// Allgemeine Notizen einer Reise (Packliste, ZTL-Regeln, Notfallnummern …), seit 2026-12-30.
+// items: Punkte zum Abhaken als JSON-Liste [{ id, text, done }]
+await sql`
+    CREATE TABLE IF NOT EXISTS trip_notes (
+        id         SERIAL  PRIMARY KEY,
+        trip_id    INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+        title      TEXT    NOT NULL,
+        body       TEXT    NOT NULL DEFAULT '',
+        items      JSONB   NOT NULL DEFAULT '[]'::JSONB,
+        pinned     BOOLEAN NOT NULL DEFAULT FALSE,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT    NOT NULL DEFAULT (NOW()::TEXT),
+        updated_at TEXT    NOT NULL DEFAULT (NOW()::TEXT)
+    )
+`;
+await sql`CREATE INDEX IF NOT EXISTS trip_notes_trip ON trip_notes (trip_id)`;
+
 console.log('Database schema created successfully.');

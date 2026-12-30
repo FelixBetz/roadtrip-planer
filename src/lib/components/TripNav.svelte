@@ -30,7 +30,7 @@
   });
 </script>
 
-<nav class="tabbar" class:hidden={typing} aria-label="Bereiche der Reise">
+<nav class="tabbar" class:hidden={typing} class:many={items.length > 5} aria-label="Bereiche der Reise">
   {#each items as item (item.href)}
     <a href={item.href} class:active={item.active} aria-current={item.active ? "page" : undefined}>
       <span class="icon" aria-hidden="true">{item.icon}</span>
@@ -73,6 +73,11 @@
       text-decoration: none;
       font-size: 0.75rem;
       font-weight: 600;
+    }
+    /* sechs Bereiche (mit „Heute“): etwas kleinere Schrift, damit „Buchungen“ ganz passt */
+    .tabbar.many a {
+      font-size: 0.68rem;
+      min-width: 0;
     }
     .icon {
       font-size: 1.25rem;

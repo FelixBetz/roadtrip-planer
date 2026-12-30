@@ -18,6 +18,9 @@
   import DayBookings from "$lib/components/DayBookings.svelte";
   import { bookingsByDay } from "$lib/bookings.js";
   import { invalidateAll } from "$app/navigation";
+  import NoteView from "$lib/components/NoteView.svelte";
+  import { isReadonly } from "$lib/offline.svelte.js";
+  import type { TripNote } from "$lib/types.js";
 
   let { data }: { data: PageData } = $props();
 
@@ -51,6 +54,17 @@
   const lodgingMissing = $derived(lodgingStops.filter((s) => !s.lodging_price).length);
 
   const color = (i: number) => SESSION_COLORS[i % SESSION_COLORS.length];
+
+  /** Angepinnte Notizen der Reise (Seite „Notizen“); Abhaken geht auch hier */
+  let pinnedNotes = $state<TripNote[]>([]);
+  $effect(() => {
+    pinnedNotes = data.notes.filter((n) => n.pinned);
+  });
+  let noteError = $state<string | null>(null);
+  const noteSaved = (n: TripNote) => {
+    noteError = null;
+    pinnedNotes = pinnedNotes.map((x) => (x.id === n.id ? n : x));
+  };
 
   /** Buchungen je Tag (nach Uhrzeit); orphans = ihren Tag gibt es im Plan nicht mehr */
   const booked = $derived(bookingsByDay(data.bookings, stops));
@@ -182,6 +196,18 @@
       </p>
     {/if}
   </header>
+
+  {#if pinnedNotes.length}
+    <section class="pinned-notes" aria-label="Angepinnte Notizen">
+      {#if noteError}<p class="alert">⚠️ {noteError}</p>{/if}
+      {#each pinnedNotes as n (n.id)}
+        <article class="pinned-note">
+          <h2><a href="/trip/{trip.id}/notes#note-{n.id}">📌 {n.title}</a></h2>
+          <NoteView tripId={trip.id} note={n} readonly={isReadonly()} onSaved={noteSaved} onError={(t) => (noteError = t)} />
+        </article>
+      {/each}
+    </section>
+  {/if}
 
   {#if data.routeError}
     <p class="alert">⚠️ {data.routeError}</p>
@@ -646,6 +672,28 @@
     border-radius: var(--radius-lg);
     padding: 0.75rem 1rem;
     margin-bottom: 1rem;
+  }
+
+  .pinned-notes {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+  }
+  .pinned-note {
+    background: var(--surface);
+    border-radius: var(--radius-lg);
+    border-left: 4px solid var(--accent);
+    padding: 0.6rem 1rem 0.7rem;
+    break-inside: avoid;
+  }
+  .pinned-note h2 {
+    margin: 0 0 0.3rem;
+    font-size: 1rem;
+  }
+  .pinned-note h2 a {
+    color: var(--heading);
+    text-decoration: none;
   }
 
   .days {

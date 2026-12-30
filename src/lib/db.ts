@@ -1,6 +1,7 @@
 import { neon } from '@neondatabase/serverless';
 import { DATABASE_URL } from '$env/static/private';
-import type { User, Trip, NewTrip, Stop, StopInput, RouteData, TripMember, Booking, BookingFile } from './types.js';
+import type { User, Trip, NewTrip, Stop, StopInput, RouteData, TripMember, Booking, BookingFile, TripNote } from './types.js';
+import type { NoteInput } from './notes.js';
 import type { BookingInput } from './bookings.js';
 import type { Person, Expense, ExpenseShare } from './costs.js';
 import { allowedRestoreIds } from './undo.js';
@@ -691,4 +692,119 @@ export async function deleteBookingFile(tripId: number, fileId: number, userId: 
 export async function getAllBlobPaths(): Promise<Set<string>> {
     const rows = await sql`SELECT blob_path FROM trip_booking_files` as { blob_path: string }[];
     return new Set(rows.map((r) => r.blob_path));
+}
+
+// -- Notizen (allgemein zur Reise, nicht an einen Ort gebunden) ----------------------------
+// Ohne `npm run setup-db` fehlt die Tabelle; dann ist die Seite „Notizen“ aus und es gibt keine.
+
+let notesChecked: { ok: boolean; at: number } | null = null;
+
+/** Gibt es schon trip_notes? (gemerkt; „nein“ nur eine Minute) */
+export async function notesReady(): Promise<boolean> {
+    if (notesChecked && (notesChecked.ok || Date.now() - notesChecked.at < 60_000)) return notesChecked.ok;
+    const rows = await sql`SELECT 1 FROM information_schema.tables WHERE table_name = 'trip_notes'`;
+    notesChecked = { ok: rows.length > 0, at: Date.now() };
+    return notesChecked.ok;
+}
+
+const NOTE_SELECT = `
+    SELECT n.id, n.trip_id, n.title, n.body, n.items, n.pinned, n.created_by, n.updated_by, n.updated_at,
+           u.username AS updated_by_name
+    FROM trip_notes n LEFT JOIN users u ON u.id = n.updated_by`;
+
+function normalizeNote(n: TripNote): TripNote {
+    const items = typeof n.items === 'string' ? JSON.parse(n.items) : n.items;
+    return { ...n, items: Array.isArray(items) ? items : [], pinned: Boolean(n.pinned) };
+}
+
+/** Alle Notizen der Reise: angepinnte zuerst, sonst in der Reihenfolge des Anlegens */
+export async function getNotes(tripId: number): Promise<TripNote[]> {
+    if (!(await notesReady())) return [];
+    const rows = await sql(`${NOTE_SELECT} WHERE n.trip_id = $1 ORDER BY n.pinned DESC, n.id`, [tripId]) as TripNote[];
+    return rows.map(normalizeNote);
+}
+
+async function getNote(tripId: number, id: number): Promise<TripNote | null> {
+    const rows = await sql(`${NOTE_SELECT} WHERE n.id = $1 AND n.trip_id = $2`, [id, tripId]) as TripNote[];
+    return rows[0] ? normalizeNote(rows[0]) : null;
+}
+
+export async function countNotes(tripId: number): Promise<number> {
+    const rows = await sql`SELECT COUNT(*)::INTEGER AS n FROM trip_notes WHERE trip_id = ${tripId}`;
+    return (rows[0] as { n: number }).n;
+}
+
+/** Jede Änderung an Notizen zählt als Änderung der Reise: so sehen Mitplaner sie beim Abgleich */
+const bumpTrip = (tripId: number, userId: number) => sql`
+    UPDATE trips SET version = version + 1, updated_by = ${userId}, updated_at = NOW()::TEXT WHERE id = ${tripId}
+`;
+
+export async function createNote(tripId: number, n: Required<NoteInput>, userId: number): Promise<TripNote> {
+    const [rows] = await sql.transaction([
+        sql`
+            INSERT INTO trip_notes (trip_id, title, body, items, pinned, created_by, updated_by)
+            VALUES (${tripId}, ${n.title}, ${n.body}, ${JSON.stringify(n.items)}::JSONB, ${n.pinned}, ${userId}, ${userId})
+            RETURNING id
+        `,
+        bumpTrip(tripId, userId),
+    ]);
+    return (await getNote(tripId, (rows as { id: number }[])[0].id))!;
+}
+
+/** Ändert nur die übergebenen Felder. null = die Notiz gibt es (in dieser Reise) nicht (mehr). */
+export async function updateNote(tripId: number, id: number, d: NoteInput, userId: number): Promise<TripNote | null> {
+    const [rows] = await sql.transaction([
+        sql`
+            UPDATE trip_notes
+            SET title  = COALESCE(${d.title ?? null}, title),
+                body   = COALESCE(${d.body ?? null}, body),
+                items  = COALESCE(${d.items ? JSON.stringify(d.items) : null}::JSONB, items),
+                pinned = COALESCE(${d.pinned ?? null}::BOOLEAN, pinned),
+                updated_by = ${userId}, updated_at = NOW()::TEXT
+            WHERE id = ${id} AND trip_id = ${tripId}
+            RETURNING id
+        `,
+        sql`
+            UPDATE trips SET version = version + 1, updated_by = ${userId}, updated_at = NOW()::TEXT
+            WHERE id = ${tripId} AND EXISTS (SELECT 1 FROM trip_notes WHERE id = ${id} AND trip_id = ${tripId})
+        `,
+    ]);
+    return (rows as unknown[]).length ? getNote(tripId, id) : null;
+}
+
+/**
+ * Einen Punkt abhaken (oder wieder freigeben), ohne die übrigen anzufassen: hakt jemand anders
+ * gleichzeitig etwas anderes ab, bleibt beides. null = Notiz oder Punkt gibt es nicht mehr.
+ */
+export async function setNoteItemDone(tripId: number, id: number, itemId: string, done: boolean, userId: number): Promise<TripNote | null> {
+    const has = JSON.stringify([{ id: itemId }]);
+    const [rows] = await sql.transaction([
+        sql`
+            UPDATE trip_notes
+            SET items = (
+                    SELECT jsonb_agg(CASE WHEN e->>'id' = ${itemId} THEN jsonb_set(e, '{done}', to_jsonb(${done}::BOOLEAN)) ELSE e END ORDER BY ord)
+                    FROM jsonb_array_elements(items) WITH ORDINALITY AS t(e, ord)
+                ),
+                updated_by = ${userId}, updated_at = NOW()::TEXT
+            WHERE id = ${id} AND trip_id = ${tripId} AND items @> ${has}::JSONB
+            RETURNING id
+        `,
+        sql`
+            UPDATE trips SET version = version + 1, updated_by = ${userId}, updated_at = NOW()::TEXT
+            WHERE id = ${tripId} AND EXISTS (SELECT 1 FROM trip_notes WHERE id = ${id} AND trip_id = ${tripId} AND items @> ${has}::JSONB)
+        `,
+    ]);
+    return (rows as unknown[]).length ? getNote(tripId, id) : null;
+}
+
+/** false = die Notiz gab es (in dieser Reise) nicht */
+export async function deleteNote(tripId: number, id: number, userId: number): Promise<boolean> {
+    const [, rows] = await sql.transaction([
+        sql`
+            UPDATE trips SET version = version + 1, updated_by = ${userId}, updated_at = NOW()::TEXT
+            WHERE id = ${tripId} AND EXISTS (SELECT 1 FROM trip_notes WHERE id = ${id} AND trip_id = ${tripId})
+        `,
+        sql`DELETE FROM trip_notes WHERE id = ${id} AND trip_id = ${tripId} RETURNING id`,
+    ]);
+    return (rows as unknown[]).length > 0;
 }

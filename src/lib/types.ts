@@ -200,3 +200,26 @@ export interface Charger {
     /** false = laut Datenbank außer Betrieb */
     operational: boolean | null;
 }
+
+/** Punkt zum Abhaken in einer Notiz (Packliste, To-do) */
+export interface NoteItem {
+    /** feste Kennung, damit Abhaken auch klappt, wenn jemand anders gerade Punkte ergänzt */
+    id: string;
+    text: string;
+    done: boolean;
+}
+
+/** Allgemeine Notiz einer Reise (Packliste, ZTL-Regeln, Notfallnummern …), nicht an einen Ort gebunden */
+export interface TripNote {
+    id: number;
+    trip_id: number;
+    title: string;
+    body: string;
+    items: NoteItem[];
+    /** angepinnt: steht oben und erscheint auch in der Tagesübersicht */
+    pinned: boolean;
+    created_by: number | null;
+    updated_by: number | null;
+    updated_by_name: string | null;
+    updated_at: string;
+}

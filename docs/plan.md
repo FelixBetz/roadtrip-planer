@@ -35,6 +35,7 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
 | Karte groß mit Ortsliste (eigener Branch)       | erledigt |
 | Sicherheit: Anmeldebremse, Konto, Admin, Einladungslink | entwickelt, Test durch Felix offen, nicht gepusht |
 | Buchungen (Events, Tickets)                     | Stufe 1 und 2 erledigt, Stufe 3 (Tickets) gebaut, wartet auf Blob-Store, siehe [buchungen.md](buchungen.md) |
+| Notizen pro Reise (Seite „Notizen“, Abhaken, Anpinnen) | entwickelt, braucht `setup-db` (nur mit Felix' OK) |
 | Unterkünfte auf der Buchungsseite (Branch `feat/lodging-bookings`) | entwickelt, Test durch Felix offen; Bestätigungen brauchen `setup-db` (nur mit Felix' OK) |
 
 ## Entscheidungen
@@ -61,6 +62,8 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
   gelöscht, mit mehreren bekommt sie der, der am längsten dabei ist (wählbar). (Vorschlag, 2026-12-29)
 - Login-Tokens gehasht speichern; alle melden sich einmal neu an. (Felix, 2026-12-29)
 - Mitplaner auch per Einladungslink. (Felix, 2026-12-29)
+- Allgemeine Notizen pro Reise auf einer eigenen Seite: mehrere kurze Notizen mit Abhaken und Anpinnen, angepinnte
+  auch in der Tagesübersicht; Notizen zu einem Ort bleiben beim Ort. (Felix, 2026-12-30)
 
 ## Offene Punkte
 

@@ -3,12 +3,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tripNavItems, keyboardLikelyOpen, opensKeyboard } from './tripNav.js';
 
-test('the bar links planning, days, bookings and costs of the trip and marks the current page', () => {
+test('the bar links planning, days, bookings, notes and costs of the trip and marks the current page', () => {
     const items = tripNavItems(5, '/trip/5/costs', false);
     assert.deepEqual(items.map((i) => [i.label, i.href, i.active]), [
         ['Planung', '/trip/5', false],
         ['Tage', '/trip/5/summary', false],
         ['Buchungen', '/trip/5/bookings', false],
+        ['Notizen', '/trip/5/notes', false],
         ['Kosten', '/trip/5/costs', true],
     ]);
     assert.equal(tripNavItems(5, '/trip/5', false)[0].active, true);
@@ -16,7 +17,7 @@ test('the bar links planning, days, bookings and costs of the trip and marks the
 
 test('while the trip is running, "Heute" comes first', () => {
     const items = tripNavItems(5, '/trip/5/today', true);
-    assert.deepEqual(items.map((i) => i.label), ['Heute', 'Planung', 'Tage', 'Buchungen', 'Kosten']);
+    assert.deepEqual(items.map((i) => i.label), ['Heute', 'Planung', 'Tage', 'Buchungen', 'Notizen', 'Kosten']);
     assert.equal(items[0].href, '/trip/5/today');
     assert.equal(items[0].active, true);
 });

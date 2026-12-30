@@ -1,0 +1,111 @@
+/**
+ * Allgemeine Notizen einer Reise: Prüfen der Eingaben (Server), Reihenfolge und Anzeige (Seite „Notizen“
+ * und Tagesübersicht). Eine Notiz hat Titel, Text und optional Punkte zum Abhaken; angepinnte stehen oben.
+ */
+import type { NoteItem, TripNote } from './types.js';
+
+export const MAX_NOTES = 200;
+export const MAX_TITLE = 200;
+export const MAX_BODY = 20_000;
+export const MAX_ITEMS = 300;
+export const MAX_ITEM_TEXT = 300;
+
+export interface NoteInput {
+    title?: string;
+    body?: string;
+    items?: NoteItem[];
+    pinned?: boolean;
+}
+
+const ITEM_ID = /^[A-Za-z0-9_-]{1,40}$/;
+
+/** neue Kennung für einen Punkt (zufällig, kurz) */
+export function newItemId(): string {
+    return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+}
+
+/** Punkte prüfen: leere fallen weg, fehlende oder doppelte Kennungen bekommen eine neue */
+export function parseItems(v: unknown): NoteItem[] {
+    if (!Array.isArray(v)) return [];
+    const seen = new Set<string>();
+    const out: NoteItem[] = [];
+    for (const raw of v.slice(0, MAX_ITEMS)) {
+        if (!raw || typeof raw !== 'object') continue;
+        const r = raw as Record<string, unknown>;
+        const text = typeof r.text === 'string' ? r.text.trim().slice(0, MAX_ITEM_TEXT) : '';
+        if (!text) continue;
+        let id = typeof r.id === 'string' && ITEM_ID.test(r.id) ? r.id : newItemId();
+        while (seen.has(id)) id = newItemId();
+        seen.add(id);
+        out.push({ id, text, done: r.done === true });
+    }
+    return out;
+}
+
+/** Eingaben einer Notiz; partial = nur die übergebenen Felder (Ändern) */
+export function parseNote(body: Record<string, unknown>, partial: boolean): NoteInput | { error: string } {
+    const has = (k: string) => k in body && body[k] !== undefined;
+    const out: NoteInput = {};
+    if (has('title') || !partial) {
+        const t = typeof body.title === 'string' ? body.title.trim().slice(0, MAX_TITLE) : '';
+        if (!t) return { error: 'Bitte einen Titel eingeben.' };
+        out.title = t;
+    }
+    if (has('body')) out.body = typeof body.body === 'string' ? body.body.slice(0, MAX_BODY) : '';
+    if (has('items')) out.items = parseItems(body.items);
+    if (has('pinned')) out.pinned = body.pinned === true;
+    return out;
+}
+
+/** Angepinnte zuerst, sonst in der Reihenfolge des Anlegens */
+export function sortNotes(notes: TripNote[]): TripNote[] {
+    return [...notes].sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.id - b.id);
+}
+
+/** „3 von 10 erledigt“, ohne Punkte leer */
+export function itemsProgress(items: NoteItem[]): string {
+    if (!items.length) return '';
+    const done = items.filter((i) => i.done).length;
+    return done === items.length ? `alle ${items.length} erledigt` : `${done} von ${items.length} erledigt`;
+}
+
+/** Erste Zeile des Texts als Vorschau in der Liste */
+export function preview(body: string, max = 90): string {
+    const line = body.split('\n').map((l) => l.trim()).find(Boolean) ?? '';
+    return line.length > max ? line.slice(0, max - 1).trimEnd() + '…' : line;
+}
+
+/** Einen Punkt abhaken oder wieder freigeben (andere bleiben, wie sie sind) */
+export const setItemDone = (items: NoteItem[], id: string, done: boolean): NoteItem[] =>
+    items.map((i) => (i.id === id ? { ...i, done } : i));
+
+/** Alle Haken entfernen, z.B. um die Packliste für die Rückfahrt neu abzuhaken */
+export const resetItems = (items: NoteItem[]): NoteItem[] => items.map((i) => (i.done ? { ...i, done: false } : i));
+
+/** Nach dem Löschen wieder anlegen (Rückgängig) */
+export const restoreNoteBody = (n: TripNote) => ({ title: n.title, body: n.body, items: n.items, pinned: n.pinned });
+
+export interface TextPart {
+    text: string;
+    /** Link (https://…) oder Telefonnummer (tel:…) zum Antippen */
+    href?: string;
+}
+
+const LINKABLE = /(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]])|(\+?\d[\d /-]{4,}\d)/g;
+
+/** Text mit antippbaren Links und Telefonnummern (für Notfallnummern, Adressen von Webseiten) */
+export function linkParts(text: string): TextPart[] {
+    const out: TextPart[] = [];
+    let last = 0;
+    for (const m of text.matchAll(LINKABLE)) {
+        const at = m.index ?? 0;
+        const digits = m[2]?.replace(/[^\d+]/g, '') ?? '';
+        // Telefonnummer nur mit genug Ziffern (keine Uhrzeiten, Daten oder Preise)
+        if (m[2] && (digits.replace('+', '').length < 6 || /^\d{1,2}[./-]\d{1,2}[./-]\d{2,4}$/.test(m[2]))) continue;
+        if (at > last) out.push({ text: text.slice(last, at) });
+        out.push({ text: m[0], href: m[1] ? m[1] : `tel:${digits}` });
+        last = at + m[0].length;
+    }
+    if (last < text.length) out.push({ text: text.slice(last) });
+    return out;
+}

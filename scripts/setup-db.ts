@@ -282,4 +282,20 @@ await sql`CREATE INDEX IF NOT EXISTS trip_notes_trip ON trip_notes (trip_id)`;
     if (!hadKind.length) await sql`UPDATE trip_notes SET kind = 'checklist' WHERE jsonb_array_length(items) > 0`;
 }
 
+// Push-Benachrichtigungen, seit 2026-12-30: ein Abo je Gerät (endpoint des Push-Dienstes) mit den Schaltern
+// für den Tagesüberblick morgens und die offenen Punkte abends.
+await sql`
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+        id              SERIAL  PRIMARY KEY,
+        user_id         INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        endpoint        TEXT    NOT NULL UNIQUE,
+        p256dh          TEXT    NOT NULL,
+        auth            TEXT    NOT NULL,
+        morning_summary BOOLEAN NOT NULL DEFAULT TRUE,
+        evening_open    BOOLEAN NOT NULL DEFAULT TRUE,
+        created_at      TEXT    NOT NULL DEFAULT (NOW()::TEXT)
+    )
+`;
+await sql`CREATE INDEX IF NOT EXISTS push_subscriptions_user ON push_subscriptions (user_id)`;
+
 console.log('Database schema created successfully.');

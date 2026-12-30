@@ -36,6 +36,7 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
 | Sicherheit: Anmeldebremse, Konto, Admin, Einladungslink | entwickelt, Test durch Felix offen, nicht gepusht |
 | Buchungen (Events, Tickets)                     | Stufe 1 und 2 erledigt, Stufe 3 (Tickets) gebaut, wartet auf Blob-Store, siehe [buchungen.md](buchungen.md) |
 | Notizen pro Reise (Seite „Notizen“, Abhaken, Anpinnen) | entwickelt, braucht `setup-db` (nur mit Felix' OK) |
+| Push-Benachrichtigungen (morgens Tagesüberblick, abends offene Punkte) | entwickelt, Test durch Felix offen; braucht VAPID-Variablen in Vercel |
 | Unterkünfte auf der Buchungsseite (Branch `feat/lodging-bookings`) | entwickelt, Test durch Felix offen; Bestätigungen brauchen `setup-db` (nur mit Felix' OK) |
 
 ## Entscheidungen

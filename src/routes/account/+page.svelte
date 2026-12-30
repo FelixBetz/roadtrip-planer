@@ -2,6 +2,7 @@
   import type { ActionData, PageData } from "./$types.js";
   import { readOutbox, writeOutbox, forgetUser } from "$lib/outbox.js";
   import { confirmClick } from "$lib/confirm.svelte.js";
+  import PushSettings from "$lib/components/PushSettings.svelte";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -65,6 +66,10 @@
       <p class="hint">Danach sind alle anderen Geräte abgemeldet; dieses bleibt angemeldet.</p>
     </form>
   </section>
+
+  {#if data.pushKey && !data.mustChange}
+    <PushSettings publicKey={data.pushKey} />
+  {/if}
 
   {#if data.admin && !data.mustChange}
     <section class="card">

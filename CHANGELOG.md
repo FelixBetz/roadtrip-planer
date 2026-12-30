@@ -10,6 +10,14 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 
 ### Hinzugefügt
 
+- 2026-12-30: Push-Benachrichtigungen: auf der Konto-Seite „Benachrichtigungen auf diesem Gerät“ einschalten,
+  ausschalten und eine Testnachricht senden; einzeln wählbar „Morgens: Tagesüberblick“ (Strecke, Fahrzeit,
+  Unterkunft mit Check-in, Buchungen des Tages) und „Abends: Was für morgen noch offen ist“ (Unterkunft fehlt,
+  ZTL-Kennzeichen nicht gemeldet, Buchung offen, verschoben oder ohne Ticket; ist nichts offen, kommt nichts).
+  Gesendet von zwei täglichen Cron-Läufen (`/api/cron/morning` 06:00 UTC, `/api/cron/evening` 17:00 UTC).
+  Abgelaufene Abos werden beim Senden gelöscht. Braucht `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`
+  und `npm run setup-db` (Tabelle `push_subscriptions`); ohne bleibt die Einstellung ausgeblendet. Am iPhone nur
+  in der App vom Home-Bildschirm.
 - 2026-12-30: Link-Notiz: eine Notiz ist genau ein Link mit eigenem Titel (Felder „Titel“ und „Adresse“, der
   Seitentitel wird nur vorgeschlagen, solange der Titel leer ist); geöffnet zeigt sie einen Knopf „Link öffnen“.
   Ältere Link-Notizen mit mehreren Links bleiben eine Liste.

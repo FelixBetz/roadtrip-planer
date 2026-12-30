@@ -6,6 +6,7 @@ import { LOGIN_USER, deletionPlan, hashToken, isAdmin, lockedUntil, type TripFat
 import {
     addAttempt, clearAttempts, endSessions, getAttempts, getPasswordHash, ownedTrips, setPassword, transferAndDeleteUser, tripsWithExpenses,
 } from '$lib/server/accounts.js';
+import { pushPublicKey, pushReady } from '$lib/server/push.js';
 import type { Actions, PageServerLoad } from './$types.js';
 
 /** Ausgaben in Reisen, die bleiben, würden mit dem Konto verschwinden: dann nicht löschen. */
@@ -26,6 +27,8 @@ export const load: PageServerLoad = async ({ locals }) => {
         plan,
         memberOf: all.filter((t) => t.user_id !== user.id).map((t) => ({ id: t.id, name: t.name, owner: t.owner_name })),
         blocking: await blockingTrips(user.id, plan),
+        // Benachrichtigungen nur, wenn VAPID-Schlüssel gesetzt sind und die Tabelle da ist (setup-db)
+        pushKey: (await pushReady()) ? pushPublicKey() : null,
     };
 };
 

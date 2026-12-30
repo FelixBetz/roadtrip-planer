@@ -119,10 +119,19 @@ Blob-Store mit Zugriff **privat** anlegen und mit dem Projekt verbinden; Vercel 
 ohne Tickets. `CRON_SECRET` schützt den täglichen Aufräumlauf (`vercel.json`), der Dateien ohne
 Buchung nach 24 Stunden löscht. Hintergrund in [docs/buchungen.md](docs/buchungen.md).
 
+### Push-Benachrichtigungen
+
+Optional: Nachrichten aufs Handy während der Reise, morgens der Tagesüberblick, abends was für morgen noch
+offen ist. Dazu ein Schlüsselpaar mit `npx web-push generate-vapid-keys` erzeugen und `VAPID_PUBLIC_KEY`,
+`VAPID_PRIVATE_KEY` sowie `VAPID_SUBJECT` (`mailto:` mit einer eigenen Adresse) setzen, dazu `CRON_SECRET`.
+Ohne die Schlüssel fehlt die Einstellung auf der Konto-Seite. Gesendet wird von den Cron-Läufen
+`/api/cron/morning` und `/api/cron/evening` (`vercel.json`; im Hobby-Tarif einmal täglich, irgendwann in der
+angegebenen Stunde UTC).
+
 ## Deployment (Vercel)
 
 Wie beim Routenplaner: Repo in Vercel importieren und die Umgebungsvariablen `DATABASE_URL` und
-`ORS_API_KEY` setzen (optional `OCM_API_KEY`, für Tickets `BLOB_READ_WRITE_TOKEN` und `CRON_SECRET`). `@sveltejs/adapter-vercel` ist bereits konfiguriert.
+`ORS_API_KEY` setzen (optional `OCM_API_KEY`, für Tickets `BLOB_READ_WRITE_TOKEN` und `CRON_SECRET`, für Benachrichtigungen `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` und `CRON_SECRET`). `@sveltejs/adapter-vercel` ist bereits konfiguriert.
 
 ## Projektstruktur
 
@@ -145,8 +154,10 @@ src/lib/
   printOptions.ts           Auswahl beim Drucken (Teile, Tage, was je Tag), gemerkt auf dem Gerät
   printNow.ts               Mit Auswahl drucken, auch nach Wechsel auf die andere Seite
   gaps.ts                   „Was fehlt noch?“: Lücken der Planung
+  push.ts                   Text der Benachrichtigungen (morgens Tagesüberblick, abends offene Punkte)
+  server/push.ts            Push-Abos, Senden (web-push), tägliche Läufe
 src/app.css                 Gemeinsame Gestaltung: Farben, Abstände, Radien, hell und dunkel
-src/service-worker.ts       Service Worker: App-Dateien, Seiten ohne Netz, Kartenkacheln
+src/service-worker.ts       Service Worker: App-Dateien, Seiten ohne Netz, Kartenkacheln, Benachrichtigungen
 src/routes/
   trip/[id]/                Planung (Karte + Stopp-Liste)
   trip/[id]/summary/        Tagesübersicht
@@ -154,4 +165,6 @@ src/routes/
                             members (Teilen)
 static/manifest.webmanifest App-Manifest; die Icons in static/icons/ erzeugt scripts/make-icons.ps1
   api/geocode/...           Ortssuche + Reverse-Geocoding
+  api/push/                 Benachrichtigungen auf diesem Gerät (ein-/ausschalten, Schalter, Test)
+  api/cron/                 tägliche Läufe (tickets, morning, evening), geschützt mit CRON_SECRET
 ```

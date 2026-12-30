@@ -176,3 +176,38 @@ async function refreshStored(): Promise<void> {
     }
 }
 
+
+// -- Benachrichtigungen (Web Push, gesendet von $lib/server/push.ts) ----------------
+
+sw.addEventListener('push', (event) => {
+    let msg: { title?: string; body?: string; url?: string; tag?: string } = {};
+    try {
+        msg = event.data?.json() ?? {};
+    } catch {
+        msg = { body: event.data?.text() };
+    }
+    event.waitUntil(sw.registration.showNotification(msg.title || 'Roadtrip-Planer', {
+        body: msg.body ?? '',
+        tag: msg.tag,
+        icon: '/icons/icon-192.png',
+        badge: '/icons/icon-192.png',
+        data: { url: msg.url || '/' },
+    }));
+});
+
+// Tippen auf die Nachricht: offenes Fenster der App dorthin holen, sonst eins öffnen
+sw.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+    const target = new URL((event.notification.data as { url?: string } | null)?.url || '/', sw.location.origin);
+    if (target.origin !== sw.location.origin) return;
+    event.waitUntil((async () => {
+        const open = await sw.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        const win = open.find((c) => new URL(c.url).origin === sw.location.origin) as WindowClient | undefined;
+        if (win) {
+            await win.focus();
+            if (new URL(win.url).pathname !== target.pathname) await win.navigate(target.href).catch(() => undefined);
+            return;
+        }
+        await sw.clients.openWindow(target.href);
+    })());
+});

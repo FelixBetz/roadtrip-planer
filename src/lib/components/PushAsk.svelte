@@ -46,10 +46,10 @@
       <span>🔔 Benachrichtigungen sind an. Testen oder abschalten unter <a href="/account">Konto</a>.</span>
       <button type="button" onclick={() => (show = false)}>OK</button>
     {:else}
-      <span>🔔 Tagesplan und Erinnerungen aufs Handy?</span>
+      <span>🔔 Nichts verpassen: Tagesplan und Erinnerungen aufs Handy.</span>
       <span class="buttons">
         <button type="button" class="primary" onclick={enable} disabled={busy}>Einschalten</button>
-        <button type="button" onclick={later} disabled={busy}>Später</button>
+        <button type="button" class="close" onclick={later} disabled={busy} aria-label="Später" title="Später">×</button>
       </span>
       {#if error}<span class="err">{error}</span>{/if}
     {/if}
@@ -82,6 +82,7 @@
     color: inherit;
     cursor: pointer;
   }
+  button.close { padding: 0; width: 44px; font-size: 1.3rem; line-height: 1; }
   button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
   a { color: var(--link); }
   .err { color: var(--danger); width: 100%; }

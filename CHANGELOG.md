@@ -10,7 +10,8 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 
 ### Hinzugefügt
 
-- 2026-12-30: Frage nach Benachrichtigungen kürzer: „Tagesplan und Erinnerungen aufs Handy?“ (Felix, 2026-12-30).
+- 2026-12-30: Frage nach Benachrichtigungen kürzer: „Nichts verpassen: Tagesplan und Erinnerungen aufs Handy.“ mit
+  „Einschalten“ und „×“ (= Später) (Felix, 2026-12-30).
 - 2026-12-30: „Als App installieren“: Leiste oben (angemeldet, nicht auf der Konto-Seite), solange die App nicht
   installiert läuft. In Chrome, Edge und Android mit „Installieren“ (Dialog des Browsers), in Safari auf iPhone und
   iPad mit kurzer Anleitung („Teilen“ → „Zum Home-Bildschirm“); „Später“ fragt frühestens nach 5 Tagen wieder.

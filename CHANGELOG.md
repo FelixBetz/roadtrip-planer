@@ -10,6 +10,10 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 
 ### Hinzugefügt
 
+- 2026-12-30: Die App fragt von sich aus nach Benachrichtigungen: Leiste oben auf jeder Seite (außer Konto) mit
+  „Einschalten“ (fragt dann die Erlaubnis an, beide Arten an) und „Später“ (fragt frühestens nach 5 Tagen
+  wieder). Nur wenn Push eingerichtet ist, das Gerät es kann, noch kein Abo hat und nicht blockiert ist; am
+  iPhone nur in der App vom Home-Bildschirm.
 - 2026-12-30: Push-Benachrichtigungen: auf der Konto-Seite „Benachrichtigungen auf diesem Gerät“ einschalten,
   ausschalten und eine Testnachricht senden; einzeln wählbar „Morgens: Tagesüberblick“ (Strecke, Fahrzeit,
   Unterkunft mit Check-in, Buchungen des Tages) und „Abends: Was für morgen noch offen ist“ (Unterkunft fehlt,

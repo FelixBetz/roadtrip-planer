@@ -7,11 +7,15 @@
 	import UndoToast from '$lib/components/UndoToast.svelte';
 	import { onMount } from 'svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+	import PushAsk from '$lib/components/PushAsk.svelte';
 	import { page, updated } from '$app/state';
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { net, isReadonly, checkCached, watchNetwork } from '$lib/offline.svelte.js';
 
-	let { children } = $props();
+	let { children, data } = $props();
+
+	// Nicht auf der Konto-Seite fragen: dort gibt es die Einstellung selbst
+	const askPush = $derived(data.pushKey && !page.url.pathname.startsWith('/account') ? data.pushKey : null);
 
 	onMount(watchNetwork);
 
@@ -57,6 +61,8 @@
 		<span>✨ Neue Version verfügbar.</span>
 		<button type="button" onclick={() => location.reload()}>Neu laden</button>
 	</div>
+{:else if askPush}
+	<PushAsk publicKey={askPush} />
 {/if}
 
 {@render children()}

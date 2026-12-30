@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { berlinDate, morningMessage, eveningMessage, parseSubscription, vapidKeyBytes, isExpired, testMessage } from './push.js';
+import { berlinDate, morningMessage, eveningMessage, parseSubscription, vapidKeyBytes, isExpired, testMessage, shouldAsk, parseLaterAt, ASK_AGAIN_DAYS } from './push.js';
 import { testTrip } from './testTrip.js';
 import type { Booking } from './types.js';
 
@@ -119,4 +119,24 @@ test('404 and 410 mean the subscription is gone', () => {
     assert.equal(isExpired(410), true);
     assert.equal(isExpired(500), false);
     assert.equal(isExpired(undefined), false);
+});
+
+test('the app asks only where push works, nothing is set up yet and not too soon after „Später“', () => {
+    const now = new Date('2027-01-02T08:00:00Z').getTime();
+    const ok = { supported: true, ios: false, standalone: false, permission: 'default' as const, subscribed: false, laterAt: null, now };
+    assert.equal(shouldAsk(ok), true);
+    assert.equal(shouldAsk({ ...ok, supported: false }), false);
+    assert.equal(shouldAsk({ ...ok, subscribed: true }), false);
+    assert.equal(shouldAsk({ ...ok, permission: 'denied' }), false);
+    // erlaubt, aber kein Abo (z.B. nach dem Ausschalten in einem anderen Konto): wieder fragen
+    assert.equal(shouldAsk({ ...ok, permission: 'granted' }), true);
+    // am iPhone nur in der installierten App
+    assert.equal(shouldAsk({ ...ok, ios: true }), false);
+    assert.equal(shouldAsk({ ...ok, ios: true, standalone: true }), true);
+    // „Später“: frühestens nach ASK_AGAIN_DAYS wieder
+    assert.equal(shouldAsk({ ...ok, laterAt: now - (ASK_AGAIN_DAYS * 24 - 1) * 3600_000 }), false);
+    assert.equal(shouldAsk({ ...ok, laterAt: now - ASK_AGAIN_DAYS * 24 * 3600_000 }), true);
+    assert.equal(parseLaterAt('kaputt'), null);
+    assert.equal(parseLaterAt(String(now)), now);
+    assert.equal(parseLaterAt(null), null);
 });

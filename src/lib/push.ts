@@ -140,3 +140,35 @@ export function vapidKeyBytes(base64url: string): Uint8Array<ArrayBuffer> {
 
 /** Antwort des Push-Dienstes: das Abo gibt es nicht mehr */
 export const isExpired = (status: number | undefined) => status === 404 || status === 410;
+
+// -- Von sich aus fragen ------------------------------------------------
+
+/** Nach „Später“ frühestens nach so vielen Tagen wieder fragen */
+export const ASK_AGAIN_DAYS = 5;
+/** localStorage: Zeitpunkt (ms) des letzten „Später“ */
+export const LATER_KEY = 'push-ask-later';
+
+export interface AskState {
+    /** Service Worker, PushManager und Notification gibt es */
+    supported: boolean;
+    ios: boolean;
+    /** als App vom Home-Bildschirm geöffnet */
+    standalone: boolean;
+    permission: NotificationPermission;
+    /** dieses Gerät hat schon ein Abo für den angemeldeten Nutzer */
+    subscribed: boolean;
+    laterAt: number | null;
+    now: number;
+}
+
+/** Soll die App diesem Gerät Benachrichtigungen anbieten? */
+export function shouldAsk(s: AskState): boolean {
+    if (!s.supported || s.subscribed || s.permission === 'denied') return false;
+    if (s.ios && !s.standalone) return false;
+    return s.laterAt === null || s.now - s.laterAt >= ASK_AGAIN_DAYS * 24 * 3600_000;
+}
+
+export function parseLaterAt(v: string | null): number | null {
+    const n = Number(v);
+    return v && Number.isFinite(n) && n > 0 ? n : null;
+}

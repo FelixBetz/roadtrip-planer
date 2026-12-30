@@ -1,7 +1,7 @@
 <script lang="ts">
-  // Benachrichtigungen auf diesem Gerät (Konto-Seite): Abo beim Push-Dienst des Browsers, gespeichert über /api/push.
-  // Die Schalter gelten für dieses Gerät; jedes Gerät meldet man einzeln an.
-  import { vapidKeyBytes } from "$lib/push.js";
+  // Benachrichtigungen auf diesem Gerät (Konto-Seite). Die Schalter gelten für dieses Gerät;
+  // jedes Gerät meldet man einzeln an. Logik in $lib/pushClient.ts.
+  import { currentStatus, deviceInfo, disablePush, enablePush, pushApi, type PushStatus } from "$lib/pushClient.js";
 
   let { publicKey }: { publicKey: string } = $props();
 
@@ -17,77 +17,60 @@
   let error = $state<string | null>(null);
   let info = $state<string | null>(null);
 
-  async function call(body: Record<string, unknown>) {
+  /** Eine Aktion mit Sperre und Fehlermeldung */
+  async function run<T>(f: () => Promise<T>): Promise<T | undefined> {
     error = null;
     busy = true;
     try {
-      const res = await fetch("/api/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      if (!res.ok) throw new Error((await res.json().catch(() => null))?.message ?? res.statusText);
-      return await res.json();
+      return await f();
     } catch (e) {
-      error = navigator.onLine ? (e as Error).message : "Ohne Netz geht das nicht.";
+      error = (e as Error).message;
       return undefined;
     } finally {
       busy = false;
     }
   }
 
-  function apply(r: { subscribed: boolean; morning_summary?: boolean; evening_open?: boolean }) {
+  function apply(r: PushStatus) {
     on = r.subscribed;
     if (r.subscribed) { morning = !!r.morning_summary; evening = !!r.evening_open; }
   }
 
   $effect(() => {
-    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
-    const standalone = matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
-    iosBrowser = ios && !standalone;
-    supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+    const d = deviceInfo();
+    iosBrowser = d.ios && !d.standalone;
+    supported = d.supported;
+    permission = d.permission;
     if (!supported) { loaded = true; return; }
-    permission = Notification.permission;
-    navigator.serviceWorker.ready
-      .then((reg) => reg.pushManager.getSubscription())
-      .then(async (s) => {
-        sub = s;
-        if (s) { const r = await call({ action: "status", endpoint: s.endpoint }); if (r) apply(r); }
-      })
-      .finally(() => (loaded = true));
+    run(currentStatus).then((r) => { if (r) { sub = r.sub; apply(r.status); } }).finally(() => (loaded = true));
   });
 
   async function enable() {
-    error = null;
     info = null;
-    permission = await Notification.requestPermission();
-    if (permission !== "granted") return;
-    try {
-      const reg = await navigator.serviceWorker.ready;
-      sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vapidKeyBytes(publicKey) }));
-    } catch (e) {
-      error = `Anmelden beim Push-Dienst ging nicht: ${(e as Error).message}`;
-      return;
-    }
-    const r = await call({ action: "subscribe", subscription: sub.toJSON(), morning_summary: morning, evening_open: evening });
-    if (r) apply(r);
+    const r = await run(() => enablePush(publicKey, { morning_summary: morning, evening_open: evening }));
+    permission = Notification.permission;
+    if (r) { sub = r.sub; apply(r.status); }
   }
 
   async function disable() {
     if (!sub) return;
-    const r = await call({ action: "unsubscribe", endpoint: sub.endpoint });
-    if (!r) return;
-    apply(r);
-    await sub.unsubscribe().catch(() => undefined);
-    sub = null;
+    const s = sub;
+    const r = await run(() => disablePush(s));
+    if (r) { apply(r); sub = null; }
   }
 
   async function savePrefs() {
     if (!sub) return;
-    const r = await call({ action: "prefs", endpoint: sub.endpoint, morning_summary: morning, evening_open: evening });
+    const endpoint = sub.endpoint;
+    const r = await run(() => pushApi({ action: "prefs", endpoint, morning_summary: morning, evening_open: evening }));
     if (r) apply(r);
   }
 
   async function test() {
     if (!sub) return;
     info = null;
-    if (await call({ action: "test", endpoint: sub.endpoint })) info = "Gesendet. Die Nachricht sollte gleich erscheinen.";
+    const endpoint = sub.endpoint;
+    if (await run(() => pushApi({ action: "test", endpoint }))) info = "Gesendet. Die Nachricht sollte gleich erscheinen.";
   }
 </script>
 

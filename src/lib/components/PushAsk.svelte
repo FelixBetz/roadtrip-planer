@@ -43,10 +43,10 @@
 {#if show}
   <div class="push-ask" role="status">
     {#if done}
-      <span>🔔 Eingeschaltet. Ändern und testen unter <a href="/account">Konto</a>.</span>
+      <span>🔔 Benachrichtigungen sind an. Testen oder abschalten unter <a href="/account">Konto</a>.</span>
       <button type="button" onclick={() => (show = false)}>OK</button>
     {:else}
-      <span>🔔 Während der Reise morgens den Tagesüberblick und abends die offenen Punkte für morgen aufs Gerät bekommen?</span>
+      <span>🔔 Tagesplan und Erinnerungen aufs Handy?</span>
       <span class="buttons">
         <button type="button" class="primary" onclick={enable} disabled={busy}>Einschalten</button>
         <button type="button" onclick={later} disabled={busy}>Später</button>

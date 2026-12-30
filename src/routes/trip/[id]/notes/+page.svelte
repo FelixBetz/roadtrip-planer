@@ -15,8 +15,9 @@
   import { changedFields } from "$lib/draft.js";
   import { reveal, highlight } from "$lib/reveal.js";
   import { offerUndo } from "$lib/undoToast.svelte.js";
+  import { looksLikeUrl } from "$lib/linkTitle.js";
   import {
-    sortNotes, newItemId, resetItems, restoreNoteBody, noteSummary, hasEntries, hasValue,
+    sortNotes, newItemId, resetItems, linkHref, shortUrl, restoreNoteBody, noteSummary, hasEntries, hasValue,
     NOTE_KINDS, NOTE_KIND_LABEL, NOTE_KIND_ICON, NOTE_KIND_HINT, MAX_ITEMS,
   } from "$lib/notes.js";
 
@@ -113,10 +114,27 @@
     if (!draft || draft.items.length >= MAX_ITEMS) return;
     const value = hasValue(draft.kind) ? newValue.trim() : "";
     // ohne Namen ist die Adresse bzw. Nummer der Name
-    const text = newItem.trim() || value;
+    const href = draft.kind === "links" ? linkHref(value) : "";
+    // Link ohne Namen: erst die kurze Domain, dann der Titel der Seite, sobald er da ist
+    const named = newItem.trim();
+    const text = named || (href ? shortUrl(href) : value);
     if (!text) return;
-    draft.items = [...draft.items, value ? { id: newItemId(), text, done: false, value } : { id: newItemId(), text, done: false }];
+    const id = newItemId();
+    draft.items = [...draft.items, value ? { id, text, done: false, value } : { id, text, done: false }];
     newItem = newValue = "";
+    if (href && (!named || looksLikeUrl(named))) fillTitle(id, href, text);
+  }
+  /** Seitentitel holen und als Namen eintragen, solange der Name noch der Platzhalter ist */
+  async function fillTitle(id: string, href: string, placeholder: string) {
+    try {
+      const res = await fetch(`/api/link-title?url=${encodeURIComponent(href)}`);
+      const title = res.ok ? ((await res.json()) as { title: string }).title : "";
+      if (!title || !draft) return;
+      const it = draft.items.find((i) => i.id === id);
+      if (it && it.text === placeholder) editItem(id, { text: title });
+    } catch {
+      // ohne Titel bleibt die kurze Domain
+    }
   }
   /** Enter im Feld „Neuer Eintrag“: im Namensfeld weiter zur Adresse/Nummer, sonst hinzufügen */
   function onNewKey(e: KeyboardEvent, last: boolean) {

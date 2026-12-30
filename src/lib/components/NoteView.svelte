@@ -6,6 +6,7 @@
    */
   import type { TripNote } from "$lib/types.js";
   import { linkParts, setItemDone, itemsProgress, linkHref, shortUrl, telHref } from "$lib/notes.js";
+  import { looksLikeUrl } from "$lib/linkTitle.js";
 
   interface Props {
     tripId: number;
@@ -57,7 +58,8 @@
           {#if href}
             <a class="entry web" {href} target="_blank" rel="noopener" title={href}>
               <span class="e-icon" aria-hidden="true">🔗</span>
-              <span class="e-what"><strong>{it.text}</strong><small>{shortUrl(href)}</small></span>
+              <!-- ohne eigenen Namen: kurze Domain statt der ganzen Adresse -->
+              <span class="e-what"><strong>{looksLikeUrl(it.text) ? shortUrl(href) : it.text}</strong>{#if !looksLikeUrl(it.text)}<small>{shortUrl(href)}</small>{/if}</span>
               <span class="e-go" aria-hidden="true">↗</span>
             </a>
           {:else}

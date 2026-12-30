@@ -10,7 +10,7 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 
 ### Hinzugefügt
 
-- 2026-12-30: Notizen pro Reise (neue Seite „📝 Notizen“ neben „Buchungen“): mehrere Notizen mit Titel und Text,
+- 2026-12-30: Notizen pro Reise (neue Seite „📝 Notizen“, letzter Bereich der Navigation nach „Kosten“): mehrere Notizen mit Titel und Text,
   optional mit Punkten zum Abhaken (Packliste, To-dos), Links und Telefonnummern antippbar. Angepinnte Notizen
   stehen oben und erscheinen in der Tagesübersicht. Bearbeiten im Popup mit „Speichern“ und „Abbrechen“, Abhaken
   geht direkt und überschreibt nichts, was Mitplaner gleichzeitig abhaken; offline lesbar.

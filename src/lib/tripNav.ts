@@ -14,8 +14,8 @@ export function tripNavItems(tripId: number, pathname: string, running: boolean)
         { label: 'Planung', icon: '🗺️', href: base },
         { label: 'Tage', icon: '📅', href: `${base}/summary` },
         { label: 'Buchungen', icon: '🎫', href: `${base}/bookings` },
-        { label: 'Notizen', icon: '📝', href: `${base}/notes` },
         { label: 'Kosten', icon: '💶', href: `${base}/costs` },
+        { label: 'Notizen', icon: '📝', href: `${base}/notes` },
     ];
     const path = pathname.replace(/\/$/, '');
     return items.map((i) => ({ ...i, active: path === i.href }));

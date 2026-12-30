@@ -787,8 +787,8 @@
     </div>
     <a class="summary-link tabbar-dup" href="/trip/{trip.id}/summary">📅 Tagesübersicht</a>
     <a class="summary-link tabbar-dup" href="/trip/{trip.id}/bookings">🎫 Buchungen</a>
-    <a class="summary-link tabbar-dup" href="/trip/{trip.id}/notes">📝 Notizen</a>
     <a class="summary-link tabbar-dup" href="/trip/{trip.id}/costs">💶 Kosten</a>
+    <a class="summary-link tabbar-dup" href="/trip/{trip.id}/notes">📝 Notizen</a>
   </header>
 
   <!-- Handy: Einstellungen in einer Zeile, damit die Karte Platz hat -->

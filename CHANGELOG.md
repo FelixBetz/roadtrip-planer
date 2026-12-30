@@ -108,6 +108,7 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 
 ### Geändert
 
+- 2026-12-30: Startseite: das Logo ist größer (64 px, am Handy 48 px) und steht neben Titel und Begrüßung.
 - 2026-11-01: Mautschätzung robuster und am ADAC kalibriert.
 - 2026-11-02: Ladestationen zeigen standardmäßig nur Schnelllader (ab 50 kW).
 - 2026-12-09: OpenRouteService wird über api.heigit.org abgefragt.

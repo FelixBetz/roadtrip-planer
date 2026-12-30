@@ -63,8 +63,12 @@
 <div class="dashboard">
   <header class="dash-header">
     <div class="dash-header-left">
-      <h1><Logo size={32} />Roadtrip-Planer</h1>
-      <p class="welcome">Hallo, <strong>{data.user.username}</strong></p>
+      <!-- Startseite: das Logo groß neben Titel und Begrüßung -->
+      <span class="brand-logo"><Logo size={64} /></span>
+      <div>
+        <h1>Roadtrip-Planer</h1>
+        <p class="welcome">Hallo, <strong>{data.user.username}</strong></p>
+      </div>
     </div>
     <div class="dash-actions">
       <button type="button" class="logout-btn" onclick={switchTheme} title="Darstellung: Automatisch (wie das System), Hell oder Dunkel">
@@ -217,12 +221,20 @@
     gap: 1rem;
   }
 
-  .dash-header-left h1 {
+  .dash-header-left {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.9rem;
+  }
+  .brand-logo {
+    display: flex;
+    flex: none;
+    filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.25));
+  }
+  .dash-header-left h1 {
     margin: 0;
-    font-size: 1.6rem;
+    font-size: 1.9rem;
+    line-height: 1.15;
     color: var(--heading);
   }
   .welcome {
@@ -427,7 +439,11 @@
     }
 
     .dash-header-left h1 {
-      font-size: 1.3rem;
+      font-size: 1.4rem;
+    }
+    .brand-logo :global(svg) {
+      width: 48px;
+      height: 48px;
     }
 
     .tours-section {

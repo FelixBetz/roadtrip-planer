@@ -163,9 +163,41 @@
     draft.items = items;
   }
 
+  // ── Link-Notiz: genau eine Adresse, der Titel der Notiz ist ihr Name ──
+  /** eine Link-Notiz (alte mit mehreren Links behalten die Liste) */
+  const single = $derived(!!draft && draft.kind === "links" && draft.items.length <= 1);
+  const linkAddr = $derived(draft?.items[0]?.value ?? "");
+  function setLinkAddr(v: string) {
+    if (!draft) return;
+    const value = v.trim();
+    const old = draft.items[0];
+    draft.items = value ? [{ id: old?.id ?? newItemId(), text: draft.title.trim() || value, done: false, value }] : [];
+    const href = linkHref(value);
+    // noch kein Titel: den der Seite vorschlagen (du kannst ihn danach ändern)
+    if (href && !draft.title.trim()) suggestTitle(href);
+  }
+  let titleBusy = $state(false);
+  async function suggestTitle(href: string) {
+    titleBusy = true;
+    try {
+      const res = await fetch(`/api/link-title?url=${encodeURIComponent(href)}`);
+      const title = res.ok ? ((await res.json()) as { title: string }).title : "";
+      if (draft && !draft.title.trim() && linkHref(draft.items[0]?.value) === href) draft.title = title || shortUrl(href);
+    } catch {
+      if (draft && !draft.title.trim()) draft.title = shortUrl(href);
+    } finally {
+      titleBusy = false;
+    }
+  }
+
   async function saveSheet() {
     if (savingSheet || !draft || !sheet) return;
-    addItem(); // getippter, aber noch nicht hinzugefügter Punkt kommt mit
+    if (single) {
+      // ohne eigenen Titel: die kurze Domain; der Eintrag trägt den Titel der Notiz
+      const href = linkHref(draft.items[0]?.value);
+      if (!draft.title.trim() && href) draft.title = shortUrl(href);
+      if (draft.items[0]) draft.items = [{ ...draft.items[0], text: draft.title.trim() || draft.items[0].text }];
+    } else addItem(); // getippter, aber noch nicht hinzugefügter Punkt kommt mit
     if (!draft.title.trim()) { sheetError = "Bitte einen Titel eingeben."; return; }
     savingSheet = true;
     try {
@@ -298,11 +330,18 @@
         Titel
         <!-- svelte-ignore a11y_autofocus -->
         <textarea rows="1" class="title-field" use:autogrow={draft.title} bind:value={draft.title} maxlength="200"
-          placeholder={draft.kind === "checklist" ? "z.B. Packliste" : draft.kind === "links" ? "z.B. Fähre und Maut" : draft.kind === "contacts" ? "z.B. Notfallnummern" : "z.B. ZTL-Regeln"}
+          placeholder={draft.kind === "checklist" ? "z.B. Packliste" : draft.kind === "links" ? (titleBusy ? "Titel der Seite wird geholt …" : "eigener Titel, z.B. Fährplan Elba") : draft.kind === "contacts" ? "z.B. Notfallnummern" : "z.B. ZTL-Regeln"}
           autofocus={sheet.id === null}></textarea>
       </label>
 
-      {#if hasEntries(draft.kind) || draft.items.length}
+      {#if single}
+        <label>
+          Adresse
+          <input class="item-text" type="url" inputmode="url" autocomplete="off" maxlength="500" value={linkAddr}
+            placeholder="z.B. toremar.it/de/fahrplan" onchange={(e) => setLinkAddr(e.currentTarget.value)} />
+        </label>
+      {/if}
+      {#if !single && (hasEntries(draft.kind) || draft.items.length)}
         <fieldset class="items-edit">
           <legend>{E.legend}</legend>
           {#each draft.items as it, i (it.id)}
@@ -368,7 +407,7 @@
 {#snippet sheetFooter(close: () => void, typing: boolean)}
   <button type="button" class="foot-btn cancel" onclick={close}>Abbrechen</button>
   {#if sheet?.id === null}
-    <button type="button" class="foot-btn primary" disabled={!draft?.title.trim() || savingSheet || readonly} onclick={saveSheet}>Anlegen</button>
+    <button type="button" class="foot-btn primary" disabled={(!draft?.title.trim() && !(single && linkAddr)) || savingSheet || readonly} onclick={saveSheet}>Anlegen</button>
   {:else}
     <button type="button" class="foot-btn primary" disabled={(!dirty && !typing) || savingSheet || readonly} onclick={saveSheet}>Speichern</button>
   {/if}

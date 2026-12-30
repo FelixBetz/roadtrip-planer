@@ -107,6 +107,7 @@ test('the list line says what is in a note', () => {
     const two = [{ id: 'a', text: 'A', done: true }, { id: 'b', text: 'B', done: false }];
     assert.equal(noteSummary(n('checklist', two)), '1 von 2 erledigt');
     assert.equal(noteSummary(n('links', two)), '2 Links');
+    assert.equal(noteSummary(n('links', [{ id: 'a', text: 'Fähre', done: false, value: 'www.toremar.it/de' }])), 'toremar.it/…');
     assert.equal(noteSummary(n('contacts', two.slice(0, 1), 'Im Notfall zuerst 112')), '1 Kontakt · Im Notfall zuerst 112');
     assert.equal(noteSummary(n('text', [], 'ZTL Florenz')), 'ZTL Florenz');
 });

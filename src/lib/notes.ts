@@ -7,13 +7,13 @@ import { url as normalizeUrl } from './lodging.js';
 
 export const NOTE_KINDS: NoteKind[] = ['text', 'checklist', 'links', 'contacts'];
 export const NOTE_KIND_LABEL: Record<NoteKind, string> = {
-    text: 'Text', checklist: 'Checkliste', links: 'Links', contacts: 'Kontakte',
+    text: 'Text', checklist: 'Checkliste', links: 'Link', contacts: 'Kontakte',
 };
 export const NOTE_KIND_ICON: Record<NoteKind, string> = { text: '📝', checklist: '☑️', links: '🔗', contacts: '📞' };
 export const NOTE_KIND_HINT: Record<NoteKind, string> = {
     text: 'Freier Text, z.B. ZTL-Regeln',
     checklist: 'Punkte zum Abhaken, z.B. Packliste',
-    links: 'Name und Adresse, z.B. Fährplan',
+    links: 'Eine Adresse mit eigenem Titel, z.B. Fährplan',
     contacts: 'Name und Nummer, z.B. Notfallnummern',
 };
 /** Hat diese Art Einträge (Punkte, Links, Kontakte)? */
@@ -117,7 +117,7 @@ export const linkHref = (value: string | undefined) => normalizeUrl(value ?? '')
 export function noteSummary(n: TripNote): string {
     const count = (one: string, many: string) => (n.items.length ? `${n.items.length} ${n.items.length === 1 ? one : many}` : '');
     const lead = n.kind === 'checklist' || (n.kind === 'text' && n.items.length) ? itemsProgress(n.items)
-        : n.kind === 'links' ? count('Link', 'Links')
+        : n.kind === 'links' ? (n.items.length === 1 ? shortUrl(linkHref(n.items[0].value)) : count('Link', 'Links'))
         : n.kind === 'contacts' ? count('Kontakt', 'Kontakte') : '';
     return [lead, preview(n.body)].filter(Boolean).join(' · ');
 }

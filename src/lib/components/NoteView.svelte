@@ -50,7 +50,15 @@
   {#if note.body.trim()}
     <p class="body">{#each linkParts(note.body) as p}{#if p.href}<a class="chip {p.kind}" href={p.href} title={p.kind === "web" ? p.href : `Anrufen: ${p.label}`} target={p.kind === "web" ? "_blank" : undefined} rel="noopener"><span aria-hidden="true">{p.kind === "tel" ? "📞" : "🔗"}</span>{p.label}{#if p.kind === "web"}<span class="ext" aria-hidden="true">↗</span>{/if}</a>{:else}{p.text}{/if}{/each}</p>
   {/if}
-  {#if note.kind === "links" && note.items.length}
+  {#if note.kind === "links" && note.items.length === 1 && linkHref(note.items[0].value)}
+    {@const href = linkHref(note.items[0].value)}
+    <!-- eine Link-Notiz: ein großer Knopf, beschriftet mit der Seite -->
+    <a class="entry web" {href} target="_blank" rel="noopener" title={href}>
+      <span class="e-icon" aria-hidden="true">🔗</span>
+      <span class="e-what"><strong>Link öffnen</strong><small>{shortUrl(href)}</small></span>
+      <span class="e-go" aria-hidden="true">↗</span>
+    </a>
+  {:else if note.kind === "links" && note.items.length}
     <ul class="entries">
       {#each note.items as it (it.id)}
         {@const href = linkHref(it.value)}

@@ -89,9 +89,21 @@ export function tempPassword(): string {
 }
 
 // Ohne Anmeldung erreichbar. /api/cron/ ruft Vercel nach Zeitplan auf; jeder Endpunkt dort
-// prüft selbst „Authorization: Bearer CRON_SECRET“.
+// prüft selbst „Authorization: Bearer CRON_SECRET“. /cal/ ist das Kalender-Abo: Google & Co. rufen es
+// ohne Cookie ab, der geheime Token im Pfad ist die Anmeldung (siehe calendarFeedToken).
 const PUBLIC_PAGES = ['/login', '/register'];
-const PUBLIC_PREFIXES = ['/api/cron/'];
+const PUBLIC_PREFIXES = ['/api/cron/', '/cal/'];
+
+/** Token aus „/cal/<token>.ics“, oder null, wenn der Pfadteil nicht so aussieht wie ein newToken(). */
+export function calendarFeedToken(file: string): string | null {
+    const m = /^([A-Za-z0-9_-]{43})\.ics$/.exec(file);
+    return m ? m[1] : null;
+}
+
+/** Link zum Abonnieren in Google Kalender (öffnet dort „Kalender hinzufügen“). */
+export function googleSubscribeUrl(feedUrl: string): string {
+    return `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(feedUrl.replace(/^https?:/, 'webcal:'))}`;
+}
 
 export function isPublicPath(path: string): boolean {
     return PUBLIC_PAGES.some((p) => path === p || path.startsWith(p + '/')) || PUBLIC_PREFIXES.some((p) => path.startsWith(p));

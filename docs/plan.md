@@ -53,7 +53,8 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
 - Maut nicht als Ausgabe übernehmen, die Werte sind nur geschätzt. (Felix, 2026-12-29)
 - Jeder darf sich registrieren. (Felix, 2026-12-29)
 - Passwort vergessen: keine E-Mail; ein Admin setzt ein vorläufiges Passwort. (Felix, 2026-12-29)
-- Kein Kalender-Abo per Link, nur der Download. (Felix, 2026-12-29)
+- ~~Kein Kalender-Abo per Link, nur der Download. (Felix, 2026-12-29)~~ Doch ein Abo per geheimem Link,
+  neu erzeugbar und abschaltbar, Buchungsnummern nur auf Wunsch. (Felix, 2026-12-30)
 - Nach 5 falschen Passwörtern 15 Minuten Sperre. (Felix, 2026-12-29)
 - Passwort ändern auf einer Konto-Seite; andere Geräte werden abgemeldet. (Felix, 2026-12-29)
 - Konto löschen: eigene Reisen gehen an Mitplaner. (Felix, 2026-12-29) Ohne Mitplaner wird die Reise

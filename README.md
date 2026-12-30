@@ -29,6 +29,11 @@ SvelteKit 5 + TypeScript, Leaflet/OpenStreetMap, Neon Postgres, Hosting auf Verc
   - **Kalender (.ics)**: Fahr- und Erkundungstage als ganztägige Termine, Check-in und Check-out der Unterkunft
     mit Uhrzeit. Auf Android und iPhone die Datei öffnen und mit der Kalender-App importieren; ein erneuter
     Import aktualisiert die Termine statt sie zu verdoppeln. Braucht ein Startdatum.
+  - **Kalender abonnieren** (Beta): geheimer Link je Person und Reise (`/cal/<token>.ics`), der Kalender aktualisiert
+    sich dann von selbst (Google alle paar Stunden bis einmal am Tag). Knopf „In Google Kalender abonnieren“
+    am PC öffnen; Google kann Abos nur im Browser hinzufügen, danach erscheint der Kalender in der App am
+    Handy. Buchungsnummern und Buchungslinks stehen nur drin, wenn man das beim Erzeugen ankreuzt. Neu
+    erzeugen macht den alten Link ungültig, „Abschalten“ löscht ihn.
   - **Route fürs Navi (.gpx)**: ein Track mit einem Abschnitt je Fahrtag und alle Etappen- und Zwischenziele,
     z.B. für OsmAnd, Garmin oder Kurviger. Mit `?tag=<n>` an der Adresse nur dieser Fahrtag.
 - **Gemeinsam planen**: „👥 Teilen“ auf der Planungsseite gibt eine Reise für andere registrierte Nutzer
@@ -86,8 +91,11 @@ bestehende Daten in Ruhe. Nach einem Update (z.B. für „Gemeinsam planen“) e
 - Passwort vergessen: Es gibt keine E-Mail. Admins (`ADMIN_USERNAMES` in `.env`, kommagetrennt) setzen unter
   `/admin` ein vorläufiges Passwort; das meldet den Nutzer überall ab, und beim nächsten Besuch muss er ein
   eigenes wählen. Für alle anderen gibt es `/admin` nicht (404).
-- Ohne Anmeldung erreichbar sind nur `/login`, `/register` und `/api/cron/` (prüft selbst `CRON_SECRET`).
-- Kein Kalender-Abo per Link; der Kalender wird heruntergeladen.
+- Ohne Anmeldung erreichbar sind nur `/login`, `/register`, `/api/cron/` (prüft selbst `CRON_SECRET`) und
+  `/cal/` (Kalender-Abo, der Token im Pfad ist die Anmeldung).
+- Kalender-Abo: in `trip_calendar_feeds` steht nur der SHA-256-Hash des Tokens. Der Link liefert nur, solange
+  die Person Besitzer oder Mitplaner der Reise ist; sonst, und bei unbekanntem Token, 404. Buchungsnummern
+  und Buchungslinks nur, wenn beim Erzeugen gewählt.
 
 ### Routing (OpenRouteService)
 

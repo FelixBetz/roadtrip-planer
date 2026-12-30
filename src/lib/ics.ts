@@ -46,11 +46,11 @@ function allDay(uid: string, date: Date, summary: string, at: Stop, description:
 }
 
 /** Termin mit Uhrzeit „HH:MM“, 30 Minuten lang */
-function timed(uid: string, date: Date, time: string, summary: string, at: Stop): Event {
+function timed(uid: string, date: Date, time: string, summary: string, at: Stop, refs: boolean): Event {
     const [h, m] = time.split(':').map(Number);
     const end = h * 60 + m + 30;
     const t = (min: number) => `${ymd(date)}T${pad(Math.floor(min / 60))}${pad(min % 60)}00`;
-    const description = [at.lodging_booking_ref && `Buchungsnummer: ${at.lodging_booking_ref}`, at.lodging_phone && `Telefon: ${at.lodging_phone}`, parkingText(at)]
+    const description = [refs && at.lodging_booking_ref && `Buchungsnummer: ${at.lodging_booking_ref}`, at.lodging_phone && `Telefon: ${at.lodging_phone}`, parkingText(at)]
         .filter(Boolean).join('\n');
     return { uid, summary, start: t(h * 60 + m), end: t(Math.min(end, 23 * 60 + 59)), allDay: false, location: location(at), description };
 }
@@ -65,20 +65,20 @@ function driveDescription(d: DriveDay): string {
     return [...pois, lodging, parkingText(to), to.notes].filter(Boolean).join('\n');
 }
 
-function eventsOf(trip: Trip, days: PlanDay[]): Event[] {
+function eventsOf(trip: Trip, days: PlanDay[], refs: boolean): Event[] {
     const uid = (s: Stop, kind: string) => `${trip.id}-${s.id}-${kind}@roadtrip-planer`;
     const out: Event[] = [];
     for (const d of days) {
         if (!d.date) continue;
         if (d.type === 'drive') {
             if (d.from.lodging_checkout && d.from.kind === 'stage' && d.dayNumber > 1) {
-                out.push(timed(uid(d.from, 'checkout'), d.date, d.from.lodging_checkout, `Check-out ${lodgingName(d.from)}`, d.from));
+                out.push(timed(uid(d.from, 'checkout'), d.date, d.from.lodging_checkout, `Check-out ${lodgingName(d.from)}`, d.from, refs));
             }
             const title = `Tag ${d.dayNumber}: ${d.from.name} → ${d.to.name}`
                 + (d.distance ? `, ${fmtKm(d.distance)}, ${fmtDuration(d.duration)}` : '');
             out.push(allDay(uid(d.to, 'drive'), d.date, title, d.to, driveDescription(d)));
             if (d.to.lodging_checkin) {
-                out.push(timed(uid(d.to, 'checkin'), d.date, d.to.lodging_checkin, `Check-in ${lodgingName(d.to)}`, d.to));
+                out.push(timed(uid(d.to, 'checkin'), d.date, d.to.lodging_checkin, `Check-in ${lodgingName(d.to)}`, d.to, refs));
             }
         } else {
             out.push(allDay(uid(d.at, `rest${d.restIndex}`), d.date, `Tag ${d.dayNumber}: Erkundungstag in ${d.at.name}`, d.at, d.at.rest_notes));
@@ -89,16 +89,20 @@ function eventsOf(trip: Trip, days: PlanDay[]): Event[] {
 
 const minutes = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 
-/** Gebuchte Buchungen: mit Uhrzeit (ohne Ende eine Stunde), sonst ganztägig; ohne Tag im Plan weggelassen */
-function bookingEvents(trip: Trip, stops: Stop[], bookings: Booking[]): Event[] {
+/**
+ * Gebuchte Buchungen: mit Uhrzeit (ohne Ende eine Stunde), sonst ganztägig; ohne Tag im Plan weggelassen.
+ * Ohne refs fehlen Buchungsnummer und Link (der Link einer Buchung kann selbst ein Zugang sein).
+ */
+function bookingEvents(trip: Trip, stops: Stop[], bookings: Booking[], refs: boolean): Event[] {
     return bookings.flatMap((b): Event[] => {
         const iso = b.status === 'booked' ? bookingDate(stops, trip.start_date, b) : null;
         const at = stops.find((s) => s.id === b.stop_id);
         if (!iso || !at) return [];
         const date = new Date(iso + 'T00:00:00');
-        const description = [b.booking_ref && `Buchungsnummer: ${b.booking_ref}`, b.people ? `${b.people} ${b.people === 1 ? 'Person' : 'Personen'}` : '', b.url, b.notes]
+        const url = refs ? b.url : '';
+        const description = [refs && b.booking_ref && `Buchungsnummer: ${b.booking_ref}`, b.people ? `${b.people} ${b.people === 1 ? 'Person' : 'Personen'}` : '', url, b.notes]
             .filter(Boolean).join('\n');
-        const base = { uid: `${trip.id}-booking-${b.id}@roadtrip-planer`, summary: b.title, location: b.address || at.name, description, url: b.url || undefined };
+        const base = { uid: `${trip.id}-booking-${b.id}@roadtrip-planer`, summary: b.title, location: b.address || at.name, description, url: url || undefined };
         if (!b.start_time) return [{ ...base, start: ymd(date), end: ymd(nextDay(date)), allDay: true }];
         const from = minutes(b.start_time);
         const to = b.end_time && minutes(b.end_time) > from ? minutes(b.end_time) : Math.min(from + 60, 23 * 60 + 59);
@@ -107,15 +111,24 @@ function bookingEvents(trip: Trip, stops: Stop[], bookings: Booking[]): Event[] 
     });
 }
 
+export interface IcsOptions {
+    /** Buchungsnummern und Buchungslinks mitschicken (Download: ja; Abo: nur wenn gewählt) */
+    refs?: boolean;
+    /** Für Kalender-Abos: wie oft der Kalender nachschauen soll (Google richtet sich nicht danach) */
+    refreshHours?: number;
+}
+
 /** null, wenn die Reise kein Startdatum hat (dann gibt es keine Termine). */
-export function buildIcs(trip: Trip, stops: Stop[], route: RouteData | null, now: Date, bookings: Booking[] = []): string | null {
+export function buildIcs(trip: Trip, stops: Stop[], route: RouteData | null, now: Date, bookings: Booking[] = [], opts: IcsOptions = {}): string | null {
+    const refs = opts.refs ?? true;
     if (!trip.start_date) return null;
     const plan = buildPlan(stops, route, trip.start_date);
     if (!plan.days.length || !plan.days[0].date) return null;
 
     const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//roadtrip-planer//DE', 'CALSCALE:GREGORIAN',
         'METHOD:PUBLISH', `X-WR-CALNAME:${icsEscape(trip.name)}`];
-    for (const e of [...eventsOf(trip, plan.days), ...bookingEvents(trip, stops, bookings)]) {
+    if (opts.refreshHours) lines.push(`REFRESH-INTERVAL;VALUE=DURATION:PT${opts.refreshHours}H`, `X-PUBLISHED-TTL:PT${opts.refreshHours}H`);
+    for (const e of [...eventsOf(trip, plan.days, refs), ...bookingEvents(trip, stops, bookings, refs)]) {
         const kind = e.allDay ? ';VALUE=DATE' : '';
         lines.push('BEGIN:VEVENT', `UID:${e.uid}`, `DTSTAMP:${utcStamp(now)}`,
             `DTSTART${kind}:${e.start}`, `DTEND${kind}:${e.end}`, `SUMMARY:${icsEscape(e.summary)}`);

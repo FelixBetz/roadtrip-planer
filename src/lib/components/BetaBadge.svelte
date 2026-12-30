@@ -1,5 +1,9 @@
 <!-- Kennzeichnung für Funktionen, die noch nicht ausgereift sind (z.B. Maut) -->
-<span class="beta" title="Beta: noch in Arbeit, die Werte sind eine grobe Schätzung und können falsch sein">Beta</span>
+<script lang="ts">
+  let { title = "Beta: noch in Arbeit, die Werte sind eine grobe Schätzung und können falsch sein" }: { title?: string } = $props();
+</script>
+
+<span class="beta" {title}>Beta</span>
 
 <style>
   .beta {

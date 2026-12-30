@@ -10,6 +10,9 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 
 ### Hinzugefügt
 
+- 2026-12-30: Kalender abonnieren, als Beta (Exportieren → „Kalender abonnieren“): geheimer Link je Person und Reise,
+  mit Knopf für Google Kalender; neu erzeugen und abschalten möglich, Buchungsnummern nur auf Wunsch.
+  Braucht `npm run setup-db` (neue Tabelle `trip_calendar_feeds`).
 - 2026-10-06: Erste Fassung: Reisen anlegen, Stopps auf der Karte, Route mit OpenRouteService, Tagesübersicht.
 - 2026-10-08: Reisen mit anderen teilen, kompakte Routenübersicht, Erkundungstage.
 - 2026-10-09: Mautstrecken mit geschätzten Kosten (Beta).

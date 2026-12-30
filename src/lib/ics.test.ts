@@ -132,3 +132,19 @@ test('parking and ZTL state are in the day and check-in descriptions', () => {
     assert.match(ev[0].DESCRIPTION, /Parken: öffentlich in der Nähe\\, 18 €\/Nacht\\nZTL: Kennzeichen noch nicht ans Hotel gemeldet/);
     assert.match(ev[1].DESCRIPTION, /Parken: öffentlich/);
 });
+
+test('calendar feed without refs: no booking numbers or booking links, refresh hint in the header', () => {
+    const { trip, stops, route } = testTrip();
+    const bozen = stops.find((s) => s.name === 'Bozen')!;
+    Object.assign(bozen, { lodging_booking_ref: 'HL-77', lodging_phone: '+39 0471 311000' });
+    const list = [booking(1, { title: 'Ötzi-Museum', start_time: '10:00', booking_ref: 'OTZ-1', url: 'https://iceman.it/t/abc', notes: 'Audioguide' })];
+    const ics = buildIcs(trip, stops, route, NOW, list, { refs: false, refreshHours: 4 })!;
+    assert.doesNotMatch(ics, /OTZ-1|HL-77|iceman/);
+    assert.match(ics, /\r\nREFRESH-INTERVAL;VALUE=DURATION:PT4H\r\nX-PUBLISHED-TTL:PT4H\r\n/);
+    const ev = events(ics);
+    assert.equal(ev.find((e) => e.SUMMARY === 'Ötzi-Museum')!.DESCRIPTION, 'Audioguide');
+    assert.equal(ev.find((e) => e.SUMMARY === 'Check-in Hotel Laurin')!.DESCRIPTION, 'Telefon: +39 0471 311000');
+    // mit refs (wie beim Download) sind sie dabei
+    assert.match(buildIcs(trip, stops, route, NOW, list, { refs: true })!, /HL-77/);
+    assert.doesNotMatch(buildIcs(trip, stops, route, NOW, list)!, /REFRESH-INTERVAL/);
+});

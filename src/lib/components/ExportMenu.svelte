@@ -1,19 +1,23 @@
 <script lang="ts">
-  /** Knopf „Exportieren“: Kalender (.ics) und Route fürs Navi (.gpx) herunterladen. */
+  /** Knopf „Exportieren“: Kalender (.ics) und Route fürs Navi (.gpx) herunterladen, Kalender abonnieren. */
+  import CalendarFeed from "./CalendarFeed.svelte";
   let { tripId, hasStartDate }: { tripId: number; hasStartDate: boolean } = $props();
+  let open = $state(false);
 </script>
 
-<details class="export">
+<details class="export" bind:open>
   <summary>⤓ Exportieren</summary>
   <div class="menu">
     {#if hasStartDate}
       <a href="/trip/{tripId}/export/calendar.ics" download data-sveltekit-reload>📅 Kalender (.ics)</a>
-      <p class="hint">Fahrtage, Erkundungstage, Check-in und Check-out. Datei öffnen und mit deiner Kalender-App importieren.</p>
+      <p class="hint">Fahrtage, Erkundungstage, Check-in und Check-out. Datei öffnen und mit deiner Kalender-App importieren (einmalig, ändert sich nicht mit).</p>
     {:else}
       <p class="hint">📅 Für den Kalender braucht die Reise ein Startdatum (in der Planung eintragen).</p>
     {/if}
     <a href="/trip/{tripId}/export/route.gpx" download data-sveltekit-reload>🧭 Route fürs Navi (.gpx)</a>
     <p class="hint">Strecke je Fahrtag und alle Ziele, z.B. für OsmAnd, Garmin oder Kurviger.</p>
+    <!-- erst beim Öffnen laden: der Abo-Status braucht Netz -->
+    {#if open && hasStartDate}<CalendarFeed {tripId} />{/if}
   </div>
 </details>
 
@@ -43,6 +47,9 @@
     border-radius: var(--radius);
     padding: 0.5rem;
     box-shadow: var(--shadow-lg);
+    /* mit dem Abo-Teil wird das Menü lang: am Handy darin scrollen */
+    max-height: 80vh;
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
   }

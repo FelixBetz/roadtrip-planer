@@ -128,3 +128,46 @@ export async function findInvite(tokenHash: string): Promise<InviteInfo | null> 
         owner_name: r.owner_name as string, expires_at: new Date(r.expires_at as string).toISOString(),
     };
 }
+
+// -- Kalender-Abo: geheimer Link je Person und Reise (nur der Hash steht in der Datenbank) --
+
+export interface CalendarFeed { with_refs: boolean; created_at: string; last_fetch: string | null }
+
+/** Neuer Link für diese Person und Reise; ein älterer gilt danach nicht mehr. */
+export async function createCalendarFeed(tripId: number, userId: number, tokenHash: string, withRefs: boolean): Promise<void> {
+    await sql.transaction([
+        sql`DELETE FROM trip_calendar_feeds WHERE trip_id = ${tripId} AND user_id = ${userId}`,
+        sql`INSERT INTO trip_calendar_feeds (trip_id, user_id, token_hash, with_refs)
+            VALUES (${tripId}, ${userId}, ${tokenHash}, ${withRefs})`,
+    ]);
+}
+
+export async function getCalendarFeed(tripId: number, userId: number): Promise<CalendarFeed | null> {
+    const rows = await sql`SELECT with_refs, created_at, last_fetch FROM trip_calendar_feeds WHERE trip_id = ${tripId} AND user_id = ${userId}`;
+    if (!rows[0]) return null;
+    const r = rows[0];
+    return {
+        with_refs: r.with_refs as boolean,
+        created_at: new Date(r.created_at as string).toISOString(),
+        last_fetch: r.last_fetch ? new Date(r.last_fetch as string).toISOString() : null,
+    };
+}
+
+export async function deleteCalendarFeed(tripId: number, userId: number): Promise<void> {
+    await sql`DELETE FROM trip_calendar_feeds WHERE trip_id = ${tripId} AND user_id = ${userId}`;
+}
+
+/**
+ * Reise und Einstellungen zu einem Abo-Token, nur solange die Person die Reise noch besitzt oder
+ * Mitplaner ist (wer entfernt wird, dessen Abo liefert ab dann nichts mehr). Merkt sich den Abruf.
+ */
+export async function findCalendarFeed(tokenHash: string): Promise<{ trip_id: number; with_refs: boolean } | null> {
+    const rows = await sql`
+        UPDATE trip_calendar_feeds f SET last_fetch = NOW()
+        FROM trips t
+        WHERE f.token_hash = ${tokenHash} AND t.id = f.trip_id
+          AND (t.user_id = f.user_id OR EXISTS (SELECT 1 FROM trip_members m WHERE m.trip_id = f.trip_id AND m.user_id = f.user_id))
+        RETURNING f.trip_id, f.with_refs
+    `;
+    return rows[0] ? { trip_id: rows[0].trip_id as number, with_refs: rows[0].with_refs as boolean } : null;
+}

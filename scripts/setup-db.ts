@@ -239,4 +239,19 @@ await sql`
     )
 `;
 
+// Kalender-Abo (2026-12-30): ein geheimer Link je Person und Reise, nur der Hash des Tokens.
+// with_refs: Buchungsnummern und Buchungslinks stehen nur drin, wenn man das beim Erzeugen wählt.
+await sql`
+    CREATE TABLE IF NOT EXISTS trip_calendar_feeds (
+        id         SERIAL      PRIMARY KEY,
+        trip_id    INTEGER     NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+        user_id    INTEGER     NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        token_hash TEXT        NOT NULL UNIQUE,
+        with_refs  BOOLEAN     NOT NULL DEFAULT FALSE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        last_fetch TIMESTAMPTZ,
+        UNIQUE (trip_id, user_id)
+    )
+`;
+
 console.log('Database schema created successfully.');

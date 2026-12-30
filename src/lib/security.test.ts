@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     hashToken, newToken, lockedUntil, LOGIN_USER, REGISTER_IP, safeNext, isAdmin,
-    deletionPlan, inviteActive, INVITE_DAYS, inviteExpiresAt, tempPassword, isPublicPath,
+    deletionPlan, inviteActive, INVITE_DAYS, inviteExpiresAt, tempPassword, isPublicPath, calendarFeedToken, googleSubscribeUrl,
 } from './security.js';
 
 const MIN = 60_000;
@@ -100,4 +100,21 @@ test('without login only the login pages and the cron endpoints are open', () =>
     assert.equal(isPublicPath('/api/trips'), false);
     assert.equal(isPublicPath('/loginx'), false);
     assert.equal(isPublicPath('/'), false);
+});
+
+test('calendar feed: /cal/ is reachable without login, the token comes from the file name', () => {
+    assert.equal(isPublicPath('/cal/abc.ics'), true);
+    assert.equal(isPublicPath('/cal'), false);
+    assert.equal(isPublicPath('/calendar'), false);
+    const t = newToken();
+    assert.equal(calendarFeedToken(`${t}.ics`), t);
+    assert.equal(calendarFeedToken(t), null);
+    assert.equal(calendarFeedToken('kurz.ics'), null);
+    assert.equal(calendarFeedToken(`${t}x.ics`), null);
+    assert.equal(calendarFeedToken(`../${t.slice(3)}.ics`), null);
+});
+
+test('Google subscribe link carries the feed as webcal URL', () => {
+    assert.equal(googleSubscribeUrl('https://rt.example/cal/T.ics'),
+        'https://calendar.google.com/calendar/r?cid=webcal%3A%2F%2Frt.example%2Fcal%2FT.ics');
 });

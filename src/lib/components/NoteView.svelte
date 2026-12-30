@@ -5,7 +5,7 @@
    * am anderen Handy nichts überschreibt. Offline nur zum Lesen.
    */
   import type { TripNote } from "$lib/types.js";
-  import { linkParts, setItemDone, itemsProgress, linkHref, shortUrl, telHref } from "$lib/notes.js";
+  import { linkParts, setItemDone, itemsProgress, linkHref, shortUrl, telHref, singleLink } from "$lib/notes.js";
   import { looksLikeUrl } from "$lib/linkTitle.js";
 
   interface Props {
@@ -50,14 +50,8 @@
   {#if note.body.trim()}
     <p class="body">{#each linkParts(note.body) as p}{#if p.href}<a class="chip {p.kind}" href={p.href} title={p.kind === "web" ? p.href : `Anrufen: ${p.label}`} target={p.kind === "web" ? "_blank" : undefined} rel="noopener"><span aria-hidden="true">{p.kind === "tel" ? "📞" : "🔗"}</span>{p.label}{#if p.kind === "web"}<span class="ext" aria-hidden="true">↗</span>{/if}</a>{:else}{p.text}{/if}{/each}</p>
   {/if}
-  {#if note.kind === "links" && note.items.length === 1 && linkHref(note.items[0].value)}
-    {@const href = linkHref(note.items[0].value)}
-    <!-- eine Link-Notiz: ein großer Knopf, beschriftet mit der Seite -->
-    <a class="entry web" {href} target="_blank" rel="noopener" title={href}>
-      <span class="e-icon" aria-hidden="true">🔗</span>
-      <span class="e-what"><strong>Link öffnen</strong><small>{shortUrl(href)}</small></span>
-      <span class="e-go" aria-hidden="true">↗</span>
-    </a>
+  {#if singleLink(note)}
+    <!-- eine Link-Notiz: der Link steckt schon im Titel (Liste, Tagesübersicht), hier nichts doppelt -->
   {:else if note.kind === "links" && note.items.length}
     <ul class="entries">
       {#each note.items as it (it.id)}
@@ -106,7 +100,7 @@
       {/each}
     </ul>
   {/if}
-  {#if !note.body.trim() && !note.items.length}
+  {#if !note.body.trim() && !note.items.length && !singleLink(note)}
     <p class="empty">Noch leer. Über „Bearbeiten“ etwas eintragen.</p>
   {/if}
 </div>

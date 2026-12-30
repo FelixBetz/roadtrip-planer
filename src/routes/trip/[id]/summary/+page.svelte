@@ -19,6 +19,7 @@
   import { bookingsByDay } from "$lib/bookings.js";
   import { invalidateAll } from "$app/navigation";
   import NoteView from "$lib/components/NoteView.svelte";
+  import { singleLink } from "$lib/notes.js";
   import { isReadonly } from "$lib/offline.svelte.js";
   import type { TripNote } from "$lib/types.js";
 
@@ -202,7 +203,12 @@
       {#if noteError}<p class="alert">⚠️ {noteError}</p>{/if}
       {#each pinnedNotes as n (n.id)}
         <article class="pinned-note">
-          <h2><a href="/trip/{trip.id}/notes#note-{n.id}">📌 {n.title}</a></h2>
+          {#if singleLink(n)}
+            <!-- Link-Notiz: der Titel öffnet gleich den Link -->
+            <h2><a href={singleLink(n)} target="_blank" rel="noopener" title={singleLink(n)}>📌 🔗 {n.title} <span class="go" aria-hidden="true">↗</span></a></h2>
+          {:else}
+            <h2><a href="/trip/{trip.id}/notes#note-{n.id}">📌 {n.title}</a></h2>
+          {/if}
           <NoteView tripId={trip.id} note={n} readonly={isReadonly()} onSaved={noteSaved} onError={(t) => (noteError = t)} />
         </article>
       {/each}
@@ -690,6 +696,9 @@
   .pinned-note h2 {
     margin: 0 0 0.3rem;
     font-size: 1rem;
+  }
+  .pinned-note .go {
+    color: var(--link);
   }
   .pinned-note h2 a {
     color: var(--heading);

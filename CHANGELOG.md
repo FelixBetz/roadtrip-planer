@@ -13,6 +13,8 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 - 2026-12-30: Link-Notiz: eine Notiz ist genau ein Link mit eigenem Titel (Felder „Titel“ und „Adresse“, der
   Seitentitel wird nur vorgeschlagen, solange der Titel leer ist); geöffnet zeigt sie einen Knopf „Link öffnen“.
   Ältere Link-Notizen mit mehreren Links bleiben eine Liste.
+- 2026-12-30: Link-Notiz mit einem Link: Antippen in der Liste und in der Tagesübersicht öffnet direkt den Link;
+  „⋯“ daneben klappt Anpinnen und Bearbeiten auf. Der Knopf „Link öffnen“ entfällt.
 - 2026-12-30: Link-Notizen: Link ohne Namen bekommt den Titel der Seite (sonst die kurze Domain); bei bestehenden
   Einträgen, deren Name nur die Adresse ist, steht die kurze Domain statt des ganzen Links.
 - 2026-12-30: Notiztypen: beim Anlegen „Text“, „Checkliste“, „Links“ oder „Kontakte“ wählen. Links und Kontakte

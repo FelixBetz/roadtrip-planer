@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseNote, parseItems, sortNotes, itemsProgress, preview, setItemDone, resetItems, linkParts, shortUrl, telHref, linkHref, noteSummary, MAX_ITEMS } from './notes.js';
+import { parseNote, parseItems, sortNotes, itemsProgress, preview, setItemDone, resetItems, linkParts, shortUrl, telHref, linkHref, noteSummary, singleLink, MAX_ITEMS } from './notes.js';
 import type { TripNote } from './types.js';
 
 const note = (id: number, pinned = false): TripNote => ({
@@ -100,6 +100,15 @@ test('links and contacts keep their address or number; without a name the addres
     assert.equal(telHref('+49 (0)89 22-22 22'), 'tel:+49089222222');
     assert.equal(linkHref('aferry.de/fahrplan'), 'https://aferry.de/fahrplan');
     assert.equal(linkHref('javascript:alert(1)'), '');
+});
+
+test('a link note with exactly one address opens directly from the list', () => {
+    const n = (kind: TripNote['kind'], items: TripNote['items']) => ({ ...note(1), kind, items });
+    const fahre = { id: 'a', text: 'Fähre', done: false, value: 'www.toremar.it/de' };
+    assert.equal(singleLink(n('links', [fahre])), 'https://www.toremar.it/de');
+    assert.equal(singleLink(n('links', [fahre, { ...fahre, id: 'b' }])), '');
+    assert.equal(singleLink(n('links', [{ ...fahre, value: '' }])), '');
+    assert.equal(singleLink(n('contacts', [fahre])), '');
 });
 
 test('the list line says what is in a note', () => {

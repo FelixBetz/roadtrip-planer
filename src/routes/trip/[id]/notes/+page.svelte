@@ -17,7 +17,7 @@
   import { offerUndo } from "$lib/undoToast.svelte.js";
   import { looksLikeUrl } from "$lib/linkTitle.js";
   import {
-    sortNotes, newItemId, resetItems, linkHref, shortUrl, restoreNoteBody, noteSummary, hasEntries, hasValue,
+    sortNotes, newItemId, resetItems, linkHref, shortUrl, singleLink, restoreNoteBody, noteSummary, hasEntries, hasValue,
     NOTE_KINDS, NOTE_KIND_LABEL, NOTE_KIND_ICON, NOTE_KIND_HINT, MAX_ITEMS,
   } from "$lib/notes.js";
 
@@ -270,15 +270,25 @@
 
   <ul class="list">
     {#each sorted as n (n.id)}
+      {@const direct = singleLink(n)}
       <li id="note-{n.id}" class:open={openId === n.id} class:pinned={n.pinned}>
-        <button type="button" class="row" aria-expanded={openId === n.id} onclick={() => toggle(n.id)}>
+        {#snippet rowContent()}
           <span class="icon" aria-hidden="true">{NOTE_KIND_ICON[n.kind] ?? "📝"}</span>
           <span class="what">
             <strong>{n.title}</strong>
             {#if sub(n)}<small>{sub(n)}</small>{/if}
           </span>
           {#if n.pinned}<span class="pin-tag" title="angepinnt">📌</span>{/if}
-        </button>
+        {/snippet}
+        {#if direct}
+          <!-- Notiz mit genau einem Link: die Zeile öffnet den Link, „⋯“ klappt Anpinnen und Bearbeiten auf -->
+          <div class="row-line">
+            <a class="row" href={direct} target="_blank" rel="noopener" title={direct}>{@render rowContent()}<span class="go" aria-hidden="true">↗</span></a>
+            <button type="button" class="more" aria-label="Mehr zu {n.title}" aria-expanded={openId === n.id} onclick={() => toggle(n.id)}>⋯</button>
+          </div>
+        {:else}
+          <button type="button" class="row" aria-expanded={openId === n.id} onclick={() => toggle(n.id)}>{@render rowContent()}</button>
+        {/if}
         {#if openId === n.id}
           <div class="view">
             <NoteView tripId={trip.id} note={n} {readonly} progress={false} onSaved={saved} onError={(t) => (error = t)} />
@@ -514,6 +524,25 @@
   }
   .row .icon {
     font-size: 1.1rem;
+  }
+  .row-line {
+    display: flex;
+    align-items: center;
+  }
+  a.row {
+    text-decoration: none;
+  }
+  .row .go {
+    color: var(--muted);
+  }
+  .more {
+    min-width: var(--tap);
+    min-height: var(--tap);
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 1.2rem;
+    cursor: pointer;
   }
   .what {
     flex: 1;

@@ -112,6 +112,8 @@ export const restoreNoteBody = (n: TripNote) => ({ title: n.title, kind: n.kind,
 
 /** Link-Eintrag: Adresse mit https:// (wie bei Unterkünften), leer wenn ungültig */
 export const linkHref = (value: string | undefined) => normalizeUrl(value ?? '');
+/** Adresse einer Link-Notiz mit genau einem Link (öffnet direkt aus der Liste), sonst '' */
+export const singleLink = (n: TripNote) => (n.kind === 'links' && n.items.length === 1 ? linkHref(n.items[0].value) : '');
 
 /** Kurztext in der Liste: Fortschritt bei Checklisten, sonst Anzahl Einträge oder die erste Zeile */
 export function noteSummary(n: TripNote): string {

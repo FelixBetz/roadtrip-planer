@@ -10,6 +10,9 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 
 ### Hinzugefügt
 
+- 2026-12-31: Löschen eines Etappenziels, Zwischenziels, Starts oder Ziels in der Planung fragt erst nach
+  („„Bozen“ löschen?“, mit Unterkunft, Notizen und Buchungen, die daran hängen). Gezogene Wegpunkte gehen weiter
+  ohne Rückfrage; Rückgängig bleibt.
 - 2026-12-30: Erinnerung 2 Stunden vor gebuchten Buchungen mit Uhrzeit („In 2 Stunden: …“, Uhrzeit und Ort; mit
   Ticket öffnet ein Tipp das Ticket, sonst die Buchung). Neuer Schalter „Vor Buchungen erinnern“ je Gerät, beim
   Einschalten über die Leiste mit an. Ausgelöst alle 5 Minuten von einer crontab auf dem eigenen Server

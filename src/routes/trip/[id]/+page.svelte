@@ -17,6 +17,7 @@
   import GapsCard from "$lib/components/GapsCard.svelte";
   import EditSheet from "$lib/components/EditSheet.svelte";
   import { ask } from "$lib/confirm.svelte.js";
+  import { stopDeleteAsk } from "$lib/stopDelete.js";
   import { changedFields } from "$lib/draft.js";
   import { highlight } from "$lib/reveal.js";
   import { nextSheet, stepSheet, snapSheet, type Sheet } from "$lib/sheet.js";
@@ -485,8 +486,10 @@
     saveWithUndo(list, stops[index]?.id === selectedId ? index : null, `${name} verschoben`);
   }
 
-  function removeStop(index: number) {
+  async function removeStop(index: number) {
     const s = stops[index];
+    const q = stopDeleteAsk(s, countsAt(s.id));
+    if (q && !(await ask(q))) return;
     const list = currentDrafts();
     list.splice(index, 1);
     saveWithUndo(list, null, s.kind === "via" ? "Wegpunkt gelöscht" : `„${s.name}“ gelöscht`);

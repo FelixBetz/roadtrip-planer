@@ -5,6 +5,7 @@ import type { NoteInput } from './notes.js';
 import type { BookingInput } from './bookings.js';
 import type { Person, Expense, ExpenseShare } from './costs.js';
 import { allowedRestoreIds } from './undo.js';
+import { autoToPrune, parseSnapshot, restoreList, type Snapshot, type SnapshotData } from './snapshots.js';
 import { lodgingCid } from './lodgingCosts.js';
 
 const sql = neon(DATABASE_URL);
@@ -808,4 +809,134 @@ export async function deleteNote(tripId: number, id: number, userId: number): Pr
         sql`DELETE FROM trip_notes WHERE id = ${id} AND trip_id = ${tripId} RETURNING id`,
     ]);
     return (rows as unknown[]).length > 0;
+}
+
+// -- Zwischenstände der Planung -----------------------------------------
+
+let snapshotsChecked: { ok: boolean; at: number } | null = null;
+
+/** Gibt es schon trip_snapshots? (gemerkt; „nein“ nur eine Minute) */
+export async function snapshotsReady(): Promise<boolean> {
+    if (snapshotsChecked && (snapshotsChecked.ok || Date.now() - snapshotsChecked.at < 60_000)) return snapshotsChecked.ok;
+    const rows = await sql`SELECT 1 FROM information_schema.tables WHERE table_name = 'trip_snapshots'`;
+    snapshotsChecked = { ok: rows.length > 0, at: Date.now() };
+    return snapshotsChecked.ok;
+}
+
+/** Alle Zwischenstände der Reise, neueste zuerst; unbrauchbare werden ausgelassen */
+export async function getSnapshots(tripId: number): Promise<Snapshot[]> {
+    const rows = await sql`
+        SELECT s.id, s.name, s.auto, s.created_at, s.data, u.username AS created_by_name
+        FROM trip_snapshots s LEFT JOIN users u ON u.id = s.created_by
+        WHERE s.trip_id = ${tripId}
+        ORDER BY s.created_at DESC, s.id DESC
+    `;
+    return rows.flatMap((r) => {
+        const data = parseSnapshot(typeof r.data === 'string' ? JSON.parse(r.data) : r.data);
+        return data ? [{ id: r.id, name: r.name, auto: Boolean(r.auto), created_at: r.created_at, created_by_name: r.created_by_name ?? null, data }] : [];
+    });
+}
+
+export async function countSnapshots(tripId: number): Promise<number> {
+    const [r] = await sql`SELECT COUNT(*)::INTEGER AS n FROM trip_snapshots WHERE trip_id = ${tripId} AND NOT auto`;
+    return r.n as number;
+}
+
+export async function createSnapshot(tripId: number, name: string, data: SnapshotData, userId: number, auto = false): Promise<void> {
+    await sql`
+        INSERT INTO trip_snapshots (trip_id, name, data, auto, created_by)
+        VALUES (${tripId}, ${name}, ${JSON.stringify(data)}::JSONB, ${auto}, ${userId})
+    `;
+}
+
+/** false = den Zwischenstand gab es (in dieser Reise) nicht */
+export async function deleteSnapshot(tripId: number, id: number): Promise<boolean> {
+    const rows = await sql`DELETE FROM trip_snapshots WHERE id = ${id} AND trip_id = ${tripId} RETURNING id`;
+    return rows.length > 0;
+}
+
+/** Automatische Zwischenstände über die neuesten keep hinaus löschen */
+export async function pruneAutoSnapshots(tripId: number, keep: number): Promise<void> {
+    const rows = await sql`SELECT id, auto, created_at FROM trip_snapshots WHERE trip_id = ${tripId} AND auto`;
+    const ids = autoToPrune(rows as { id: number; auto: boolean; created_at: string }[], keep);
+    if (ids.length) await sql`DELETE FROM trip_snapshots WHERE trip_id = ${tripId} AND id = ANY(${ids}::INTEGER[])`;
+}
+
+/**
+ * Planung auf einen Zwischenstand zurücksetzen, in einer Transaktion: erst den jetzigen Stand als
+ * automatischen Zwischenstand sichern (before), dann Einstellungen der Reise und alle Orte mit allen Feldern
+ * zurücksetzen. Orte, die es noch gibt, behalten ihre id, gelöschte kommen zurück (mit alter id, wenn
+ * allowedRestoreIds es erlaubt), Orte, die es im Zwischenstand nicht gab, werden gelöscht.
+ * baseVersion: stops_version, auf der die Warnung beruhte; sonst VersionConflictError.
+ */
+export async function restoreSnapshot(
+    tripId: number, baseVersion: number, data: SnapshotData, before: { name: string; data: SnapshotData }, userId: number,
+): Promise<void> {
+    const current = new Set((await sql`SELECT id FROM trip_stops WHERE trip_id = ${tripId}`).map((r) => r.id as number));
+    const list = restoreList(data, current);
+    const keep = list.flatMap((s) => (s.id === null ? [] : [s.id]));
+    const wanted = list.flatMap((s) => (s.restore_id ? [s.restore_id] : []));
+    let allowed = new Set<number>();
+    if (wanted.length) {
+        const [taken, cids] = await Promise.all([
+            sql`SELECT id FROM trip_stops WHERE id = ANY(${wanted}::INTEGER[])`,
+            sql`SELECT client_id FROM trip_expenses WHERE trip_id = ${tripId} AND client_id = ANY(${wanted.map(lodgingCid)}::TEXT[])`,
+        ]);
+        allowed = allowedRestoreIds(wanted, new Set(taken.map((r) => r.id as number)), new Set(cids.map((r) => r.client_id as string)));
+    }
+    const t = data.trip;
+    try {
+        await sql.transaction([
+            sql`
+                UPDATE trips
+                SET stops_version  = CASE WHEN stops_version = ${baseVersion} THEN stops_version + 1
+                                          ELSE ('version_conflict:' || stops_version)::INTEGER END,
+                    version        = version + 1,
+                    name           = ${t.name},
+                    description    = ${t.description},
+                    start_date     = ${t.start_date},
+                    avoid_highways = ${t.avoid_highways ? 1 : 0},
+                    avoid_tolls    = ${t.avoid_tolls ? 1 : 0},
+                    updated_by     = ${userId},
+                    updated_at     = NOW()::TEXT
+                WHERE id = ${tripId}
+            `,
+            sql`
+                INSERT INTO trip_snapshots (trip_id, name, data, auto, created_by)
+                VALUES (${tripId}, ${before.name}, ${JSON.stringify(before.data)}::JSONB, TRUE, ${userId})
+            `,
+            sql`DELETE FROM trip_stops WHERE trip_id = ${tripId} AND NOT (id = ANY(${keep}::INTEGER[]))`,
+            ...list.map((s, i) => s.id !== null
+                ? sql`
+                    UPDATE trip_stops
+                    SET position = ${i + 1}, kind = ${s.kind}, name = ${s.name}, lat = ${s.lat}, lon = ${s.lon}, notes = ${s.notes},
+                        rest_days = ${s.rest_days}, rest_notes = ${s.rest_notes}, visit_minutes = ${s.visit_minutes},
+                        lodging_name = ${s.lodging_name}, lodging_address = ${s.lodging_address}, lodging_url = ${s.lodging_url},
+                        lodging_checkin = ${s.lodging_checkin}, lodging_checkout = ${s.lodging_checkout}, lodging_price = ${s.lodging_price},
+                        lodging_booking_ref = ${s.lodging_booking_ref}, lodging_phone = ${s.lodging_phone},
+                        lodging_lat = ${s.lodging_lat}, lodging_lon = ${s.lodging_lon},
+                        parking_kind = ${s.parking_kind}, parking_price = ${s.parking_price}, parking_address = ${s.parking_address},
+                        parking_lat = ${s.parking_lat}, parking_lon = ${s.parking_lon}, parking_notes = ${s.parking_notes},
+                        lodging_ztl = ${s.lodging_ztl}, lodging_ztl_reported = ${s.lodging_ztl_reported}
+                    WHERE id = ${s.id} AND trip_id = ${tripId}
+                `
+                : sql`
+                    INSERT INTO trip_stops (id, trip_id, position, kind, name, lat, lon, notes, rest_days, rest_notes, visit_minutes,
+                                            lodging_name, lodging_address, lodging_url, lodging_checkin, lodging_checkout,
+                                            lodging_price, lodging_booking_ref, lodging_phone, lodging_lat, lodging_lon,
+                                            parking_kind, parking_price, parking_address, parking_lat, parking_lon, parking_notes,
+                                            lodging_ztl, lodging_ztl_reported)
+                    VALUES (COALESCE(${s.restore_id && allowed.has(s.restore_id) ? s.restore_id : null}::INTEGER, nextval(pg_get_serial_sequence('trip_stops', 'id'))),
+                            ${tripId}, ${i + 1}, ${s.kind}, ${s.name}, ${s.lat}, ${s.lon}, ${s.notes},
+                            ${s.rest_days}, ${s.rest_notes}, ${s.visit_minutes}, ${s.lodging_name}, ${s.lodging_address},
+                            ${s.lodging_url}, ${s.lodging_checkin}, ${s.lodging_checkout}, ${s.lodging_price},
+                            ${s.lodging_booking_ref}, ${s.lodging_phone}, ${s.lodging_lat}, ${s.lodging_lon},
+                            ${s.parking_kind}, ${s.parking_price}, ${s.parking_address}, ${s.parking_lat}, ${s.parking_lon}, ${s.parking_notes},
+                            ${s.lodging_ztl}, ${s.lodging_ztl_reported})
+                `),
+        ]);
+    } catch (e) {
+        if (String((e as Error)?.message).includes('version_conflict')) throw new VersionConflictError();
+        throw e;
+    }
 }

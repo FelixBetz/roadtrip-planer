@@ -300,4 +300,19 @@ await sql`CREATE INDEX IF NOT EXISTS push_subscriptions_user ON push_subscriptio
 // Erinnerung 2 Stunden vor Buchungen mit Uhrzeit (Felix, 2026-12-30)
 await sql`ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS booking_reminder BOOLEAN NOT NULL DEFAULT TRUE`;
 
+// Zwischenstände der Planung, seit 2026-12-31: Einstellungen der Reise und alle Orte als JSON (siehe
+// src/lib/snapshots.ts). auto = vor dem Wiederherstellen von selbst gesichert.
+await sql`
+    CREATE TABLE IF NOT EXISTS trip_snapshots (
+        id         SERIAL  PRIMARY KEY,
+        trip_id    INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+        name       TEXT    NOT NULL,
+        data       JSONB   NOT NULL,
+        auto       BOOLEAN NOT NULL DEFAULT FALSE,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT    NOT NULL DEFAULT (NOW()::TEXT)
+    )
+`;
+await sql`CREATE INDEX IF NOT EXISTS trip_snapshots_trip ON trip_snapshots (trip_id)`;
+
 console.log('Database schema created successfully.');

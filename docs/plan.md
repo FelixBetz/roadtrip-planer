@@ -38,6 +38,7 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
 | Notizen pro Reise (Seite „Notizen“, Abhaken, Anpinnen) | entwickelt, braucht `setup-db` (nur mit Felix' OK) |
 | Push-Benachrichtigungen (morgens Tagesüberblick, abends offene Punkte) | entwickelt, Test durch Felix offen; braucht VAPID-Variablen in Vercel |
 | Unterkünfte auf der Buchungsseite (Branch `feat/lodging-bookings`) | entwickelt, Test durch Felix offen; Bestätigungen brauchen `setup-db` (nur mit Felix' OK) |
+| Zwischenstände der Planung sichern und wiederherstellen | entwickelt, braucht `setup-db` (nur mit Felix' OK), Test durch Felix offen |
 
 ## Entscheidungen
 

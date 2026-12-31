@@ -13,6 +13,12 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 - 2026-12-31: Löschen eines Etappenziels, Zwischenziels, Starts oder Ziels in der Planung fragt erst nach
   („„Bozen“ löschen?“, mit Unterkunft, Notizen und Buchungen, die daran hängen). Gezogene Wegpunkte gehen weiter
   ohne Rückfrage; Rückgängig bleibt.
+- 2026-12-31: Zwischenstände der Planung: neue Seite „🕓 Zwischenstände“ (Link bei den Reise-Einstellungen).
+  „Jetzt sichern“ hält Startdatum, Routen-Optionen und alle Orte mit Ruhetagen, Notizen, Unterkunft und Parken
+  fest; „Wiederherstellen“ setzt die Planung darauf zurück. Kosten, Buchungen und die Notizen-Seite bleiben
+  unverändert. Vorher nennt die Rückfrage, welche Orte mit wie vielen Buchungen und Dateien wegfallen, und der
+  jetzige Stand wird automatisch gesichert (die letzten 5 automatischen bleiben). Braucht `npm run setup-db`
+  (Tabelle `trip_snapshots`).
 - 2026-12-30: Erinnerung 2 Stunden vor gebuchten Buchungen mit Uhrzeit („In 2 Stunden: …“, Uhrzeit und Ort; mit
   Ticket öffnet ein Tipp das Ticket, sonst die Buchung). Neuer Schalter „Vor Buchungen erinnern“ je Gerät, beim
   Einschalten über die Leiste mit an. Ausgelöst alle 5 Minuten von einer crontab auf dem eigenen Server

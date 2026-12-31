@@ -760,6 +760,7 @@
     />
     Maut meiden
   </label>
+  <a class="opt snap-link" href="/trip/{trip.id}/snapshots">🕓 Zwischenstände</a>
 
   <div class="stats">
     {#if route}
@@ -1242,6 +1243,11 @@
     display: flex;
     align-items: center;
     gap: 0.4rem;
+  }
+  .snap-link {
+    color: var(--link);
+    text-decoration: none;
+    white-space: nowrap;
   }
   .opt input[type="date"] {
     padding: 0.25rem 0.4rem;

@@ -10,6 +10,10 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 
 ### Hinzugefügt
 
+- 2027-01-01: Wetter auch bei Zwischenzielen und nach Uhrzeit: Mit eingetragener Abfahrt steht beim Zwischenziel
+  das Wetter zur ungefähren Ankunft („11 Uhr ⛅ 4°“), sonst der Tageswert. Tippen auf das Wetter eines Tags klappt für
+  Start, Zwischenziele und Ziel die Stunden 6, 9, 12, 15, 18 und 21 Uhr auf (am Handy zum Wischen), die Stunde der
+  Abfahrt bzw. Ankunft kommt markiert dazu. In der Tagesübersicht und bei „Heute“.
 - 2027-01-01: Wettervorhersage in der Tagesübersicht und bei „Heute“ (heute und morgen): Symbol, Höchst- und
   Tiefstwert und ab 20 % die Regenwahrscheinlichkeit, am Etappenziel bzw. am Ort des Erkundungstags. Gibt es für die
   nächsten 16 Tage, von Open-Meteo (ohne Key, nicht kommerziell, Quelle steht darunter). Die letzte Vorhersage bleibt

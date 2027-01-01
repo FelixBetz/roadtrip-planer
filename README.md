@@ -119,7 +119,7 @@ einblenden (bis 2 km neben der Strecke, wahlweise nur Schnelllader ab 50 kW).
 ### Wetter (Open-Meteo)
 
 Ohne Einrichtung: Tagesübersicht und „Heute“ zeigen für die nächsten 16 Tage die Vorhersage am Etappenziel
-bzw. am Ort des Erkundungstags. Der Browser holt die Daten direkt von <https://open-meteo.com> (ohne Key, bis
+bzw. am Ort des Erkundungstags, bei Zwischenzielen zur ungefähren Ankunft; Tippen zeigt sie nach Uhrzeit. Der Browser holt die Daten direkt von <https://open-meteo.com> (ohne Key, bis
 10.000 Abfragen am Tag je IP; nicht über den Server, weil sich dort viele die IP teilen; eine Stunde im Gerät
 zwischengespeichert). Die freie API ist nur für
 nicht-kommerzielle Nutzung; die Quelle steht unter der Vorhersage (CC BY 4.0).

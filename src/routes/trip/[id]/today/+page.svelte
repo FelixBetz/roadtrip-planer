@@ -16,7 +16,8 @@
   import { lodgingHref } from "$lib/lodgingEntries.js";
   import { invalidateAll } from "$app/navigation";
   import WeatherChip from "$lib/components/WeatherChip.svelte";
-  import { weatherAsks, weatherPlace, type DayWeather } from "$lib/weather.js";
+  import WeatherDetail from "$lib/components/WeatherDetail.svelte";
+  import { hourAt, weatherAsks, weatherPlace, type DayForecast } from "$lib/weather.js";
   import { loadWeather } from "$lib/weatherClient.js";
 
   let { data }: { data: PageData } = $props();
@@ -33,7 +34,8 @@
   });
   const found = $derived(today ? todayInPlan(plan, today) : null);
   /** Wetter heute und morgen am Ziel bzw. Ort des Erkundungstags */
-  let weather = $state(new Map<number, DayWeather>());
+  let weather = $state(new Map<number, DayForecast>());
+  let weatherOpen = $state(false);
   $effect(() => {
     const a = found ? weatherAsks(plan, today).filter((x) => x.dayNumber === found.today.dayNumber || x.dayNumber === found.tomorrow?.dayNumber) : [];
     if (!a.length) { weather = new Map(); return; }
@@ -90,7 +92,8 @@
       {#if day.type === "drive"}
         <h2>{day.from.name} → {day.to.name}</h2>
         {#if weather.get(day.dayNumber)}
-          <p class="weather-line"><WeatherChip big weather={weather.get(day.dayNumber)!} place={weatherPlace(day).name} /> <span class="muted">in {weatherPlace(day).name}</span></p>
+          <p class="weather-line"><WeatherChip big weather={weather.get(day.dayNumber)!.main} place={weatherPlace(day).name} open={weatherOpen} onclick={() => (weatherOpen = !weatherOpen)} /> <span class="muted">in {weatherPlace(day).name}</span></p>
+        {#if weatherOpen}<WeatherDetail forecast={weather.get(day.dayNumber)!} />{/if}
         {/if}
         {#if data.route}
           <p class="stats">
@@ -105,7 +108,8 @@
         {#if day.pois.length}
           <ul class="pois">
             {#each day.pois as p}
-              <li>📍 {p.stop.name} <span class="muted">· nach {fmtDuration(p.fromDayStartDuration)}{#if p.stop.visit_minutes}, {fmtDuration(p.stop.visit_minutes * 60)} Aufenthalt{/if}</span></li>
+              {@const pw = weather.get(day.dayNumber)?.places.find((x) => x.place.role === "poi" && x.place.stopId === p.stop.id)}
+              <li>📍 {p.stop.name}{#if pw}{" "}<WeatherChip hour={hourAt(pw.hours, pw.place.at)} weather={hourAt(pw.hours, pw.place.at) ? null : pw.day} place={p.stop.name} />{/if} <span class="muted">· nach {fmtDuration(p.fromDayStartDuration)}{#if p.stop.visit_minutes}, {fmtDuration(p.stop.visit_minutes * 60)} Aufenthalt{/if}</span></li>
             {/each}
           </ul>
         {/if}
@@ -113,7 +117,8 @@
       {:else}
         <h2>🏛️ Erkundungstag in {day.at.name}</h2>
         {#if weather.get(day.dayNumber)}
-          <p class="weather-line"><WeatherChip big weather={weather.get(day.dayNumber)!} place={weatherPlace(day).name} /> <span class="muted">in {weatherPlace(day).name}</span></p>
+          <p class="weather-line"><WeatherChip big weather={weather.get(day.dayNumber)!.main} place={weatherPlace(day).name} open={weatherOpen} onclick={() => (weatherOpen = !weatherOpen)} /> <span class="muted">in {weatherPlace(day).name}</span></p>
+        {#if weatherOpen}<WeatherDetail forecast={weather.get(day.dayNumber)!} />{/if}
         {/if}
         {#if day.at.rest_notes}<p class="notes">{day.at.rest_notes}</p>{/if}
       {/if}
@@ -169,7 +174,7 @@
     {#if found.tomorrow}
       {@const next = found.tomorrow}
       <section class="card soft">
-        <h2>Morgen · {fmtDate(next.date)}{#if weather.get(next.dayNumber)}{" "}<WeatherChip weather={weather.get(next.dayNumber)!} place={weatherPlace(next).name} />{/if}</h2>
+        <h2>Morgen · {fmtDate(next.date)}{#if weather.get(next.dayNumber)}{" "}<WeatherChip weather={weather.get(next.dayNumber)!.main} place={weatherPlace(next).name} />{/if}</h2>
         {#if next.type === "drive"}
           <p>
             {next.from.name} → <strong>{next.to.name}</strong>

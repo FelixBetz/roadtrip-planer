@@ -23,7 +23,8 @@
   import { isReadonly } from "$lib/offline.svelte.js";
   import type { TripNote } from "$lib/types.js";
   import WeatherChip from "$lib/components/WeatherChip.svelte";
-  import { weatherAsks, weatherPlace, type DayWeather } from "$lib/weather.js";
+  import WeatherDetail from "$lib/components/WeatherDetail.svelte";
+  import { hourAt, weatherAsks, weatherPlace, type DayForecast } from "$lib/weather.js";
   import { loadWeather } from "$lib/weatherClient.js";
   import { localIso } from "$lib/today.js";
 
@@ -59,7 +60,14 @@
   const lodgingMissing = $derived(lodgingStops.filter((s) => !s.lodging_price).length);
 
   /** Vorhersage je Tag (nur die nächsten 16 Tage; erst im Browser, der Server kennt das Datum des Geräts nicht) */
-  let weather = $state(new Map<number, DayWeather>());
+  let weather = $state(new Map<number, DayForecast>());
+  /** Tage, deren Wetter nach Uhrzeit aufgeklappt ist */
+  let weatherOpen = $state<number[]>([]);
+  const toggleWeather = (n: number) =>
+    (weatherOpen = weatherOpen.includes(n) ? weatherOpen.filter((x) => x !== n) : [...weatherOpen, n]);
+  /** Wetter an einem Zwischenziel: zur ungefähren Ankunft, ohne Abfahrtszeit der ganze Tag */
+  const poiWeather = (dayNumber: number, stopId: number) =>
+    weather.get(dayNumber)?.places.find((p) => p.place.role === "poi" && p.place.stopId === stopId) ?? null;
   const asks = $derived(typeof window === "undefined" ? [] : weatherAsks(plan, localIso(new Date())));
   $effect(() => {
     const a = asks;
@@ -261,7 +269,7 @@
               {@const n = nights(day.to)}
               <span class="nights" title="Übernachtungen in {day.to.name}">🌙 {n} {n === 1 ? "Nacht" : "Nächte"}</span>
             {/if}
-            {#if weather.get(day.dayNumber)}<WeatherChip weather={weather.get(day.dayNumber)!} place={weatherPlace(day).name} />{/if}
+            {#if weather.get(day.dayNumber)?.main}<WeatherChip weather={weather.get(day.dayNumber)!.main} place={weatherPlace(day).name} open={weatherOpen.includes(day.dayNumber)} onclick={() => toggleWeather(day.dayNumber)} />{/if}
             {#if data.route}
               <span class="day-stats">
                 {fmtKm(day.distance)} · 🚗 {fmtDuration(day.duration)}
@@ -291,6 +299,7 @@
               title="Diesen Tag im ADAC-Routenplaner öffnen (mit Mautkosten)">🟡 ADAC</a
             >
           </div>
+          {#if weatherOpen.includes(day.dayNumber) && weather.get(day.dayNumber)}<WeatherDetail forecast={weather.get(day.dayNumber)!} />{/if}
 
           {#if startNotes || day.pois.length || day.to.notes || hasLodging(day.to)}
             <ul class="day-items">
@@ -303,6 +312,11 @@
               {#each day.pois as p}
                 <li class="poi">
                   <span class="item-name">📍 {p.stop.name}</span>
+                  {#if poiWeather(day.dayNumber, p.stop.id)}
+                    {@const w = poiWeather(day.dayNumber, p.stop.id)!}
+                    {@const h = hourAt(w.hours, w.place.at)}
+                    <WeatherChip hour={h} weather={h ? null : w.day} place={p.stop.name} />
+                  {/if}
                   <span class="item-meta">
                     {fmtDuration(p.fromDayStartDuration)} ab {day.from.name}{#if p.stop.visit_minutes}{" · "}{fmtDuration(p.stop.visit_minutes * 60)} Aufenthalt{/if}
                   </span>
@@ -370,8 +384,9 @@
             {#if day.date}<span class="day-date">{fmtDayDate(day.date)}</span>{#if isToday(day.date)}<span class="today-tag">Heute</span>{/if}{/if}
             <span class="day-no">Tag {day.dayNumber}</span>
             <span class="day-route">🏛️ Erkundungstag in {day.at.name}{#if day.restCount > 1}{" "}({day.restIndex}/{day.restCount}){/if}</span>
-            {#if weather.get(day.dayNumber)}<WeatherChip weather={weather.get(day.dayNumber)!} place={day.at.name} />{/if}
+            {#if weather.get(day.dayNumber)?.main}<WeatherChip weather={weather.get(day.dayNumber)!.main} place={day.at.name} open={weatherOpen.includes(day.dayNumber)} onclick={() => toggleWeather(day.dayNumber)} />{/if}
           </div>
+          {#if weatherOpen.includes(day.dayNumber) && weather.get(day.dayNumber)}<WeatherDetail forecast={weather.get(day.dayNumber)!} />{/if}
           {#if day.at.rest_notes && day.restIndex === 1}
             <ul class="day-items">
               <li class="notes-li"><span class="item-notes">{day.at.rest_notes}</span></li>
@@ -393,7 +408,7 @@
     {/each}
   </div>
   {#if weather.size}
-    <p class="weather-credit">Wettervorhersage: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0), am Etappenziel bzw. Ort des Erkundungstags, bis 16 Tage im Voraus.</p>
+    <p class="weather-credit">Wettervorhersage: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0), am Etappenziel bzw. Ort des Erkundungstags, bei Zwischenzielen zur ungefähren Ankunft (mit eingetragener Abfahrt). Tippen auf das Wetter eines Tags zeigt es nach Uhrzeit. Bis 16 Tage im Voraus.</p>
   {/if}
 
   {#if tollCost}

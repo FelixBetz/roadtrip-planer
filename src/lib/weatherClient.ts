@@ -3,9 +3,9 @@
  * eigenen Server: Open-Meteo zählt die freien Abfragen je IP, und die Server-IPs bei Vercel teilen sich viele. Die letzte Antwort bleibt im Gerät, damit das
  * Wetter auch ohne Netz (Funkloch, Ausland) noch da ist, solange sie nicht älter als einen Tag ist.
  */
-import { openMeteoUrl, parseOpenMeteo, uniquePlaces, weatherByDay, type DayWeather, type PlaceWeather, type WeatherAsk } from './weather.js';
+import { openMeteoUrl, parseOpenMeteo, uniquePlaces, weatherByDay, type DayForecast, type PlaceWeather, type WeatherAsk } from './weather.js';
 
-const STORE = 'roadtrip-weather';
+const STORE = 'roadtrip-weather-2'; // mit Stundenwerten
 const KEEP_MS = 24 * 60 * 60_000;
 
 interface Kept { at: number; places: Record<string, PlaceWeather> }
@@ -19,7 +19,7 @@ function kept(): Kept | null {
     }
 }
 
-export async function loadWeather(asks: WeatherAsk[]): Promise<Map<number, DayWeather>> {
+export async function loadWeather(asks: WeatherAsk[]): Promise<Map<number, DayForecast>> {
     const keys = uniquePlaces(asks);
     if (!keys.length) return new Map();
     try {

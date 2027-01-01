@@ -491,9 +491,10 @@
       class="edit-toggle"
       class:on={editing}
       aria-pressed={editing}
+      aria-label={editing ? "Bearbeiten beenden" : "Route bearbeiten"}
       title={editing ? "Bearbeiten beenden: Route auf der Karte wieder sperren" : "Route auf der Karte bearbeiten (Punkte verschieben, Strecke ziehen, Orte einfügen)"}
       onclick={() => { editing = !editing; if (!editing) { cancelReroute(); map?.closePopup(); } }}
-    >{editing ? "✓ Fertig" : "✏️ Route bearbeiten"}</button>
+    >{editing ? "✓" : "✏️"}</button>
   {/if}
   {#if busy}
     <div class="busy-badge">Route wird berechnet…</div>
@@ -541,15 +542,17 @@
     top: 10px;
     right: 10px;
     z-index: 1001;
-    min-height: 36px;
+    width: 36px;
+    height: 36px;
     border: 2px solid var(--brand);
-    border-radius: 999px;
+    border-radius: 50%;
     background: var(--surface);
     color: var(--heading);
     font: inherit;
-    font-size: 0.85rem;
-    font-weight: 600;
-    padding: 0 0.8rem;
+    font-size: 1.05rem;
+    font-weight: 700;
+    line-height: 1;
+    padding: 0;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
     cursor: pointer;
   }
@@ -559,13 +562,14 @@
   }
   @media (pointer: coarse) {
     .edit-toggle {
-      min-height: 44px;
-      font-size: 1rem;
+      width: 44px;
+      height: 44px;
+      font-size: 1.25rem;
     }
   }
   .busy-badge {
     position: absolute;
-    top: 58px; /* unter dem Bearbeiten-Knopf */
+    top: 10px;
     left: 50%;
     transform: translateX(-50%);
     z-index: 1000;
@@ -579,9 +583,9 @@
 
   .reroute-bar {
     position: absolute;
-    top: 58px; /* unter dem Bearbeiten-Knopf */
+    top: 10px;
     left: 56px; /* rechts neben den Zoom-Knöpfen */
-    right: 10px;
+    right: 64px; /* links vom Bearbeiten-Knopf */
     z-index: 1000;
     display: flex;
     align-items: center;

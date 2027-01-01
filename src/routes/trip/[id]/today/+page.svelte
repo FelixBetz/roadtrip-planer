@@ -15,6 +15,9 @@
   import { openTickets } from "$lib/ticketViewer.svelte.js";
   import { lodgingHref } from "$lib/lodgingEntries.js";
   import { invalidateAll } from "$app/navigation";
+  import WeatherChip from "$lib/components/WeatherChip.svelte";
+  import { weatherAsks, weatherPlace, type DayWeather } from "$lib/weather.js";
+  import { loadWeather } from "$lib/weatherClient.js";
 
   let { data }: { data: PageData } = $props();
 
@@ -29,6 +32,15 @@
     return () => clearInterval(t);
   });
   const found = $derived(today ? todayInPlan(plan, today) : null);
+  /** Wetter heute und morgen am Ziel bzw. Ort des Erkundungstags */
+  let weather = $state(new Map<number, DayWeather>());
+  $effect(() => {
+    const a = found ? weatherAsks(plan, today).filter((x) => x.dayNumber === found.today.dayNumber || x.dayNumber === found.tomorrow?.dayNumber) : [];
+    if (!a.length) { weather = new Map(); return; }
+    let live = true;
+    loadWeather(a).then((w) => { if (live) weather = w; });
+    return () => { live = false; };
+  });
   const range = $derived(tripRange(data.stops, data.trip.start_date));
   const booked = $derived(bookingsByDay(data.bookings, data.stops).byDay);
 
@@ -77,6 +89,9 @@
       <p class="when">Tag {day.dayNumber} von {plan.days.length} · {fmtDate(day.date, true)}</p>
       {#if day.type === "drive"}
         <h2>{day.from.name} → {day.to.name}</h2>
+        {#if weather.get(day.dayNumber)}
+          <p class="weather-line"><WeatherChip big weather={weather.get(day.dayNumber)!} place={weatherPlace(day).name} /> <span class="muted">in {weatherPlace(day).name}</span></p>
+        {/if}
         {#if data.route}
           <p class="stats">
             <strong>{fmtKm(day.distance)}</strong> · 🚗 <strong>{fmtDuration(day.duration)}</strong>
@@ -97,6 +112,9 @@
         <a class="btn ghost" href={googleMapsUrl(dayStops(day.legIndices))} target="_blank" rel="noopener">🧭 Ganze Tagesstrecke in Google Maps</a>
       {:else}
         <h2>🏛️ Erkundungstag in {day.at.name}</h2>
+        {#if weather.get(day.dayNumber)}
+          <p class="weather-line"><WeatherChip big weather={weather.get(day.dayNumber)!} place={weatherPlace(day).name} /> <span class="muted">in {weatherPlace(day).name}</span></p>
+        {/if}
         {#if day.at.rest_notes}<p class="notes">{day.at.rest_notes}</p>{/if}
       {/if}
     </section>
@@ -151,7 +169,7 @@
     {#if found.tomorrow}
       {@const next = found.tomorrow}
       <section class="card soft">
-        <h2>Morgen · {fmtDate(next.date)}</h2>
+        <h2>Morgen · {fmtDate(next.date)}{#if weather.get(next.dayNumber)}{" "}<WeatherChip weather={weather.get(next.dayNumber)!} place={weatherPlace(next).name} />{/if}</h2>
         {#if next.type === "drive"}
           <p>
             {next.from.name} → <strong>{next.to.name}</strong>
@@ -172,6 +190,7 @@
       <p class="muted end">🏁 Heute ist der letzte Tag der Reise.</p>
     {/if}
   {/if}
+  {#if weather.size}<p class="muted small">Wetter: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a></p>{/if}
   {#if today && range && found}<p class="muted small">Reise vom {fmtDate(new Date(range.first + "T00:00:00"))} bis {fmtDate(new Date(addDays(range.last, 0) + "T00:00:00"))}</p>{/if}
 </div>
 
@@ -218,6 +237,13 @@
   .soft h2 {
     font-size: 1rem;
     color: var(--muted);
+  }
+  .weather-line {
+    margin: 0.2rem 0 0;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
   }
   .when {
     margin: 0 0 0.25rem;

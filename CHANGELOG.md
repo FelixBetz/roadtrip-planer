@@ -10,6 +10,10 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 
 ### Hinzugefügt
 
+- 2027-01-01: Wettervorhersage in der Tagesübersicht und bei „Heute“ (heute und morgen): Symbol, Höchst- und
+  Tiefstwert und ab 20 % die Regenwahrscheinlichkeit, am Etappenziel bzw. am Ort des Erkundungstags. Gibt es für die
+  nächsten 16 Tage, von Open-Meteo (ohne Key, nicht kommerziell, Quelle steht darunter). Die letzte Vorhersage bleibt
+  einen Tag im Gerät, damit sie auch im Funkloch da ist.
 - 2027-01-01: Satellitenbild auf der Karte: Knopf 🛰️ unter dem Standort-Knopf schaltet zwischen Straßenkarte und
   Satellit um (🗺️ zurück), die Wahl bleibt im Browser. Bilder von EOxCloudless (Sentinel-2, 2024), frei ohne Konto
   für nicht kommerzielle Nutzung mit Quellenangabe unten auf der Karte. Auflösung 10 m: Landschaft und Orte gut,

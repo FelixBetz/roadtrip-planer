@@ -22,6 +22,10 @@
   import { singleLink } from "$lib/notes.js";
   import { isReadonly } from "$lib/offline.svelte.js";
   import type { TripNote } from "$lib/types.js";
+  import WeatherChip from "$lib/components/WeatherChip.svelte";
+  import { weatherAsks, weatherPlace, type DayWeather } from "$lib/weather.js";
+  import { loadWeather } from "$lib/weatherClient.js";
+  import { localIso } from "$lib/today.js";
 
   let { data }: { data: PageData } = $props();
 
@@ -53,6 +57,17 @@
   const lodgingStops = $derived(stops.slice(1, -1).filter((s) => s.kind === "stage"));
   const lodgingTotal = $derived(lodgingStops.reduce((a, s) => a + (s.lodging_price || 0), 0));
   const lodgingMissing = $derived(lodgingStops.filter((s) => !s.lodging_price).length);
+
+  /** Vorhersage je Tag (nur die nächsten 16 Tage; erst im Browser, der Server kennt das Datum des Geräts nicht) */
+  let weather = $state(new Map<number, DayWeather>());
+  const asks = $derived(typeof window === "undefined" ? [] : weatherAsks(plan, localIso(new Date())));
+  $effect(() => {
+    const a = asks;
+    if (!a.length) { weather = new Map(); return; }
+    let live = true;
+    loadWeather(a).then((w) => { if (live) weather = w; });
+    return () => { live = false; };
+  });
 
   const color = (i: number) => SESSION_COLORS[i % SESSION_COLORS.length];
 
@@ -246,6 +261,7 @@
               {@const n = nights(day.to)}
               <span class="nights" title="Übernachtungen in {day.to.name}">🌙 {n} {n === 1 ? "Nacht" : "Nächte"}</span>
             {/if}
+            {#if weather.get(day.dayNumber)}<WeatherChip weather={weather.get(day.dayNumber)!} place={weatherPlace(day).name} />{/if}
             {#if data.route}
               <span class="day-stats">
                 {fmtKm(day.distance)} · 🚗 {fmtDuration(day.duration)}
@@ -354,6 +370,7 @@
             {#if day.date}<span class="day-date">{fmtDayDate(day.date)}</span>{#if isToday(day.date)}<span class="today-tag">Heute</span>{/if}{/if}
             <span class="day-no">Tag {day.dayNumber}</span>
             <span class="day-route">🏛️ Erkundungstag in {day.at.name}{#if day.restCount > 1}{" "}({day.restIndex}/{day.restCount}){/if}</span>
+            {#if weather.get(day.dayNumber)}<WeatherChip weather={weather.get(day.dayNumber)!} place={day.at.name} />{/if}
           </div>
           {#if day.at.rest_notes && day.restIndex === 1}
             <ul class="day-items">
@@ -375,6 +392,9 @@
       {/if}
     {/each}
   </div>
+  {#if weather.size}
+    <p class="weather-credit">Wettervorhersage: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0), am Etappenziel bzw. Ort des Erkundungstags, bis 16 Tage im Voraus.</p>
+  {/if}
 
   {#if tollCost}
     <section class="toll-card price" id="maut">
@@ -754,6 +774,11 @@
   .day-route {
     font-weight: 600;
     color: var(--heading);
+  }
+  .weather-credit {
+    margin: 0.4rem 0 0;
+    font-size: 0.8rem;
+    color: var(--muted);
   }
   .nights {
     font-size: 0.8rem;

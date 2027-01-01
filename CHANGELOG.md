@@ -10,6 +10,9 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 
 ### Hinzugefügt
 
+- 2027-01-01: Datenbank aktualisieren ohne PC: GitHub-Actions-Workflow „Datenbank aktualisieren“ führt
+  `npm run setup-db` von Hand gestartet aus, wahlweise von einem Feature-Branch vor dem Merge. `setup-db` zeigt am
+  Ende, welche Tabellen und Spalten neu angelegt wurden.
 - 2027-01-01: Route auf der Karte ist standardmäßig gesperrt, damit beim Verschieben der Karte am Handy keine
   Orte oder Wegpunkte mehr versehentlich wandern. Der Knopf „✏️ Route bearbeiten“ oben rechts auf der Karte schaltet
   Verschieben, Strecke ziehen, Wegpunkte entfernen und Orte einfügen frei, „✓ Fertig“ sperrt wieder. Nach dem Neuladen

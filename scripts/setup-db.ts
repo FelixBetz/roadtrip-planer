@@ -26,6 +26,15 @@ if (!url) {
 
 const sql = neon(url);
 
+// Welche Tabellen und Spalten es vorher gab, damit am Ende dasteht, was neu dazukam (nur Namen, keine Daten)
+async function columns(): Promise<Set<string>> {
+    const rows = await sql`
+        SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'public'
+    `;
+    return new Set(rows.map((r) => `${r.table_name}.${r.column_name}`));
+}
+const before = await columns();
+
 // users + auth_sessions sind identisch zum Routenplaner, d.h. beide Apps
 // können sich bei Bedarf dieselbe Datenbank (und dieselben Logins) teilen.
 await sql`
@@ -315,4 +324,6 @@ await sql`
 `;
 await sql`CREATE INDEX IF NOT EXISTS trip_snapshots_trip ON trip_snapshots (trip_id)`;
 
+const added = [...(await columns())].filter((c) => !before.has(c)).sort();
+console.log(added.length ? `Neu angelegt:\n  ${added.join('\n  ')}` : 'Keine neuen Tabellen oder Spalten, alles war schon da.');
 console.log('Database schema created successfully.');

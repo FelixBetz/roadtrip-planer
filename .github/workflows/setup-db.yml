@@ -1,0 +1,37 @@
+name: Datenbank aktualisieren
+
+# Führt `npm run setup-db` gegen die echte Datenbank aus. Nur von Hand (Actions > „Datenbank aktualisieren“ >
+# „Run workflow“), nie automatisch: Schemaänderungen laufen nur mit Felix' OK (docs/plan.md, Entscheidungen).
+# setup-db legt nur fehlende Tabellen und Spalten an und lässt sich gefahrlos mehrmals ausführen.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch, dessen scripts/setup-db.ts laufen soll (z.B. ein Feature-Branch vor dem Merge)'
+        required: true
+        default: main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: setup-db
+  cancel-in-progress: false
+
+jobs:
+  setup-db:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: setup-db
+        run: npm run setup-db
+        env:
+          # Repo-Secret, GitHub blendet den Wert in den Logs aus
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}

@@ -79,7 +79,12 @@ den Hash des Tokens, und das Löschen eines Kontos löscht die Zeile in `users`.
 verwenden, nicht die des Routenplaners.
 
 `npm run setup-db` kann gefahrlos erneut laufen: es legt fehlende Tabellen und Spalten an und lässt
-bestehende Daten in Ruhe. Nach einem Update (z.B. für „Gemeinsam planen“) einfach nochmal ausführen.
+bestehende Daten in Ruhe. Nach einem Update (z.B. für „Gemeinsam planen“) einfach nochmal ausführen. Am Ende
+listet es, welche Tabellen und Spalten neu dazukamen.
+
+Ohne PC geht das auch über GitHub Actions: unter Actions den Workflow „Datenbank aktualisieren“ wählen, „Run
+workflow“, den Branch eintragen (Standard `main`) und starten. Er braucht das Repo-Secret `DATABASE_URL` (Settings >
+Secrets and variables > Actions) und läuft nur von Hand, nie automatisch.
 
 ### Sicherheit
 

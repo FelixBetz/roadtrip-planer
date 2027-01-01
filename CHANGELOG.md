@@ -188,6 +188,9 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 
 ### Geändert
 
+- 2027-01-01: Kopf der Tagesübersicht kompakter: Zeitraum direkt unter dem Namen, am Handy die Zahlen als Zeile
+  („2.193 km · 23:03 h Fahrzeit · 4 Fahrtage …“), Maut und Unterkünfte enger und die Links kurz nebeneinander
+  („🧭 Google Maps“, „🟡 ADAC“).
 - 2026-12-30: Startseite: das Logo ist größer (64 px, am Handy 48 px) und steht neben Titel und Begrüßung.
 - 2026-11-01: Mautschätzung robuster und am ADAC kalibriert.
 - 2026-11-02: Ladestationen zeigen standardmäßig nur Schnelllader (ab 50 kW).

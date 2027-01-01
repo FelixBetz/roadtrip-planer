@@ -144,6 +144,9 @@
 
   <header class="cover">
     <h1 class="trip-title">🚗 {trip.name}</h1>
+    {#if startDate}
+      <p class="trip-dates">{fmtDate(startDate)}{#if endDate}{" – "}{fmtDate(endDate)}{/if}</p>
+    {/if}
     {#if trip.description}
       <p class="trip-desc">{trip.description}</p>
     {/if}
@@ -151,7 +154,7 @@
       {#if data.route}
         <div class="cstat">
           <span class="cval">{fmtKm(plan.distance)}</span>
-          <span class="clabel">Gesamt</span>
+          <span class="clabel"><span class="long">Gesamt</span></span>
         </div>
         <div class="cstat">
           <span class="cval">{fmtDuration(plan.duration)}</span>
@@ -170,14 +173,6 @@
         <span class="cval">{plan.days.length}</span>
         <span class="clabel">Tage gesamt</span>
       </div>
-      {#if startDate}
-        <div class="cstat">
-          <span class="cval small">
-            {fmtDate(startDate)}{#if endDate}{" – "}{fmtDate(endDate)}{/if}
-          </span>
-          <span class="clabel">Zeitraum</span>
-        </div>
-      {/if}
     </div>
     {#if printOpts && (printOpts.from || printOpts.to)}
       <p class="print-only print-range">Ausdruck: Tag {printOpts.from ?? 1} bis {printOpts.to ?? plan.days.length}</p>
@@ -185,7 +180,7 @@
     {#if tollCost}
       <p class="tolls price">
         💶 Maut ca. <strong>{fmtEuro(tollCost.total)}{tollCost.incomplete ? "+" : ""}</strong>
-        · <a href="#maut">Aufteilung und Rechenweg</a> <BetaBadge />
+        · <a href="#maut"><span class="long">Aufteilung und </span>Rechenweg</a> <BetaBadge />
       </p>
     {/if}
     {#if lodgingTotal > 0}
@@ -202,14 +197,14 @@
           href={googleMapsUrl(stops)}
           target="_blank"
           rel="noopener"
-          title="Die ganze Reise in Google Maps öffnen">🧭 Gesamtstrecke in Google Maps</a
+          title="Die ganze Reise in Google Maps öffnen">🧭 <span class="long">Gesamtstrecke in </span>Google Maps</a
         >
         <a
           class="gmaps adac-btn"
           href={adacUrl(stops)}
           target="_blank"
           rel="noopener"
-          title="Die ganze Reise im ADAC-Routenplaner öffnen (mit Mautkosten)">🟡 Gesamtstrecke beim ADAC (Mautrechner)</a
+          title="Die ganze Reise im ADAC-Routenplaner öffnen (mit Mautkosten)">🟡 <span class="long">Gesamtstrecke beim </span>ADAC<span class="long"> (Mautrechner)</span></a
         >
         {#if stops.length > 11}<span class="gmaps-hint">mit den wichtigsten 9 Zwischenstopps, mehr nehmen die Links nicht an</span>{/if}
       </p>
@@ -553,6 +548,11 @@
     color: var(--muted);
     margin: 0 0 1.25rem;
   }
+  .trip-dates {
+    margin: 0 0 0.75rem;
+    font-weight: 700;
+    color: var(--heading);
+  }
   .cover-stats {
     display: flex;
     flex-wrap: wrap;
@@ -568,10 +568,6 @@
     font-weight: 800;
     color: var(--heading);
   }
-  .cval.small {
-    font-size: 1.05rem;
-    line-height: 2.2rem;
-  }
   .clabel {
     font-size: 0.75rem;
     color: var(--muted);
@@ -584,9 +580,12 @@
     color: var(--warn);
   }
   .tolls {
-    margin: 1rem 0 0;
+    margin: 0.75rem 0 0;
     font-size: 0.9rem;
     color: var(--text-2);
+  }
+  .tolls + .tolls {
+    margin-top: 0.2rem;
   }
   .tolls strong {
     color: var(--warn);
@@ -950,6 +949,57 @@
   @media (max-width: 600px) {
     .summary-page {
       padding: 0.75rem 0.6rem 2rem;
+    }
+    /* Kopf kompakt: Zahlen als Zeile, kurze Beschriftungen, Links nebeneinander */
+    .top-bar {
+      margin-bottom: 0.6rem;
+    }
+    .cover {
+      padding: 0.8rem 0.7rem;
+      margin-bottom: 0.75rem;
+    }
+    .trip-title {
+      font-size: 1.3rem;
+      margin: 0;
+    }
+    .trip-dates {
+      margin: 0.1rem 0 0.5rem;
+      font-size: 0.9rem;
+    }
+    .trip-desc {
+      margin: 0.2rem 0 0.5rem;
+      font-size: 0.9rem;
+    }
+    .cover-stats {
+      gap: 0.15rem 0.9rem;
+    }
+    .cstat {
+      flex-direction: row;
+      align-items: baseline;
+      gap: 0.25rem;
+    }
+    .cval {
+      font-size: 1.05rem;
+    }
+    .clabel {
+      font-size: 0.8rem;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+    .cover .long {
+      display: none;
+    }
+    .tolls {
+      margin: 0.45rem 0 0;
+      font-size: 0.85rem;
+    }
+    .gmaps-all {
+      margin-top: 0.5rem;
+      gap: 0.4rem;
+    }
+    .gmaps-all .gmaps {
+      font-size: 0.85rem;
+      padding: 0.2rem 0.7rem;
     }
     .day-stats {
       margin-left: 0;

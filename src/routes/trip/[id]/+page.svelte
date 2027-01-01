@@ -5,7 +5,7 @@
   import { isReadonly } from "$lib/offline.svelte.js";
   import type { PageData } from "./$types.js";
   import type { GeocodeResult, RouteData, Stop, StopKind, Trip, TripMember } from "$lib/types.js";
-  import { buildPlan, fmtKm, fmtDuration, KIND_LABEL, clockMinutes, arrivalMinutes, fmtClock, type DriveDay } from "$lib/plan.js";
+  import { buildPlan, fmtKm, fmtDuration, KIND_LABEL, clockMinutes, arrivalMinutes, fmtClock, fmtBreak, type DriveDay } from "$lib/plan.js";
   import { SESSION_COLORS } from "$lib/colors.js";
   import { estimateTolls, tollsForLegs, fmtEuro } from "$lib/tolls.js";
   import { lodgingNavUrl } from "$lib/gmaps.js";
@@ -913,7 +913,7 @@
                     {#if s.kind === "stage" && !isFirst}· {dayLabelFor(s)}{/if}
                     {#if s.kind === "stage" && s.rest_days > 0 && !isLast}· +{s.rest_days} Erkundungstag{s.rest_days > 1 ? "e" : ""}{/if}
                     {#if arrivalAt.has(s.id)}· an ca. {fmtClock(arrivalAt.get(s.id)!)}{/if}
-                    {#if s.depart_time && !isLast && (isFirst || s.kind === "stage")}· ab {s.depart_time}{/if}
+                    {#if s.depart_time && !isLast && (isFirst || s.kind === "stage")}· ab {s.depart_time}{#if s.break_minutes}{" "}({fmtBreak(s.break_minutes)} Pause){/if}{/if}
                     {#if s.notes}· 📝{/if}
                     {#if countsAt(s.id).total}· 🎫 {countsAt(s.id).total}{/if}
                   </span>
@@ -1130,7 +1130,7 @@
             </span>
           </label>
           <label>
-            Pausen unterwegs (Minuten, ungefähr)
+            <span>Pausen unterwegs (Minuten, ungefähr){#if s.break_minutes}{" "}<span class="break-echo">({fmtBreak(s.break_minutes)} Pause)</span>{/if}</span>
             <input
               type="number" min="0" step="15" inputmode="numeric"
               value={s.break_minutes ?? 0}
@@ -1140,7 +1140,7 @@
           {#if departAt !== null && driveDay && route}
             <p class="arrival-hint">
               🏁 Ankunft in {driveDay.to.name} ca. <strong>{fmtClock(arrivalMinutes(departAt, driveDay.duration, driveDay.visitMinutes, Math.max(0, s.break_minutes || 0)))}</strong>
-              <br /><small>{fmtDuration(driveDay.duration)} Fahrt{#if driveDay.visitMinutes}{" + "}{fmtDuration(driveDay.visitMinutes * 60)} Aufenthalt{/if}{#if s.break_minutes}{" + "}{fmtDuration(s.break_minutes * 60)} Pause{/if}</small>
+              <br /><small>{fmtDuration(driveDay.duration)} Fahrt{#if driveDay.visitMinutes}{" + "}{fmtDuration(driveDay.visitMinutes * 60)} Aufenthalt{/if}{#if s.break_minutes}{" + "}{fmtBreak(s.break_minutes)} Pause{/if}</small>
             </p>
           {:else}
             <p class="arrival-hint muted-hint">Freiwillig. Mit Abfahrt zeigt die Tagesübersicht die ungefähre Ankunft am Abend.</p>
@@ -1793,6 +1793,10 @@
     color: var(--text);
   }
   .arrival-hint small {
+    color: var(--muted);
+  }
+  .break-echo {
+    font-weight: 400;
     color: var(--muted);
   }
   .muted-hint {

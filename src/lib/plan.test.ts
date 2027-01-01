@@ -196,3 +196,14 @@ test('Ankunft: ohne Route keine Uhrzeit, über Mitternacht mit Hinweis, ungülti
     assert.equal(clockMinutes(''), null);
     assert.equal(clockMinutes(undefined), null);
 });
+
+test('Pause lesbar und Tageszeile mit Pause in Klammern', async () => {
+    const { fmtBreak, fmtDayTimes } = await import('./plan.js');
+    assert.equal(fmtBreak(60), '1 h');
+    assert.equal(fmtBreak(90), '1 h 30 min');
+    assert.equal(fmtBreak(45), '45 min');
+    assert.equal(fmtDayTimes({ departTime: '06:00', breakMinutes: 60, arrival: 1010 }), 'Abfahrt 06:00 · Ankunft ca. 16:50 (1 h Pause)');
+    assert.equal(fmtDayTimes({ departTime: '06:00', breakMinutes: 0, arrival: 950 }), 'Abfahrt 06:00 · Ankunft ca. 15:50');
+    assert.equal(fmtDayTimes({ departTime: '06:00', breakMinutes: 30, arrival: null }), 'Abfahrt 06:00 (30 min Pause)');
+    assert.equal(fmtDayTimes({ departTime: '', breakMinutes: 30, arrival: null }), '');
+});

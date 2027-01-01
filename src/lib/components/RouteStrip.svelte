@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { RouteData, Stop } from "$lib/types.js";
   import type { TripPlan } from "$lib/plan.js";
-  import { fmtKm, fmtDuration, fmtDate } from "$lib/plan.js";
+  import { fmtKm, fmtDuration, fmtDate, fmtDayTimes } from "$lib/plan.js";
   import { SESSION_COLORS } from "$lib/colors.js";
   import { flushSync, onMount } from "svelte";
 
@@ -198,6 +198,7 @@
                 <span class="vday" style="--c:{SESSION_COLORS[day.colorIndex % SESSION_COLORS.length]}">Tag {day.dayNumber}</span>
               {/if}
               {#if legsOk}<span>{fmtKm(g.distance)} · {fmtDuration(g.duration)}</span>{/if}
+              {#if day?.departTime}<span class="vtimes">🕗 {fmtDayTimes(day)}</span>{/if}
             </span>
           </li>
         {/if}

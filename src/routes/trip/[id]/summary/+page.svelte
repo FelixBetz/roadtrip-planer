@@ -1,7 +1,7 @@
 <script lang="ts">
   import BetaBadge from "$lib/components/BetaBadge.svelte";
   import type { PageData } from "./$types.js";
-  import { buildPlan, fmtKm, fmtDuration, fmtDate, fmtDayDate, isToday, fmtClock } from "$lib/plan.js";
+  import { buildPlan, fmtKm, fmtDuration, fmtDate, fmtDayDate, isToday, fmtDayTimes } from "$lib/plan.js";
   import { SESSION_COLORS } from "$lib/colors.js";
   import { estimateTolls, tollsForLegs, fmtEuro, COUNTRY_NAME, TOLL_RULES, TOLL_SOURCES } from "$lib/tolls.js";
   import RouteStrip from "$lib/components/RouteStrip.svelte";
@@ -250,7 +250,7 @@
               <span class="day-stats">
                 {fmtKm(day.distance)} · 🚗 {fmtDuration(day.duration)}
                 {#if day.visitMinutes > 0}<span class="visit">+ {fmtDuration(day.visitMinutes * 60)} Besichtigung</span>{/if}
-                {#if day.breakMinutes > 0}<span class="visit">+ {fmtDuration(day.breakMinutes * 60)} Pause</span>{/if}
+                {#if day.breakMinutes > 0 && !day.departTime}<span class="visit">+ {fmtDuration(day.breakMinutes * 60)} Pause</span>{/if}
                 {#if tollFor(day.legIndices)}
                   {@const t = tollFor(day.legIndices)!}
                   <a class="day-toll" href="#maut">💶 ca. {fmtEuro(t.total)}{t.incomplete ? "+" : ""}</a>
@@ -258,7 +258,7 @@
               </span>
             {/if}
             {#if day.departTime}
-              <span class="day-clock">🕗 Abfahrt {day.departTime}{#if day.arrival !== null}{" · "}Ankunft ca. <strong>{fmtClock(day.arrival)}</strong>{/if}</span>
+              <span class="day-clock">🕗 {fmtDayTimes(day)}</span>
             {/if}
             <a
               class="gmaps"

@@ -10,6 +10,9 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 
 ### Hinzugefügt
 
+- 2027-01-01: Pause steht überall in Klammern bei Abfahrt und Ankunft, z.B. „Abfahrt 06:00 · Ankunft ca. 16:50 (1 h
+  Pause)“: Tagesübersicht, „Heute“, senkrechte Gesamtstrecke am Handy, Ortsliste („ab 06:00 (1 h Pause)“) und im
+  Bearbeiten-Fenster neben dem Minutenfeld.
 - 2027-01-01: Der Tipp zum Bearbeiten über der Ortsliste steht nicht mehr immer da, sondern kommt über ⓘ neben
   „🔒 Route gesperrt“.
 - 2027-01-01: Standort „nicht erlaubt“: Es öffnet sich ein Fenster mit den Schritten zum Freigeben für das

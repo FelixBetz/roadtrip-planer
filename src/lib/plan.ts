@@ -167,6 +167,21 @@ export function fmtClock(minutes: number): string {
     return days > 0 ? `${text} (+${days} ${days === 1 ? 'Tag' : 'Tage'})` : text;
 }
 
+/** Pause lesbar: 60 → „1 h“, 90 → „1 h 30 min“, 45 → „45 min“ */
+export function fmtBreak(minutes: number): string {
+    const h = Math.floor(minutes / 60), m = minutes % 60;
+    return [h && `${h} h`, m && `${m} min`].filter(Boolean).join(' ') || '0 min';
+}
+
+/** Uhrzeiten eines Fahrtags als eine Zeile, z.B. „Abfahrt 06:00 · Ankunft ca. 16:50 (1 h Pause)“; '' ohne Abfahrt */
+export function fmtDayTimes(day: Pick<DriveDay, 'departTime' | 'breakMinutes' | 'arrival'>): string {
+    if (!day.departTime) return '';
+    const pause = day.breakMinutes > 0 ? ` (${fmtBreak(day.breakMinutes)} Pause)` : '';
+    return day.arrival !== null
+        ? `Abfahrt ${day.departTime} · Ankunft ca. ${fmtClock(day.arrival)}${pause}`
+        : `Abfahrt ${day.departTime}${pause}`;
+}
+
 // -- Formatierung --------------------------------------------------
 
 export function fmtKm(meters: number): string {

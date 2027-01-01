@@ -94,8 +94,16 @@ export async function getTrip(id: number): Promise<Trip | null> {
 
 export async function createTrip(data: NewTrip): Promise<Trip> {
     const rows = await sql`
-        INSERT INTO trips (user_id, name, description, updated_by)
-        VALUES (${data.user_id}, ${data.name}, ${data.description}, ${data.user_id})
+        INSERT INTO trips (user_id, name, description, updated_by, avoid_highways, avoid_tolls)
+        SELECT ${data.user_id}, ${data.name}, ${data.description}, ${data.user_id},
+               COALESCE(last.avoid_highways, 0), COALESCE(last.avoid_tolls, 0)
+        -- "Autobahn/Maut meiden" von der zuletzt bearbeiteten eigenen Reise übernehmen
+        FROM (SELECT 1) AS one
+        LEFT JOIN LATERAL (
+            SELECT avoid_highways, avoid_tolls FROM trips
+            WHERE user_id = ${data.user_id}
+            ORDER BY updated_at DESC, id DESC LIMIT 1
+        ) AS last ON TRUE
         RETURNING id
     `;
     return (await getTrip((rows[0] as { id: number }).id))!;

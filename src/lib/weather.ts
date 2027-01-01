@@ -9,7 +9,7 @@ import { addDays, localIso } from './today.js';
 
 /** So viele Tage (heute eingeschlossen) liefert Open-Meteo höchstens */
 export const FORECAST_DAYS = 16;
-/** Mehr Orte nimmt /api/weather nicht in einer Abfrage */
+/** Höchstens so viele Orte in einer Abfrage */
 export const MAX_PLACES = 30;
 
 export interface DayWeather {
@@ -53,7 +53,20 @@ export function weatherAsks(plan: TripPlan, today: string): WeatherAsk[] {
 /** Die verschiedenen Orte der Abfragen, höchstens MAX_PLACES (die ersten Tage zuerst) */
 export const uniquePlaces = (asks: WeatherAsk[]) => [...new Set(asks.map((a) => a.key))].slice(0, MAX_PLACES);
 
-/** Antwort von /api/weather auf die Tage verteilen */
+/** Adresse der Abfrage bei Open-Meteo für Orte als „lat,lon“ (placeKey) */
+export function openMeteoUrl(keys: string[]): string {
+    const coords = keys.map((k) => k.split(','));
+    const params = new URLSearchParams({
+        latitude: coords.map((c) => c[0]).join(','),
+        longitude: coords.map((c) => c[1]).join(','),
+        daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+        timezone: 'auto',
+        forecast_days: String(FORECAST_DAYS),
+    });
+    return `https://api.open-meteo.com/v1/forecast?${params}`;
+}
+
+/** Vorhersage je Ort auf die Tage verteilen */
 export function weatherByDay(asks: WeatherAsk[], places: Record<string, PlaceWeather>): Map<number, DayWeather> {
     const out = new Map<number, DayWeather>();
     for (const a of asks) {

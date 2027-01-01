@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildPlan } from './plan.js';
 import { testTrip } from './testTrip.js';
-import { fmtWeather, parseOpenMeteo, placeKey, uniquePlaces, weatherAsks, weatherByDay, weatherLabel, weatherTitle } from './weather.js';
+import { fmtWeather, openMeteoUrl, parseOpenMeteo, placeKey, uniquePlaces, weatherAsks, weatherByDay, weatherLabel, weatherTitle } from './weather.js';
 
 // Ulm → Bozen (Fahrtag 1, Ruhetag 2) → Verona (Zwischenziel) → Bologna (Fahrtag 3)
 const { trip, stops, route } = testTrip('2026-05-05');
@@ -64,4 +64,12 @@ test('weather reads briefly, rain only from 20 %', () => {
     assert.equal(weatherLabel(81).text, 'Regenschauer');
     assert.equal(weatherTitle({ code: 63, max: 18, min: 11, rain: 70 }, 'Bologna'),
         'Bologna: Regen, 11 bis 18 °C, Regenwahrscheinlichkeit 70 % (Vorhersage: Open-Meteo)');
+});
+
+test('one Open-Meteo request asks for all places', () => {
+    const u = new URL(openMeteoUrl(['46.50,11.35', '44.49,11.34']));
+    assert.equal(u.host, 'api.open-meteo.com');
+    assert.equal(u.searchParams.get('latitude'), '46.50,44.49');
+    assert.equal(u.searchParams.get('longitude'), '11.35,11.34');
+    assert.equal(u.searchParams.get('forecast_days'), '16');
 });

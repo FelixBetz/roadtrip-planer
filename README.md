@@ -119,8 +119,9 @@ einblenden (bis 2 km neben der Strecke, wahlweise nur Schnelllader ab 50 kW).
 ### Wetter (Open-Meteo)
 
 Ohne Einrichtung: Tagesübersicht und „Heute“ zeigen für die nächsten 16 Tage die Vorhersage am Etappenziel
-bzw. am Ort des Erkundungstags. Die Daten kommen über `/api/weather` von <https://open-meteo.com> (ohne Key,
-bis 10.000 Abfragen am Tag, je Ort eine Stunde zwischengespeichert). Die freie API ist nur für
+bzw. am Ort des Erkundungstags. Der Browser holt die Daten direkt von <https://open-meteo.com> (ohne Key, bis
+10.000 Abfragen am Tag je IP; nicht über den Server, weil sich dort viele die IP teilen; eine Stunde im Gerät
+zwischengespeichert). Die freie API ist nur für
 nicht-kommerzielle Nutzung; die Quelle steht unter der Vorhersage (CC BY 4.0).
 
 ### Tickets (Vercel Blob)
@@ -182,7 +183,6 @@ src/routes/
                             members (Teilen)
 static/manifest.webmanifest App-Manifest; die Icons in static/icons/ erzeugt scripts/make-icons.ps1
   api/geocode/...           Ortssuche + Reverse-Geocoding
-  api/weather/              Wettervorhersage je Ort (Open-Meteo)
   api/push/                 Benachrichtigungen auf diesem Gerät (ein-/ausschalten, Schalter, Test)
   api/cron/                 Läufe (tickets, morning, evening; reminders vom eigenen Server), geschützt mit CRON_SECRET
 ```

@@ -1,8 +1,9 @@
 /**
- * Holt die Vorhersage für die Reisetage von /api/weather. Die letzte Antwort bleibt im Gerät, damit das
+ * Holt die Vorhersage für die Reisetage direkt im Browser von Open-Meteo (CORS erlaubt). Nicht über den
+ * eigenen Server: Open-Meteo zählt die freien Abfragen je IP, und die Server-IPs bei Vercel teilen sich viele. Die letzte Antwort bleibt im Gerät, damit das
  * Wetter auch ohne Netz (Funkloch, Ausland) noch da ist, solange sie nicht älter als einen Tag ist.
  */
-import { uniquePlaces, weatherByDay, type DayWeather, type PlaceWeather, type WeatherAsk } from './weather.js';
+import { openMeteoUrl, parseOpenMeteo, uniquePlaces, weatherByDay, type DayWeather, type PlaceWeather, type WeatherAsk } from './weather.js';
 
 const STORE = 'roadtrip-weather';
 const KEEP_MS = 24 * 60 * 60_000;
@@ -22,9 +23,13 @@ export async function loadWeather(asks: WeatherAsk[]): Promise<Map<number, DayWe
     const keys = uniquePlaces(asks);
     if (!keys.length) return new Map();
     try {
-        const res = await fetch(`/api/weather?at=${encodeURIComponent(keys.join(';'))}`);
+        const k = kept();
+        // dieselben Orte innerhalb einer Stunde nicht nochmal abfragen
+        if (k && Date.now() - k.at < 60 * 60_000 && keys.every((x) => k.places[x])) return weatherByDay(asks, k.places);
+        const res = await fetch(openMeteoUrl(keys));
         if (!res.ok) throw new Error(String(res.status));
-        const { places } = (await res.json()) as { places: Record<string, PlaceWeather> };
+        const list = parseOpenMeteo(await res.json(), keys.length);
+        const places = Object.fromEntries(keys.map((x, i) => [x, list[i]]));
         try {
             const old = kept()?.places ?? {};
             localStorage.setItem(STORE, JSON.stringify({ at: Date.now(), places: { ...old, ...places } }));

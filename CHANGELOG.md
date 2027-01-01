@@ -10,6 +10,8 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 
 ### Hinzugefügt
 
+- 2027-01-01: Der Tipp zum Bearbeiten über der Ortsliste steht nicht mehr immer da, sondern kommt über ⓘ neben
+  „🔒 Route gesperrt“.
 - 2027-01-01: Standort „nicht erlaubt“: Es öffnet sich ein Fenster mit den Schritten zum Freigeben für das
   eigene Gerät (iPhone Safari, iPhone Chrome, Android im Browser, Android als App, PC) und „Nochmal versuchen“.
   Ein direkter Link in die Einstellungen geht nicht, das lassen Handy und Browser nicht zu. Der Hinweis auf der

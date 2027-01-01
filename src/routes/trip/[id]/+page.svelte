@@ -593,6 +593,8 @@
 
   /** Route bearbeiten (Karte und Ortsliste): standardmäßig gesperrt, damit nichts aus Versehen verrutscht */
   let editing = $state(false);
+  /** Erklärung zum Bearbeiten, per ⓘ einblendbar */
+  let editHelp = $state(false);
   /** Gesperrt für Umsortieren, Löschen und Verschieben: Bearbeiten aus, Berechnung läuft oder ohne Netz */
   const routeLocked = $derived(!editing || busy || isReadonly());
 
@@ -845,19 +847,26 @@
           </ul>
         {/if}
       </div>
-      <p class="hint">
-        Tipp: Auf die Strecke tippen oder klicken, um ein Etappen- oder Zwischenziel einzufügen.
-        Strecke mit der Maus ziehen (am Handy: antippen, „Strecke verlegen“), um die Route über
-        eine andere Straße zu führen. Vorher „✏️ Route bearbeiten“ einschalten, sonst ist die Route gesperrt.
-      </p>
 
       {#if stops.length > 1 && !isReadonly()}
         <div class="edit-bar" class:on={editing}>
-          <span>{editing ? "Reihenfolge und Orte änderbar" : "🔒 Route gesperrt"}</span>
-          <button type="button" aria-pressed={editing} onclick={() => (editing = !editing)}>
+          <span class="edit-bar-label">
+            {editing ? "Reihenfolge und Orte änderbar" : "🔒 Route gesperrt"}
+            <button type="button" class="info-btn" aria-expanded={editHelp} aria-label="Wie bearbeite ich die Route?"
+              onclick={() => (editHelp = !editHelp)}>ⓘ</button>
+          </span>
+          <button type="button" class="edit-toggle-btn" aria-pressed={editing} onclick={() => (editing = !editing)}>
             {editing ? "✓ Fertig" : "✏️ Route bearbeiten"}
           </button>
         </div>
+        {#if editHelp}
+          <p class="hint">
+            Mit „✏️ Route bearbeiten“ (oder dem Stift auf der Karte) lässt sich die Route ändern: Orte mit ⠿ ziehen
+            oder mit ↑ ↓ umsortieren. Auf der Karte auf die Strecke tippen, um ein Etappen- oder Zwischenziel
+            einzufügen, oder die Strecke ziehen (am Handy: antippen, „Strecke verlegen“), um sie über eine andere
+            Straße zu führen. „✓ Fertig“ sperrt wieder.
+          </p>
+        {/if}
       {/if}
 
       <ol class="stops">
@@ -1503,7 +1512,23 @@
     border-color: var(--brand);
     color: var(--heading);
   }
-  .edit-bar button {
+  .edit-bar-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    white-space: nowrap;
+  }
+  .edit-bar .info-btn {
+    border: none;
+    background: none;
+    color: var(--muted);
+    font-size: 1.05rem;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+    cursor: pointer;
+  }
+  .edit-bar .edit-toggle-btn {
     flex: none;
     min-height: 36px;
     border: 2px solid var(--brand);
@@ -1515,12 +1540,28 @@
     padding: 0 0.8rem;
     cursor: pointer;
   }
-  .edit-bar.on button {
+  .edit-bar.on .edit-toggle-btn {
     background: var(--brand);
     color: var(--on-accent);
   }
   @media (pointer: coarse) {
-    .edit-bar button {
+    .edit-bar-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    white-space: nowrap;
+  }
+  .edit-bar .info-btn {
+    border: none;
+    background: none;
+    color: var(--muted);
+    font-size: 1.05rem;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+    cursor: pointer;
+  }
+  .edit-bar .edit-toggle-btn {
       min-height: 44px;
       font-size: 1rem;
     }

@@ -70,6 +70,97 @@
     try { localStorage.setItem(CHARGER_PREF, v); } catch { /* egal */ }
   }
 
+  // Eigener Standort (GPS): blauer Punkt mit Genauigkeitskreis. Bleibt an, bis man ihn ausschaltet;
+  // ist die Erlaubnis schon erteilt, startet er beim Öffnen der Karte von selbst.
+  const LOCATE_PREF = "roadtrip.showLocation";
+  let locating = $state(false);
+  let locateError = $state<string | null>(null);
+  let watchId: number | null = null;
+  let locMarker: any = null;
+  let locCircle: any = null;
+  let lastPos: [number, number] | null = null;
+  let centerOnFix = false;
+
+  function startLocate(center: boolean) {
+    if (!("geolocation" in navigator)) { locateError = "Standort wird von diesem Gerät nicht unterstützt"; return; }
+    locateError = null;
+    centerOnFix = center;
+    if (watchId !== null) return;
+    locating = true;
+    watchId = navigator.geolocation.watchPosition(onPosition, onPositionError, {
+      enableHighAccuracy: true,
+      maximumAge: 10_000,
+      timeout: 30_000,
+    });
+  }
+
+  function stopLocate() {
+    if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+    locating = false;
+    lastPos = null;
+    if (locMarker) map?.removeLayer(locMarker);
+    if (locCircle) map?.removeLayer(locCircle);
+    locMarker = locCircle = null;
+  }
+
+  function onPosition(p: GeolocationPosition) {
+    if (!map || !L) return;
+    locateError = null;
+    const ll: [number, number] = [p.coords.latitude, p.coords.longitude];
+    lastPos = ll;
+    const acc = Math.min(p.coords.accuracy, 5000);
+    if (!locMarker) {
+      locCircle = L.circle(ll, { radius: acc, color: "#2563eb", weight: 1, opacity: 0.5, fillColor: "#3b82f6", fillOpacity: 0.12, interactive: false }).addTo(map);
+      locMarker = L.marker(ll, {
+        zIndexOffset: 3000,
+        interactive: false,
+        keyboard: false,
+        icon: L.divIcon({ className: "", html: `<div class="loc-dot"></div>`, iconSize: [20, 20], iconAnchor: [10, 10] }),
+      }).addTo(map);
+    } else {
+      locMarker.setLatLng(ll);
+      locCircle.setLatLng(ll).setRadius(acc);
+    }
+    if (centerOnFix) {
+      centerOnFix = false;
+      map.setView(ll, Math.max(map.getZoom(), 13));
+    }
+  }
+
+  function onPositionError(e: GeolocationPositionError) {
+    if (e.code === e.PERMISSION_DENIED) {
+      stopLocate();
+      setLocatePref(false);
+      locateError = "Standort nicht erlaubt – in den Browser-Einstellungen freigeben";
+    } else if (!lastPos) {
+      // Kein Fix (Tunnel, GPS aus): weiter versuchen, nur Hinweis zeigen
+      locateError = e.code === e.TIMEOUT ? "Warte auf GPS …" : "Standort gerade nicht verfügbar";
+    }
+  }
+
+  function setLocatePref(v: boolean) {
+    try { localStorage.setItem(LOCATE_PREF, v ? "1" : "0"); } catch { /* egal */ }
+  }
+
+  /** Knopf: aus → an und hinzoomen; an, aber Standort nicht im Bild → hinzoomen; sonst aus */
+  function toggleLocate() {
+    if (!locating) { setLocatePref(true); startLocate(true); return; }
+    if (lastPos && !map.getBounds().contains(lastPos)) { map.setView(lastPos, Math.max(map.getZoom(), 13)); return; }
+    setLocatePref(false);
+    stopLocate();
+    locateError = null;
+  }
+
+  async function autoLocate() {
+    try { if (localStorage.getItem(LOCATE_PREF) === "0") return; } catch { /* egal */ }
+    try {
+      const st = await navigator.permissions?.query({ name: "geolocation" as PermissionName });
+      // Ohne Nachfrage nur, wenn schon erlaubt; sonst erst auf Knopfdruck
+      if (st?.state === "granted") startLocate(false);
+    } catch { /* Permissions-API fehlt (ältere Safari): erst auf Knopfdruck */ }
+  }
+
   // Drag-auf-der-Strecke-Zustand
   let pending: { legIndex: number; start: any } | null = null;
   let ghost: any = null;
@@ -148,9 +239,13 @@
 
     requestAnimationFrame(() => map?.invalidateSize());
     render();
+    autoLocate();
   });
 
-  onDestroy(() => map?.remove());
+  onDestroy(() => {
+    if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+    map?.remove();
+  });
 
   // Neu zeichnen, sobald sich Daten ändern
   $effect(() => {
@@ -496,6 +591,19 @@
       onclick={() => { editing = !editing; if (!editing) { cancelReroute(); map?.closePopup(); } }}
     >{editing ? "✓" : "✏️"}</button>
   {/if}
+  <button
+    type="button"
+    class="locate-toggle"
+    class:on={locating}
+    class:solo={readonly}
+    aria-pressed={locating}
+    aria-label={locating ? "Meinen Standort ausblenden" : "Meinen Standort zeigen"}
+    title={locating ? "Standort wird angezeigt. Tippen: hinspringen, wenn nicht im Bild, sonst ausblenden" : "Meinen Standort (GPS) auf der Karte zeigen"}
+    onclick={toggleLocate}
+  ><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" stroke-width="2"/></svg></button>
+  {#if locateError}
+    <div class="locate-error" class:solo={readonly} role="status">{locateError}</div>
+  {/if}
   {#if busy}
     <div class="busy-badge">Route wird berechnet…</div>
   {:else if reroute}
@@ -566,6 +674,72 @@
       height: 44px;
       font-size: 1.25rem;
     }
+  }
+  .locate-toggle {
+    position: absolute;
+    top: 54px; /* unter dem Bearbeiten-Knopf */
+    right: 10px;
+    z-index: 1001;
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--border-strong);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--heading);
+    padding: 0;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    cursor: pointer;
+  }
+  .locate-toggle.solo {
+    top: 10px;
+  }
+  .locate-toggle.on {
+    color: #2563eb;
+    border-color: #2563eb;
+  }
+  .locate-error {
+    position: absolute;
+    top: 96px;
+    right: 10px;
+    z-index: 1000;
+    max-width: min(18rem, calc(100% - 70px));
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.8rem;
+    padding: 0.3rem 0.6rem;
+    border-radius: var(--radius-sm);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  }
+  .locate-error.solo {
+    top: 52px;
+  }
+  @media (pointer: coarse) {
+    .locate-toggle {
+      top: 62px;
+      width: 44px;
+      height: 44px;
+    }
+    .locate-toggle.solo {
+      top: 10px;
+    }
+    .locate-error {
+      top: 114px;
+    }
+    .locate-error.solo {
+      top: 62px;
+    }
+  }
+  :global(.loc-dot) {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #2563eb;
+    border: 3px solid #fff;
+    box-sizing: border-box;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.35), 0 1px 4px rgba(0, 0, 0, 0.35);
   }
   .busy-badge {
     position: absolute;

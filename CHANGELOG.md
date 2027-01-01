@@ -11,7 +11,8 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 ### Hinzugefügt
 
 - 2027-01-01: Notiz und Bilder zu Sehenswürdigkeiten: Tippen auf den Namen öffnet ein Fenster mit Abhaken, Name,
-  Notiz und Bildern (Screenshots, Fotos, PDFs, mehrere auf einmal, höchstens 10 je Sehenswürdigkeit). Die Bilder liegen
+  Notiz und Bildern (Screenshots, Fotos, PDFs, mehrere auf einmal, höchstens 10 je Sehenswürdigkeit). Am PC auch
+  per Drag & Drop oder mit Strg+V aus der Zwischenablage. Die Bilder liegen
   wie Tickets im privaten Speicher, zählen zu denselben Grenzen und sind nach dem Öffnen der Reise auch offline da.
   Datenbank: `trip_sights.notes` und `trip_booking_files.sight_id` (setup-db), bis dahin bleibt beides aus.
 - 2027-01-01: Sehenswürdigkeiten je Ort zum Abhaken: Beim aufgeklappten Ort in der Ortsliste „＋ Sehenswürdigkeit“,

@@ -535,7 +535,7 @@
   let dragFrame = 0;
 
   function startDrag(e: PointerEvent, from: number) {
-    if (busy || e.button > 0) return;
+    if (routeLocked || e.button > 0) return;
     e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     drag = { from, to: from, pointerId: e.pointerId };
@@ -590,6 +590,11 @@
   }
 
   // ── Handy: Karte und Routenplanung als zwei eigene Ansichten ───────
+
+  /** Route bearbeiten (Karte und Ortsliste): standardmäßig gesperrt, damit nichts aus Versehen verrutscht */
+  let editing = $state(false);
+  /** Gesperrt für Umsortieren, Löschen und Verschieben: Bearbeiten aus, Berechnung läuft oder ohne Netz */
+  const routeLocked = $derived(!editing || busy || isReadonly());
 
   /** Handy: welche Ansicht gerade zu sehen ist (am PC stehen beide nebeneinander) */
   let mobileView = $state<"route" | "map">("route");
@@ -843,8 +848,17 @@
       <p class="hint">
         Tipp: Auf die Strecke tippen oder klicken, um ein Etappen- oder Zwischenziel einzufügen.
         Strecke mit der Maus ziehen (am Handy: antippen, „Strecke verlegen“), um die Route über
-        eine andere Straße zu führen.
+        eine andere Straße zu führen. Vorher „✏️ Route bearbeiten“ einschalten, sonst ist die Route gesperrt.
       </p>
+
+      {#if stops.length > 1 && !isReadonly()}
+        <div class="edit-bar" class:on={editing}>
+          <span>{editing ? "Reihenfolge und Orte änderbar" : "🔒 Route gesperrt"}</span>
+          <button type="button" aria-pressed={editing} onclick={() => (editing = !editing)}>
+            {editing ? "✓ Fertig" : "✏️ Route bearbeiten"}
+          </button>
+        </div>
+      {/if}
 
       <ol class="stops">
         {#each stops as s, i (s.id)}
@@ -853,7 +867,7 @@
           {#if s.kind === "via" && !isFirst && !isLast}
             <li class="via-row">
               <span>• Wegpunkt (gezogen)</span>
-              <button class="icon" title="Entfernen" onclick={() => removeStop(i)} disabled={busy}>✕</button>
+              {#if !routeLocked}<button class="icon" title="Entfernen" onclick={() => removeStop(i)}>✕</button>{/if}
             </li>
           {:else}
             {@const vk = visibleIdx.indexOf(i)}
@@ -867,9 +881,10 @@
               class:drop-below={drag && drag.to !== drag.from && drag.to === vk && vk > drag.from}
             >
               <div class="stop-head">
+                {#if !routeLocked}
                 <span
                   class="drag-handle"
-                  class:disabled={busy || visibleIdx.length < 2}
+                  class:disabled={visibleIdx.length < 2}
                   title="Ziehen, um die Reihenfolge zu ändern"
                   role="button"
                   tabindex="-1"
@@ -880,6 +895,7 @@
                   onpointercancel={(e) => endDrag(e, true)}
                   >⠿</span
                 >
+                {/if}
                 <button class="stop-title" onclick={() => select(s.id)}>
                   <span class="stop-icon">{isFirst ? "🚩" : isLast ? "🏁" : s.kind === "poi" ? "📍" : "🏨"}</span>
                   <span class="stop-name">{s.name || "Ort"}</span>
@@ -893,11 +909,13 @@
                     {#if countsAt(s.id).total}· 🎫 {countsAt(s.id).total}{/if}
                   </span>
                 </button>
+                {#if !routeLocked}
                 <div class="stop-actions">
-                  <button class="icon" title="Nach oben" disabled={busy || vk === 0} onclick={() => moveStop(i, -1)}>↑</button>
-                  <button class="icon" title="Nach unten" disabled={busy || vk === visibleIdx.length - 1} onclick={() => moveStop(i, 1)}>↓</button>
-                  <button class="icon" title="Löschen" disabled={busy} onclick={() => removeStop(i)}>✕</button>
+                  <button class="icon" title="Nach oben" disabled={vk === 0} onclick={() => moveStop(i, -1)}>↑</button>
+                  <button class="icon" title="Nach unten" disabled={vk === visibleIdx.length - 1} onclick={() => moveStop(i, 1)}>↓</button>
+                  <button class="icon" title="Löschen" onclick={() => removeStop(i)}>✕</button>
                 </div>
+                {/if}
               </div>
 
               {#if s.id === selectedId}
@@ -944,10 +962,10 @@
 
       <div class="list-actions">
         {#if stops.length >= 2 && (stops[0].lat !== stops[stops.length - 1].lat || stops[0].lon !== stops[stops.length - 1].lon)}
-          <button onclick={backToStart} disabled={busy}>↩ Zurück zum Start ({stops[0].name})</button>
+          <button onclick={backToStart} disabled={routeLocked}>↩ Zurück zum Start ({stops[0].name})</button>
         {/if}
         {#if viaCount > 0}
-          <button onclick={removeAllVias} disabled={busy}>Gezogene Wegpunkte entfernen ({viaCount})</button>
+          <button onclick={removeAllVias} disabled={routeLocked}>Gezogene Wegpunkte entfernen ({viaCount})</button>
         {/if}
         {#if stops.length}
           <button onclick={() => mapRef?.fitAll()}>Ganze Strecke zeigen</button>
@@ -971,6 +989,7 @@
         {bookings}
         legColor={plan.legColor}
         readonly={isReadonly()}
+        bind:editing
         {selectedId}
         {busy}
         onSelect={select}
@@ -1466,6 +1485,45 @@
   .stop-head {
     display: flex;
     align-items: center;
+  }
+  .edit-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    margin: 0.4rem 0;
+    padding: 0.3rem 0.35rem 0.3rem 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .edit-bar.on {
+    border-color: var(--brand);
+    color: var(--heading);
+  }
+  .edit-bar button {
+    flex: none;
+    min-height: 36px;
+    border: 2px solid var(--brand);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--heading);
+    font: inherit;
+    font-weight: 600;
+    padding: 0 0.8rem;
+    cursor: pointer;
+  }
+  .edit-bar.on button {
+    background: var(--brand);
+    color: var(--on-accent);
+  }
+  @media (pointer: coarse) {
+    .edit-bar button {
+      min-height: 44px;
+      font-size: 1rem;
+    }
   }
   .drag-handle {
     align-self: stretch;

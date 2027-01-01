@@ -19,6 +19,8 @@
     busy: boolean;
     /** Ohne Netz: nur ansehen, nichts verschieben oder einfügen */
     readonly?: boolean;
+    /** Route bearbeiten eingeschaltet (gemeinsam mit der Ortsliste), standardmäßig aus */
+    editing?: boolean;
     onSelect: (id: number) => void;
     /** Stopp (oder Wegpunkt) auf der Karte verschoben */
     onMoveStop: (index: number, lat: number, lon: number) => void;
@@ -32,12 +34,10 @@
   }
 
   let {
-    stops, route, bookings = [], legColor, selectedId, busy, readonly = false,
+    stops, route, bookings = [], legColor, selectedId, busy, readonly = false, editing = $bindable(false),
     onSelect, onMoveStop, onInsertVia, onInsertStop, onAppendStop, onRemoveVia,
   }: Props = $props();
 
-  /** Route auf der Karte bearbeiten: standardmäßig aus, damit Verschieben der Karte keine Punkte verschiebt */
-  let editing = $state(false);
   /** Bearbeiten gesperrt: nicht eingeschaltet, während der Berechnung oder ohne Netz */
   const locked = $derived(!editing || busy || readonly);
 
@@ -248,6 +248,11 @@
   });
 
   // Neu zeichnen, sobald sich Daten ändern
+  // Bearbeiten ausgeschaltet (auch über die Ortsliste): begonnenes Verlegen abbrechen
+  $effect(() => {
+    if (!editing && map) { cancelReroute(); map.closePopup(); }
+  });
+
   $effect(() => {
     void stops; void route; void bookings; void legColor; void selectedId; void locked; void showTolls;
     render();
@@ -588,7 +593,7 @@
       aria-pressed={editing}
       aria-label={editing ? "Bearbeiten beenden" : "Route bearbeiten"}
       title={editing ? "Bearbeiten beenden: Route auf der Karte wieder sperren" : "Route auf der Karte bearbeiten (Punkte verschieben, Strecke ziehen, Orte einfügen)"}
-      onclick={() => { editing = !editing; if (!editing) { cancelReroute(); map?.closePopup(); } }}
+      onclick={() => (editing = !editing)}
     >{editing ? "✓" : "✏️"}</button>
   {/if}
   <button

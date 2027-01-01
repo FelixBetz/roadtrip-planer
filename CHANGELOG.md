@@ -10,6 +10,10 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 
 ### Hinzugefügt
 
+- 2027-01-01: Auch die Ortsliste der Planung ist standardmäßig gesperrt: ohne „✏️ Route bearbeiten“ keine
+  Griffe zum Ziehen, keine ↑ ↓ ✕ und kein „Zurück zum Start“ oder „Wegpunkte entfernen“. Der Schalter über der
+  Liste und der Stift auf der Karte sind ein gemeinsamer Schalter. Ansehen, Ort antippen und „✏️ Bearbeiten“ eines
+  Orts gehen weiter.
 - 2027-01-01: Planung am Handy: Karte und Routenplanung sind zwei eigene Ansichten. Oben schaltet „📋 Route“ /
   „🗺️ Karte“ um, beide nutzen den ganzen Bildschirm. Das Blatt mit den Orten über der Karte entfällt. Bei einem
   ausgewählten Ort springt „🗺️ Auf der Karte“ zur Karte und zeigt ihn dort. Am PC bleibt alles nebeneinander.

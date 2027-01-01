@@ -294,6 +294,24 @@ await sql`CREATE INDEX IF NOT EXISTS trip_notes_trip ON trip_notes (trip_id)`;
     if (!hadKind.length) await sql`UPDATE trip_notes SET kind = 'checklist' WHERE jsonb_array_length(items) > 0`;
 }
 
+// Sehenswürdigkeiten je Ort (Felix, 2027-01-01): mit Adresse oder Punkt auf der Karte, zum Abhaken.
+// Nur Karte und Navi, ändern die Route nicht. Fehlt die Tabelle, blendet die App sie aus.
+await sql`
+    CREATE TABLE IF NOT EXISTS trip_sights (
+        id         SERIAL  PRIMARY KEY,
+        trip_id    INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+        stop_id    INTEGER NOT NULL REFERENCES trip_stops(id) ON DELETE CASCADE,
+        title      TEXT    NOT NULL,
+        address    TEXT    NOT NULL DEFAULT '',
+        lat        DOUBLE PRECISION NOT NULL,
+        lon        DOUBLE PRECISION NOT NULL,
+        done       BOOLEAN NOT NULL DEFAULT FALSE,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        updated_at TEXT    NOT NULL DEFAULT (NOW()::TEXT)
+    )
+`;
+await sql`CREATE INDEX IF NOT EXISTS trip_sights_trip ON trip_sights (trip_id)`;
+
 // Push-Benachrichtigungen, seit 2026-12-30: ein Abo je Gerät (endpoint des Push-Dienstes) mit den Schaltern
 // für den Tagesüberblick morgens und die offenen Punkte abends.
 await sql`

@@ -1,7 +1,7 @@
 <script lang="ts">
   import BetaBadge from "./BetaBadge.svelte";
   import { onMount, onDestroy } from "svelte";
-  import type { Booking, Charger, RouteData, Stop } from "$lib/types.js";
+  import type { Booking, Charger, RouteData, Sight, Stop } from "$lib/types.js";
   import { SESSION_COLORS } from "$lib/colors.js";
   import { fmtKm, fmtDuration } from "$lib/plan.js";
   import { routePoint } from "$lib/lodging.js";
@@ -14,6 +14,14 @@
     route: RouteData | null;
     /** Buchungen mit eigener Adresse bekommen einen eigenen Pin */
     bookings?: Booking[];
+    /** Sehenswürdigkeiten je Ort: eigener Pin, abgehakte blass */
+    sights?: Sight[];
+    /** Gesetzt: der nächste Tipp in die Karte setzt eine Sehenswürdigkeit (Text für den Hinweis oben) */
+    sightPick?: string | null;
+    onPickSight?: (lat: number, lon: number) => void;
+    onCancelPick?: () => void;
+    /** Sehenswürdigkeit im Popup abhaken oder wieder öffnen */
+    onToggleSight?: (s: Sight) => void;
     /** legColor[i] = Farbindex des Fahrtags für route.legs[i] */
     legColor: number[];
     selectedId: number | null;
@@ -35,7 +43,7 @@
   }
 
   let {
-    stops, route, bookings = [], legColor, selectedId, busy, readonly = false, editing = $bindable(false),
+    stops, route, bookings = [], sights = [], sightPick = null, onPickSight, onCancelPick, onToggleSight, legColor, selectedId, busy, readonly = false, editing = $bindable(false),
     onSelect, onMoveStop, onInsertVia, onInsertStop, onAppendStop, onRemoveVia,
   }: Props = $props();
 
@@ -269,6 +277,7 @@
     map.on("mousemove", onMouseMove);
     map.on("mouseup", onMouseUp);
     map.on("click", (e: any) => {
+      if (sightPick !== null) { onPickSight?.(e.latlng.lat, e.latlng.lng); return; }
       if (locked) return;
       if (suppressClick) { suppressClick = false; return; }
       if (rerouteHandle) { cancelReroute(); return; } // Tippen neben die Strecke bricht das Verlegen ab
@@ -308,7 +317,7 @@
   });
 
   $effect(() => {
-    void stops; void route; void bookings; void legColor; void selectedId; void locked; void showTolls;
+    void stops; void route; void bookings; void sights; void legColor; void selectedId; void locked; void showTolls;
     render();
   });
 
@@ -422,6 +431,11 @@
   export function focusStop(id: number) {
     const s = stops.find((x) => x.id === id);
     if (s && map) map.setView([s.lat, s.lon], Math.max(map.getZoom(), 9));
+  }
+
+  /** Auf einen Punkt springen, mindestens in Stadtansicht (Sehenswürdigkeit zeigen oder setzen) */
+  export function focusPoint(lat: number, lon: number, zoom = 14) {
+    if (map) map.setView([lat, lon], Math.max(map.getZoom(), zoom));
   }
 
   function colorForLeg(i: number) {
@@ -576,6 +590,27 @@
       bm.on("click", (e: any) => L.DomEvent.stop(e));
     }
 
+    // Sehenswürdigkeiten (nur Anzeige und Abhaken, ändern nichts an der Route)
+    for (const sg of sights) {
+      const at = stops.find((s) => s.id === sg.stop_id);
+      const sm = L.marker([sg.lat, sg.lon], {
+        zIndexOffset: sg.done ? 300 : 350, // unter den Orten, damit deren Namen lesbar bleiben
+        icon: L.divIcon({ className: "", html: `<div class="lodging-pin sight-pin${sg.done ? " done" : ""}">${sg.done ? "✓" : "👀"}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] }),
+        title: sg.title,
+      }).addTo(layer);
+      const nav = navUrl(sg.address, sg.lat, sg.lon);
+      sm.bindPopup(
+        `<strong>👀 ${escapeHtml(sg.title)}</strong>` +
+          (sg.address && sg.address !== sg.title ? `<br>${escapeHtml(sg.address)}` : "") +
+          (at ? `<br><small>${escapeHtml(at.name)}</small>` : "") +
+          (nav ? `<br><a class="nav-link" href="${escapeHtml(nav)}" target="_blank" rel="noopener">🚘 Navigieren</a>` : "") +
+          (onToggleSight && !readonly ? popupButtons([["toggle", sg.done ? "↺ Wieder offen" : "✓ Abhaken"]]) : ""),
+        { maxWidth: 240 },
+      );
+      sm.on("click", (e: any) => L.DomEvent.stop(e));
+      sm.on("popupopen", () => bindPopupButtons((a) => { if (a === "toggle") onToggleSight?.(sg); }));
+    }
+
     if (!fitted && stops.length) {
       fitted = true;
       fitAll();
@@ -692,7 +727,12 @@
       </div>
     </div>
   {/if}
-  {#if busy}
+  {#if sightPick !== null}
+    <div class="reroute-bar" role="status">
+      <span>📍 Tippe auf die Karte: {sightPick}</span>
+      <button type="button" onclick={() => onCancelPick?.()}>Abbrechen</button>
+    </div>
+  {:else if busy}
     <div class="busy-badge">Route wird berechnet…</div>
   {:else if reroute}
     <div class="reroute-bar">
@@ -1020,6 +1060,14 @@
   }
   :global(.booking-pin) {
     border-color: var(--violet);
+  }
+  :global(.sight-pin) {
+    border-color: var(--accent);
+  }
+  :global(.sight-pin.done) {
+    opacity: 0.6;
+    color: var(--text-2);
+    font-weight: 700;
   }
   :global(.via-hit) {
     width: 44px;

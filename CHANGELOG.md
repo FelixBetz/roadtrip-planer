@@ -10,6 +10,11 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 
 ### Hinzugefügt
 
+- 2027-01-01: Sehenswürdigkeiten je Ort zum Abhaken: Beim aufgeklappten Ort in der Ortsliste „＋ Sehenswürdigkeit“,
+  dann über die Adresssuche (Treffer in der Nähe zuerst) oder mit „📍 Auf der Karte setzen“ und einem Tipp in die
+  Karte. Jede bekommt einen 👀-Pin (abgehakt: ✓, blass) mit Navigieren und Abhaken im Popup; umbenennen, löschen mit
+  „Rückgängig“. Bei „Heute“ unter „👀 Heute anschauen“ mit großen Haken. Die Route ändern sie nicht. Neue Tabelle
+  `trip_sights` (setup-db); ohne sie blendet die App die Sehenswürdigkeiten aus.
 - 2027-01-01: Wetter auch bei Zwischenzielen und nach Uhrzeit: Mit eingetragener Abfahrt steht beim Zwischenziel
   das Wetter zur ungefähren Ankunft („11 Uhr ⛅ 4°“), sonst der Tageswert. Tippen auf das Wetter eines Tags klappt für
   Start, Zwischenziele und Ziel die Stunden 6, 9, 12, 15, 18 und 21 Uhr auf (am Handy zum Wischen), die Stunde der

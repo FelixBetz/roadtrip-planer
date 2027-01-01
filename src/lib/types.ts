@@ -233,3 +233,18 @@ export interface TripNote {
     updated_by_name: string | null;
     updated_at: string;
 }
+
+/** Sehenswürdigkeit an einem Ort der Reise: nur Karte, Navi und Abhaken, ändert die Route nicht */
+export interface Sight {
+    id: number;
+    trip_id: number;
+    stop_id: number;
+    title: string;
+    /** Adresse aus der Suche; '' bei einem Punkt, der auf der Karte gesetzt wurde */
+    address: string;
+    lat: number;
+    lon: number;
+    done: boolean;
+    created_by: number | null;
+    updated_at: string;
+}

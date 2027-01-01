@@ -1,8 +1,8 @@
 import { error } from '@sveltejs/kit';
-import { getTrip, getTripRoute, setTripRoute, isTripMember, getAllStops, getBookings, getBookingFiles, lodgingFilesReady, getNotes, notesReady } from '$lib/db.js';
+import { getTrip, getTripRoute, setTripRoute, isTripMember, getAllStops, getBookings, getBookingFiles, lodgingFilesReady, getNotes, notesReady, getSights, sightsReady } from '$lib/db.js';
 import { ticketsEnabled } from './blob.js';
 import { computeRoute, routeKey, RoutingError, type RouteOptions } from './routing.js';
-import type { Booking, BookingFile, RouteData, Stop, Trip, TripNote, User } from '$lib/types.js';
+import type { Booking, BookingFile, RouteData, Sight, Stop, Trip, TripNote, User } from '$lib/types.js';
 import { routePoint } from '$lib/lodging.js';
 
 /** Lädt die Reise und prüft, dass der eingeloggte Nutzer sie besitzt oder sie mit ihm geteilt ist. */
@@ -57,13 +57,14 @@ export async function ensureRoute(trip: Trip, stops: Stop[]): Promise<RouteState
  * Ohne Blob-Speicher (kein BLOB_READ_WRITE_TOKEN) ist ticketsOn false und es gibt keine Tickets.
  * lodgingFilesOn: Bestätigungen für Unterkünfte gehen (Blob-Speicher und Datenbank mit setup-db).
  * notes: allgemeine Notizen der Reise; notesOn: die Datenbank hat schon die Tabelle (setup-db).
+ * sights: Sehenswürdigkeiten je Ort; sightsOn: die Datenbank hat schon die Tabelle (setup-db).
  */
-export async function loadTripState(trip: Trip): Promise<{ trip: Trip; stops: Stop[]; bookings: Booking[]; tickets: BookingFile[]; ticketsOn: boolean; lodgingFilesOn: boolean; notes: TripNote[]; notesOn: boolean } & RouteState> {
+export async function loadTripState(trip: Trip): Promise<{ trip: Trip; stops: Stop[]; bookings: Booking[]; tickets: BookingFile[]; ticketsOn: boolean; lodgingFilesOn: boolean; notes: TripNote[]; notesOn: boolean; sights: Sight[]; sightsOn: boolean } & RouteState> {
     const ticketsOn = ticketsEnabled();
-    const [stops, bookings, tickets, notes, notesOn] = await Promise.all([
+    const [stops, bookings, tickets, notes, notesOn, sights, sightsOn] = await Promise.all([
         getAllStops(trip.id), getBookings(trip.id), ticketsOn ? getBookingFiles(trip.id) : Promise.resolve([]),
-        getNotes(trip.id), notesReady(),
+        getNotes(trip.id), notesReady(), getSights(trip.id), sightsReady(),
     ]);
     const lodgingFilesOn = ticketsOn && (await lodgingFilesReady());
-    return { trip, stops, bookings, tickets, ticketsOn, lodgingFilesOn, notes, notesOn, ...(await ensureRoute(trip, stops)) };
+    return { trip, stops, bookings, tickets, ticketsOn, lodgingFilesOn, notes, notesOn, sights, sightsOn, ...(await ensureRoute(trip, stops)) };
 }

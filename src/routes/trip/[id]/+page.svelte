@@ -26,7 +26,9 @@
   import { bookingsToRestore } from "$lib/bookings.js";
   import { ticketRestores } from "$lib/tickets.js";
   import { restoreTickets } from "$lib/ticketRestore.js";
-  import type { Booking, BookingFile } from "$lib/types.js";
+  import type { Booking, BookingFile, Sight } from "$lib/types.js";
+  import StopSights from "$lib/components/StopSights.svelte";
+  import { sightsOf } from "$lib/sights.js";
 
   let { data }: { data: PageData } = $props();
 
@@ -38,6 +40,8 @@
   let stops = $state<Stop[]>(initial.stops);
   let bookings = $state<Booking[]>(initial.bookings);
   let tickets = $state<BookingFile[]>(initial.tickets);
+  let sights = $state<Sight[]>(initial.sights ?? []);
+  const sightsOn = initial.sightsOn;
   let route = $state<RouteData | null>(initial.route);
   let routeError = $state<string | null>(initial.routeError);
   let busy = $state(false);
@@ -212,6 +216,7 @@
     /** fehlt in der Antwort auf das Speichern der Ortsliste */
     bookings?: Booking[];
     tickets?: BookingFile[];
+    sights?: Sight[];
   }
 
   /** Zählt eigene Änderungen, damit eine ältere Abgleich-Antwort sie nicht überschreibt */
@@ -226,6 +231,8 @@
     const bids = new Set(bookings.map((b) => b.id));
     // Tickets der Buchungen und Bestätigungen der Unterkünfte, solange es Buchung bzw. Ort gibt
     tickets = (s.tickets ?? tickets).filter((f) => (f.booking_id !== null ? bids.has(f.booking_id) : ids.has(f.stop_id!)));
+    // Sehenswürdigkeiten gelöschter Orte löscht der Server mit
+    sights = (s.sights ?? sights).filter((x) => ids.has(x.stop_id));
     route = s.route;
     routeError = s.routeError;
     if (selectedId !== null && !stops.some((x) => x.id === selectedId)) selectedId = null;
@@ -675,6 +682,66 @@
   let optsOpen = $state(false);
 
   /** Handy: zur Karte wechseln und den Ort dort zeigen */
+  // ── Sehenswürdigkeiten ───────────────────────────────────
+
+  function sightSaved(x: Sight) {
+    localSeq++;
+    const i = sights.findIndex((y) => y.id === x.id);
+    sights = i < 0 ? [...sights, x] : sights.map((y) => (y.id === x.id ? x : y));
+  }
+  function sightRemoved(id: number) {
+    localSeq++;
+    sights = sights.filter((y) => y.id !== id);
+  }
+  /** Punkt für eine neue Sehenswürdigkeit auf der Karte setzen (Ort und eingegebener Name) */
+  let sightPick = $state<{ stopId: number; title: string } | null>(null);
+  function startSightPick(stopId: number, title: string) {
+    const s = stops.find((x) => x.id === stopId);
+    sightPick = { stopId, title };
+    mobileView = "map";
+    if (s) requestAnimationFrame(() => mapRef?.focusPoint(s.lat, s.lon, 13));
+  }
+  async function pickSightAt(lat: number, lon: number) {
+    const p = sightPick;
+    sightPick = null;
+    if (!p) return;
+    try {
+      const res = await fetch(`/api/trips/${trip.id}/sights`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stop_id: p.stopId, title: p.title || "Sehenswürdigkeit", address: "", lat, lon }),
+      });
+      if (!res.ok) {
+        let msg = "Speichern fehlgeschlagen.";
+        try { msg = (await res.json()).message ?? msg; } catch { /* kein JSON */ }
+        showNotice(`⚠️ ${msg}`);
+        return;
+      }
+      sightSaved((await res.json()) as Sight);
+      showNotice(p.title ? `👀 „${p.title}“ gesetzt` : "👀 Sehenswürdigkeit gesetzt. Tipp in der Liste auf ✏️, um ihr einen Namen zu geben.");
+    } catch {
+      showNotice("⚠️ Keine Verbindung. Bitte später nochmal versuchen.");
+    }
+  }
+  async function toggleSight(x: Sight) {
+    sightSaved({ ...x, done: !x.done });
+    try {
+      const res = await fetch(`/api/trips/${trip.id}/sights/${x.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ done: !x.done }),
+      });
+      if (res.ok) sightSaved((await res.json()) as Sight);
+      else sightSaved(x);
+    } catch {
+      sightSaved(x);
+    }
+  }
+  function showSight(x: Sight) {
+    mobileView = "map";
+    requestAnimationFrame(() => mapRef?.focusPoint(x.lat, x.lon, 15));
+  }
+
   function showOnMap(id: number) {
     mobileView = "map";
     if (selectedId !== id) selectedId = id;
@@ -988,6 +1055,7 @@
                     {#if s.kind === "poi" && s.visit_minutes > 0}· {fmtBreak(s.visit_minutes)} Besichtigung{/if}
                     {#if s.notes}· 📝{/if}
                     {#if countsAt(s.id).total}· 🎫 {countsAt(s.id).total}{/if}
+                    {#if sightsOf(sights, s.id).length}· 👀 {sightsOf(sights, s.id).filter((x) => x.done).length}/{sightsOf(sights, s.id).length}{/if}
                   </span>
                 </button>
                 {#if !routeLocked}
@@ -1016,6 +1084,10 @@
                           title="Google Maps: Route vom aktuellen Standort zur Unterkunft">🚘 Navigieren</a>
                       {/if}
                     </div>
+                  {/if}
+                  {#if sightsOn && s.kind !== "via"}
+                    <StopSights tripId={trip.id} stop={s} {sights} readonly={isReadonly()}
+                      onSaved={sightSaved} onRemoved={sightRemoved} onPickOnMap={(t) => startSightPick(s.id, t)} onShow={showSight} />
                   {/if}
                   <div class="stop-view-actions">
                     <a class="bookings-link" href="/trip/{trip.id}/bookings{countsAt(s.id).total ? `?stop=${s.id}` : ''}">
@@ -1068,6 +1140,11 @@
         {stops}
         {route}
         {bookings}
+        {sights}
+        sightPick={sightPick ? (sightPick.title ? `„${sightPick.title}“ bei ${stops.find((x) => x.id === sightPick!.stopId)?.name ?? "Ort"}` : `Sehenswürdigkeit bei ${stops.find((x) => x.id === sightPick!.stopId)?.name ?? "Ort"}`) : null}
+        onPickSight={pickSightAt}
+        onCancelPick={() => { sightPick = null; mobileView = "route"; }}
+        onToggleSight={toggleSight}
         legColor={plan.legColor}
         readonly={isReadonly()}
         bind:editing

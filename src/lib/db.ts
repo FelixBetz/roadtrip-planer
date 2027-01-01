@@ -1,7 +1,8 @@
 import { neon } from '@neondatabase/serverless';
 import { DATABASE_URL } from '$env/static/private';
-import type { User, Trip, NewTrip, Stop, StopInput, RouteData, TripMember, Booking, BookingFile, TripNote } from './types.js';
+import type { User, Trip, NewTrip, Stop, StopInput, RouteData, TripMember, Booking, BookingFile, TripNote, Sight } from './types.js';
 import type { NoteInput } from './notes.js';
+import type { SightInput } from './sights.js';
 import type { BookingInput } from './bookings.js';
 import type { Person, Expense, ExpenseShare } from './costs.js';
 import { allowedRestoreIds } from './undo.js';
@@ -829,6 +830,85 @@ export async function deleteNote(tripId: number, id: number, userId: number): Pr
             WHERE id = ${tripId} AND EXISTS (SELECT 1 FROM trip_notes WHERE id = ${id} AND trip_id = ${tripId})
         `,
         sql`DELETE FROM trip_notes WHERE id = ${id} AND trip_id = ${tripId} RETURNING id`,
+    ]);
+    return (rows as unknown[]).length > 0;
+}
+
+// -- Sehenswürdigkeiten je Ort ------------------------------------------
+
+let sightsChecked: { ok: boolean; at: number } | null = null;
+
+/** Gibt es schon trip_sights (setup-db)? (gemerkt; „nein“ nur eine Minute) */
+export async function sightsReady(): Promise<boolean> {
+    if (sightsChecked && (sightsChecked.ok || Date.now() - sightsChecked.at < 60_000)) return sightsChecked.ok;
+    const rows = await sql`SELECT 1 FROM information_schema.tables WHERE table_name = 'trip_sights'`;
+    sightsChecked = { ok: rows.length > 0, at: Date.now() };
+    return sightsChecked.ok;
+}
+
+const SIGHT_COLS = 'id, trip_id, stop_id, title, address, lat, lon, done, created_by, updated_at';
+const normalizeSight = (s: Sight): Sight => ({ ...s, lat: Number(s.lat), lon: Number(s.lon), done: Boolean(s.done) });
+
+/** Alle Sehenswürdigkeiten der Reise; leer, solange die Tabelle fehlt */
+export async function getSights(tripId: number): Promise<Sight[]> {
+    if (!(await sightsReady())) return [];
+    const rows = await sql(`SELECT ${SIGHT_COLS} FROM trip_sights WHERE trip_id = $1 ORDER BY id`, [tripId]) as Sight[];
+    return rows.map(normalizeSight);
+}
+
+export async function countSights(tripId: number, stopId: number): Promise<number> {
+    const rows = await sql`SELECT COUNT(*)::INTEGER AS n FROM trip_sights WHERE trip_id = ${tripId} AND stop_id = ${stopId}`;
+    return (rows[0] as { n: number }).n;
+}
+
+/** Neue Sehenswürdigkeit; null, wenn der Ort nicht (mehr) zur Reise gehört */
+export async function createSight(tripId: number, d: Required<SightInput>, userId: number): Promise<Sight | null> {
+    const [rows] = await sql.transaction([
+        sql`
+            INSERT INTO trip_sights (trip_id, stop_id, title, address, lat, lon, done, created_by)
+            SELECT ${tripId}, ${d.stop_id}, ${d.title}, ${d.address}, ${d.lat}, ${d.lon}, ${d.done}, ${userId}
+            WHERE EXISTS (SELECT 1 FROM trip_stops WHERE id = ${d.stop_id} AND trip_id = ${tripId})
+            RETURNING id, trip_id, stop_id, title, address, lat, lon, done, created_by, updated_at
+        `,
+        sql`
+            UPDATE trips SET version = version + 1, updated_by = ${userId}, updated_at = NOW()::TEXT
+            WHERE id = ${tripId} AND EXISTS (SELECT 1 FROM trip_stops WHERE id = ${d.stop_id} AND trip_id = ${tripId})
+        `,
+    ]);
+    const row = (rows as Sight[])[0];
+    return row ? normalizeSight(row) : null;
+}
+
+/** Ändert nur die übergebenen Felder. null = die Sehenswürdigkeit gibt es (in dieser Reise) nicht (mehr). */
+export async function updateSight(tripId: number, id: number, d: SightInput, userId: number): Promise<Sight | null> {
+    const [, rows] = await sql.transaction([
+        sql`
+            UPDATE trips SET version = version + 1, updated_by = ${userId}, updated_at = NOW()::TEXT
+            WHERE id = ${tripId} AND EXISTS (SELECT 1 FROM trip_sights WHERE id = ${id} AND trip_id = ${tripId})
+        `,
+        sql`
+            UPDATE trip_sights
+            SET title   = COALESCE(${d.title ?? null}, title),
+                address = COALESCE(${d.address ?? null}, address),
+                lat     = COALESCE(${d.lat ?? null}::DOUBLE PRECISION, lat),
+                lon     = COALESCE(${d.lon ?? null}::DOUBLE PRECISION, lon),
+                done    = COALESCE(${d.done ?? null}::BOOLEAN, done),
+                updated_at = NOW()::TEXT
+            WHERE id = ${id} AND trip_id = ${tripId}
+            RETURNING id, trip_id, stop_id, title, address, lat, lon, done, created_by, updated_at
+        `,
+    ]);
+    const row = (rows as Sight[])[0];
+    return row ? normalizeSight(row) : null;
+}
+
+export async function deleteSight(tripId: number, id: number, userId: number): Promise<boolean> {
+    const [, rows] = await sql.transaction([
+        sql`
+            UPDATE trips SET version = version + 1, updated_by = ${userId}, updated_at = NOW()::TEXT
+            WHERE id = ${tripId} AND EXISTS (SELECT 1 FROM trip_sights WHERE id = ${id} AND trip_id = ${tripId})
+        `,
+        sql`DELETE FROM trip_sights WHERE id = ${id} AND trip_id = ${tripId} RETURNING id`,
     ]);
     return (rows as unknown[]).length > 0;
 }

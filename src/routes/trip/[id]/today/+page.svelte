@@ -1,13 +1,16 @@
 <script lang="ts">
   // „Heute“ während der Reise: alles für den Tag auf einen Blick, mit einer Hand bedienbar.
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import type { PageData } from "./$types.js";
   import { buildPlan, fmtKm, fmtDuration, fmtDate, type PlanDay, fmtDayTimes } from "$lib/plan.js";
   import { googleMapsUrl, lodgingNavUrl } from "$lib/gmaps.js";
   import { addressUrl, nights, parkingText } from "$lib/lodging.js";
   import { localIso, todayInPlan, tripRange, addDays } from "$lib/today.js";
   import { fmtEuro } from "$lib/tolls.js";
-  import type { Stop } from "$lib/types.js";
+  import type { Sight, Stop } from "$lib/types.js";
+  import StopSights from "$lib/components/StopSights.svelte";
+  import { sightsOf } from "$lib/sights.js";
+  import { isReadonly } from "$lib/offline.svelte.js";
   import DayBookings from "$lib/components/DayBookings.svelte";
   import { bookingsByDay } from "$lib/bookings.js";
   import { filesOf } from "$lib/tickets.js";
@@ -43,6 +46,20 @@
     loadWeather(a).then((w) => { if (live) weather = w; });
     return () => { live = false; };
   });
+  // Sehenswürdigkeiten: eigener Stand für schnelles Abhaken; kommt die Seite neu vom Server, gilt der Server
+  let sights = $state<Sight[]>(untrack(() => data.sights ?? []));
+  $effect(() => { sights = data.sights ?? []; });
+  const sightSaved = (x: Sight) => {
+    const i = sights.findIndex((y) => y.id === x.id);
+    sights = i < 0 ? [...sights, x] : sights.map((y) => (y.id === x.id ? x : y));
+  };
+  const sightRemoved = (id: number) => (sights = sights.filter((y) => y.id !== id));
+  /** Orte des Tages für die Sehenswürdigkeiten: Ziel bzw. Ort des Erkundungstags immer, die übrigen nur mit Einträgen */
+  const sightPlaces = (d: PlanDay): Stop[] => {
+    if (d.type === "rest") return [d.at];
+    const others = [...(d.from === data.stops[0] ? [d.from] : []), ...d.pois.map((p) => p.stop)];
+    return [...others.filter((x) => sightsOf(sights, x.id).length), d.to];
+  };
   const range = $derived(tripRange(data.stops, data.trip.start_date));
   const booked = $derived(bookingsByDay(data.bookings, data.stops).byDay);
 
@@ -128,6 +145,17 @@
       <section class="card">
         <h2>🎫 Heute gebucht und geplant</h2>
         <DayBookings tripId={trip.id} bookings={booked.get(day.dayNumber)!} stops={data.stops} startDate={trip.start_date} tickets={data.tickets} big onChanged={invalidateAll} />
+      </section>
+    {/if}
+
+    {#if data.sightsOn}
+      {@const places = sightPlaces(day)}
+      <section class="card">
+        <h2>👀 Heute anschauen</h2>
+        {#each places as p (p.id)}
+          {#if places.length > 1}<h3 class="sight-place">{p.name}</h3>{/if}
+          <StopSights tripId={trip.id} stop={p} {sights} readonly={isReadonly()} big onSaved={sightSaved} onRemoved={sightRemoved} />
+        {/each}
       </section>
     {/if}
 
@@ -346,4 +374,8 @@
     .card {
       border: 1px solid var(--border);
     }
-  }</style>
+  }  .sight-place {
+    margin: 0.6rem 0 0;
+    font-size: 0.95rem;
+  }
+</style>

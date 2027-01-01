@@ -288,7 +288,7 @@
     <button type="button" class="close" aria-label="Schließen" onclick={onClose}>✕</button>
     <div class="title">
       <strong>{title || file?.filename}</strong>
-      {#if files.length > 1}<small>Ticket {index + 1} von {files.length}</small>{:else if title}<small>{file?.filename}</small>{/if}
+      {#if files.length > 1}<small>{index + 1} von {files.length}</small>{:else if title}<small>{file?.filename}</small>{/if}
     </div>
     <button type="button" class="tool" class:on={bright} aria-pressed={bright} onclick={() => (bright = !bright)} title="Weißer Hintergrund, Bildschirm bleibt an">☀️ Hell</button>
     {#if canShareFiles}
@@ -319,7 +319,7 @@
 
   <footer>
     {#if files.length > 1}
-      <button type="button" class="nav" aria-label="Voriges Ticket" disabled={index === 0} onclick={() => (index = stepIndex(index, files.length, -1))}>‹</button>
+      <button type="button" class="nav" aria-label="Vorige Datei" disabled={index === 0} onclick={() => (index = stepIndex(index, files.length, -1))}>‹</button>
     {/if}
     <div class="zoom">
       <button type="button" aria-label="Verkleinern" disabled={zoom <= 1} onclick={() => (zoom = zoomStep(zoom, -1))}>−</button>
@@ -327,7 +327,7 @@
       <button type="button" aria-label="Vergrößern" disabled={zoom >= 5} onclick={() => (zoom = zoomStep(zoom, 1))}>+</button>
     </div>
     {#if files.length > 1}
-      <button type="button" class="nav" aria-label="Nächstes Ticket" disabled={index === files.length - 1} onclick={() => (index = stepIndex(index, files.length, 1))}>›</button>
+      <button type="button" class="nav" aria-label="Nächste Datei" disabled={index === files.length - 1} onclick={() => (index = stepIndex(index, files.length, 1))}>›</button>
     {/if}
     {#if shareNote}<span class="note" role="status">{shareNote}</span>{/if}
   </footer>

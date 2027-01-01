@@ -10,6 +10,10 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 
 ### Hinzugefügt
 
+- 2027-01-01: Satellitenbild auf der Karte: Knopf 🛰️ unter dem Standort-Knopf schaltet zwischen Straßenkarte und
+  Satellit um (🗺️ zurück), die Wahl bleibt im Browser. Bilder von EOxCloudless (Sentinel-2, 2024), frei ohne Konto
+  für nicht kommerzielle Nutzung mit Quellenangabe unten auf der Karte. Auflösung 10 m: Landschaft und Orte gut,
+  einzelne Häuser nicht. Offline gibt es nur die Straßenkarte.
 - 2027-01-01: Genauer Zielpunkt im Bearbeiten-Fenster eines Orts: Adresse suchen (Straße mit Hausnummer,
   Parkplatz, Sehenswürdigkeit), Treffer in der Nähe zuerst. Beim Speichern liegt der Punkt dort und die Route wird neu
   berechnet, mit „Rückgängig“. Name, Aufenthalt und Notizen bleiben; liegt der Treffer über 30 km weg, steht eine

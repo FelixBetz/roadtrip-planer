@@ -71,6 +71,17 @@
     try { localStorage.setItem(CHARGER_PREF, v); } catch { /* egal */ }
   }
 
+  // Hintergrund: Straßenkarte (OpenStreetMap) oder Satellit (EOxCloudless, Sentinel-2, frei ohne Schlüssel
+  // für nicht kommerzielle Nutzung, CC BY-NC-SA 4.0). Auswahl bleibt im Browser gespeichert.
+  type BaseLayer = "map" | "satellite";
+  const BASE_PREF = "roadtrip.baseLayer";
+  let baseLayer = $state<BaseLayer>("map");
+  let baseLayers: Record<BaseLayer, any> | null = null;
+  function setBaseLayer(v: BaseLayer) {
+    baseLayer = v;
+    try { localStorage.setItem(BASE_PREF, v); } catch { /* egal */ }
+  }
+
   // Eigener Standort (GPS): blauer Punkt mit Genauigkeitskreis. Bleibt an, bis man ihn ausschaltet;
   // ist die Erlaubnis schon erteilt, startet er beim Öffnen der Karte von selbst.
   const LOCATE_PREF = "roadtrip.showLocation";
@@ -232,16 +243,26 @@
       showTolls = localStorage.getItem(TOLL_PREF) !== "0";
       const c = localStorage.getItem(CHARGER_PREF);
       if (c === "off" || c === "fast" || c === "all") chargerMode = c;
+      if (localStorage.getItem(BASE_PREF) === "satellite") baseLayer = "satellite";
     } catch { /* z.B. privater Modus */ }
     coarse = matchMedia("(pointer: coarse)").matches;
     L = (await import("leaflet")).default;
     map = L.map(mapEl, { doubleClickZoom: false }).setView([46.5, 11], 6);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
-      // CORS statt undurchsichtiger Antworten: so kann der Service Worker angesehene Kacheln offline aufheben
-      crossOrigin: true,
-      maxZoom: 19,
-    }).addTo(map);
+    baseLayers = {
+      map: L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
+        // CORS statt undurchsichtiger Antworten: so kann der Service Worker angesehene Kacheln offline aufheben
+        crossOrigin: true,
+        maxZoom: 19,
+      }),
+      // Sentinel-2 hat 10 m je Pixel: ab Stufe 15 nur noch vergrößert, einzelne Häuser sieht man nicht
+      satellite: L.tileLayer("https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg", {
+        attribution: '<a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOxCloudless</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2024)',
+        maxNativeZoom: 15,
+        maxZoom: 19,
+      }),
+    };
+    baseLayers[baseLayer].addTo(map);
     layer = L.layerGroup().addTo(map);
     chargerLayer = L.layerGroup().addTo(map);
 
@@ -268,6 +289,16 @@
   onDestroy(() => {
     if (watchId !== null) navigator.geolocation.clearWatch(watchId);
     map?.remove();
+  });
+
+  // Hintergrund tauschen (die eigenen Ebenen darüber bleiben)
+  $effect(() => {
+    const want = baseLayer;
+    if (!map || !baseLayers) return;
+    for (const [k, l] of Object.entries(baseLayers)) {
+      if (k === want) { if (!map.hasLayer(l)) l.addTo(map).bringToBack(); }
+      else if (map.hasLayer(l)) map.removeLayer(l);
+    }
   });
 
   // Neu zeichnen, sobald sich Daten ändern
@@ -629,6 +660,16 @@
     title={locating ? "Standort wird angezeigt. Tippen: hinspringen, wenn nicht im Bild, sonst ausblenden" : "Meinen Standort (GPS) auf der Karte zeigen"}
     onclick={toggleLocate}
   ><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" stroke-width="2"/></svg></button>
+  <button
+    type="button"
+    class="base-toggle"
+    class:on={baseLayer === "satellite"}
+    class:solo={readonly}
+    aria-pressed={baseLayer === "satellite"}
+    aria-label={baseLayer === "satellite" ? "Straßenkarte zeigen" : "Satellitenbild zeigen"}
+    title={baseLayer === "satellite" ? "Zur Straßenkarte wechseln" : "Zum Satellitenbild wechseln (Sentinel-2, zeigt Landschaft, keine einzelnen Häuser)"}
+    onclick={() => setBaseLayer(baseLayer === "satellite" ? "map" : "satellite")}
+  >{baseLayer === "satellite" ? "🗺️" : "🛰️"}</button>
   {#if locateError}
     <div class="locate-error" class:solo={readonly} role="status">
       {locateError}
@@ -747,9 +788,33 @@
     color: #2563eb;
     border-color: #2563eb;
   }
+  .base-toggle {
+    position: absolute;
+    top: 98px; /* unter dem Standort-Knopf */
+    right: 10px;
+    z-index: 1001;
+    width: 36px;
+    height: 36px;
+    border: 2px solid var(--border-strong);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--heading);
+    font: inherit;
+    font-size: 1.05rem;
+    line-height: 1;
+    padding: 0;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    cursor: pointer;
+  }
+  .base-toggle.solo {
+    top: 54px;
+  }
+  .base-toggle.on {
+    border-color: var(--brand);
+  }
   .locate-error {
     position: absolute;
-    top: 96px;
+    top: 140px; /* unter den drei Knöpfen */
     right: 10px;
     z-index: 1000;
     max-width: min(18rem, calc(100% - 70px));
@@ -761,7 +826,7 @@
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
   }
   .locate-error.solo {
-    top: 52px;
+    top: 96px;
   }
   .link-btn {
     border: none;
@@ -843,11 +908,20 @@
     .locate-toggle.solo {
       top: 10px;
     }
-    .locate-error {
+    .base-toggle {
       top: 114px;
+      width: 44px;
+      height: 44px;
+      font-size: 1.25rem;
+    }
+    .base-toggle.solo {
+      top: 62px;
+    }
+    .locate-error {
+      top: 166px;
     }
     .locate-error.solo {
-      top: 62px;
+      top: 114px;
     }
   }
   :global(.loc-dot) {

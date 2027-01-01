@@ -75,9 +75,16 @@
   let chargerError = $state(false);
   let chargerLayer: any = null;
   let chargerRequest = 0;
+  // Art (Schnelllader/alle) bleibt gemerkt, auch wenn die Checkbox aus ist
+  const CHARGER_KIND_PREF = "roadtrip.chargerKind";
+  let chargerKind = $state<"fast" | "all">("fast");
   function setChargerMode(v: ChargerMode) {
     chargerMode = v;
-    try { localStorage.setItem(CHARGER_PREF, v); } catch { /* egal */ }
+    if (v !== "off") chargerKind = v;
+    try {
+      localStorage.setItem(CHARGER_PREF, v);
+      localStorage.setItem(CHARGER_KIND_PREF, chargerKind);
+    } catch { /* egal */ }
   }
 
   // Hintergrund: Straßenkarte (OpenStreetMap) oder Satellit (EOxCloudless, Sentinel-2, frei ohne Schlüssel
@@ -252,6 +259,8 @@
       showTolls = localStorage.getItem(TOLL_PREF) !== "0";
       const c = localStorage.getItem(CHARGER_PREF);
       if (c === "off" || c === "fast" || c === "all") chargerMode = c;
+      const k = localStorage.getItem(CHARGER_KIND_PREF);
+      chargerKind = k === "fast" || k === "all" ? k : chargerMode === "all" ? "all" : "fast";
       if (localStorage.getItem(BASE_PREF) === "satellite") baseLayer = "satellite";
     } catch { /* z.B. privater Modus */ }
     coarse = matchMedia("(pointer: coarse)").matches;
@@ -744,9 +753,19 @@
   <div class="legends">
     {#if route?.legs.length}
       <label class="legend" title="Ladestationen für E-Autos bis 2 km neben der Route (Daten: Open Charge Map)">
+        <input
+          type="checkbox"
+          aria-label="Ladestationen anzeigen"
+          checked={chargerMode !== "off"}
+          onchange={(e) => setChargerMode(e.currentTarget.checked ? chargerKind : "off")}
+        />
         ⚡
-        <select value={chargerMode} onchange={(e) => setChargerMode(e.currentTarget.value as ChargerMode)}>
-          <option value="off">Ladestationen aus</option>
+        <select
+          value={chargerKind}
+          class:off={chargerMode === "off"}
+          aria-label="Welche Ladestationen"
+          onchange={(e) => setChargerMode(e.currentTarget.value as "fast" | "all")}
+        >
           <option value="fast">Schnelllader ab 50 kW</option>
           <option value="all">Alle Ladestationen</option>
         </select>
@@ -1114,6 +1133,9 @@
     background: none;
     padding: 0;
     cursor: pointer;
+  }
+  .legend select.off {
+    color: var(--muted);
   }
   .charger-status {
     color: var(--muted);

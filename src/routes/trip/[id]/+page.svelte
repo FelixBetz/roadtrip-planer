@@ -741,7 +741,21 @@
       sightSaved(x);
     }
   }
+  /** Fenster mit Notiz und Bildern einer Sehenswürdigkeit; vom Pin auf der Karte aus geht es danach zur Karte zurück */
+  let openSightId = $state<number | null>(null);
+  let backToMap = false;
+  function openSight(x: Sight) {
+    backToMap = mobileView === "map";
+    mobileView = "route";
+    if (selectedId !== x.stop_id) selectedId = x.stop_id;
+    openSightId = x.id;
+  }
+  function sightDetailClosed() {
+    if (backToMap) mobileView = "map";
+    backToMap = false;
+  }
   function showSight(x: Sight) {
+    backToMap = false;
     mobileView = "map";
     requestAnimationFrame(() => mapRef?.focusPoint(x.lat, x.lon, 15));
   }
@@ -1093,7 +1107,8 @@
                     <StopSights tripId={trip.id} stop={s} {sights} readonly={isReadonly()}
                       onSaved={sightSaved} onRemoved={sightRemoved} onPickOnMap={(t) => startSightPick(s.id, t)} onShow={showSight}
                       extrasOn={sightExtrasOn} filesOn={sightFilesOn} files={tickets} onFileAdded={ticketAdded}
-                      onFileRemoved={(id) => { localSeq++; tickets = tickets.filter((x) => x.id !== id); }} />
+                      onFileRemoved={(id) => { localSeq++; tickets = tickets.filter((x) => x.id !== id); }}
+                      bind:openId={openSightId} onDetailClosed={sightDetailClosed} />
                   {/if}
                   <div class="stop-view-actions">
                     <a class="bookings-link" href="/trip/{trip.id}/bookings{countsAt(s.id).total ? `?stop=${s.id}` : ''}">
@@ -1151,6 +1166,7 @@
         onPickSight={pickSightAt}
         onCancelPick={() => { sightPick = null; mobileView = "route"; }}
         onToggleSight={toggleSight}
+        onOpenSight={openSight}
         legColor={plan.legColor}
         readonly={isReadonly()}
         bind:editing

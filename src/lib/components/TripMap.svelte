@@ -23,6 +23,8 @@
     onCancelPick?: () => void;
     /** Sehenswürdigkeit im Popup abhaken oder wieder öffnen */
     onToggleSight?: (s: Sight) => void;
+    /** Notiz und Bilder einer Sehenswürdigkeit öffnen */
+    onOpenSight?: (s: Sight) => void;
     /** legColor[i] = Farbindex des Fahrtags für route.legs[i] */
     legColor: number[];
     selectedId: number | null;
@@ -44,7 +46,7 @@
   }
 
   let {
-    stops, route, bookings = [], sights = [], sightPick = null, onPickSight, onCancelPick, onToggleSight, legColor, selectedId, busy, readonly = false, editing = $bindable(false),
+    stops, route, bookings = [], sights = [], sightPick = null, onPickSight, onCancelPick, onToggleSight, onOpenSight, legColor, selectedId, busy, readonly = false, editing = $bindable(false),
     onSelect, onMoveStop, onInsertVia, onInsertStop, onAppendStop, onRemoveVia,
   }: Props = $props();
 
@@ -614,11 +616,14 @@
           (sg.address && sg.address !== sg.title ? `<br>${escapeHtml(sg.address)}` : "") +
           (at ? `<br><small>📏 ${distanceFrom(sightOrigin(at).at, sg)} Luftlinie ab ${escapeHtml(sightOrigin(at).label)}</small>` : "") +
           (nav ? `<br><a class="nav-link" href="${escapeHtml(nav)}" target="_blank" rel="noopener">🚘 Navigieren</a>` : "") +
-          (onToggleSight && !readonly ? popupButtons([["toggle", sg.done ? "↺ Wieder offen" : "✓ Abhaken"]]) : ""),
+          popupButtons([
+            ...(onOpenSight ? [["open", "📝 Notiz und Bilder"] as [string, string]] : []),
+            ...(onToggleSight && !readonly ? [["toggle", sg.done ? "↺ Wieder offen" : "✓ Abhaken"] as [string, string]] : []),
+          ]),
         { maxWidth: 240 },
       );
       sm.on("click", (e: any) => L.DomEvent.stop(e));
-      sm.on("popupopen", () => bindPopupButtons((a) => { if (a === "toggle") onToggleSight?.(sg); }));
+      sm.on("popupopen", () => bindPopupButtons((a) => { if (a === "toggle") onToggleSight?.(sg); else if (a === "open") onOpenSight?.(sg); }));
     }
 
     if (!fitted && stops.length) {

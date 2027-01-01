@@ -33,15 +33,19 @@
     files?: BookingFile[];
     onFileAdded?: (f: BookingFile) => void;
     onFileRemoved?: (id: number) => void;
+    /** Sehenswürdigkeit, deren Fenster offen ist (von außen setzbar, z.B. aus dem Popup auf der Karte) */
+    openId?: number | null;
+    /** Fenster über „Fertig“ oder „Zurück“ geschlossen */
+    onDetailClosed?: () => void;
   }
   let {
     tripId, stop, sights, readonly = false, big = false, onSaved, onRemoved, onPickOnMap, onShow,
     extrasOn = false, filesOn = false, files = [], onFileAdded, onFileRemoved,
+    openId = $bindable(null), onDetailClosed,
   }: Props = $props();
 
   /** Sehenswürdigkeit im Popup (Name, Notiz, Bilder) */
-  let openId = $state<number | null>(null);
-  const open = $derived(openId === null ? undefined : sights.find((x) => x.id === openId));
+  const open = $derived(openId === null ? undefined : sights.find((x) => x.id === openId && x.stop_id === stop.id));
   const imagesOf = (id: number) => filesOf(files, { sightId: id });
   async function saveField(s: Sight, field: "title" | "notes", value: string) {
     const v = field === "title" ? value.trim() : value;
@@ -211,7 +215,7 @@
 
 {#if open}
   {@const s = open}
-  <EditSheet title="👀 {s.title}" closeLabel="✓ Fertig" onClose={() => (openId = null)}>
+  <EditSheet title="👀 {s.title}" closeLabel="✓ Fertig" onClose={() => { openId = null; onDetailClosed?.(); }}>
     <div class="detail">
       <label class="check-big">
         <input type="checkbox" checked={s.done} disabled={readonly} onchange={() => toggle(s)} />

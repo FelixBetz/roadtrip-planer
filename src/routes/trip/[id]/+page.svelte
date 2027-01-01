@@ -1033,7 +1033,7 @@
             {#if leg}
               <li class="leg" style="--c:{leg.color}">
                 <span class="leg-line"></span>
-                {fmtKm(leg.distance)} · {fmtDuration(leg.duration)}
+                {fmtKm(leg.distance)} · {fmtDuration(leg.duration)} (Fahrzeit)
               </li>
             {/if}
           {/if}

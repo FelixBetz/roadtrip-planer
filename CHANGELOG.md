@@ -10,6 +10,9 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 
 ### Hinzugefügt
 
+- 2027-01-01: Satellitenbild scharf von Esri (World Imagery mit Ortsnamen darüber), sobald in Vercel
+  `PUBLIC_ARCGIS_API_KEY` gesetzt ist. Ohne Schlüssel, oder wenn Esri keine Kachel liefert (Schlüssel falsch oder
+  abgelaufen), bleibt es bei Sentinel-2. Quellenangabe „Powered by Esri“ und die Datenquellen vom Dienst.
 - 2027-01-01: Notiz und Bilder zu Sehenswürdigkeiten: Tippen auf den Namen öffnet ein Fenster mit Abhaken, Name,
   Notiz und Bildern (Screenshots, Fotos, PDFs, mehrere auf einmal, höchstens 10 je Sehenswürdigkeit). Am PC auch
   per Drag & Drop oder mit Strg+V aus der Zwischenablage. Auch vom Pin auf der Karte aus („📝 Notiz und Bilder“). Die Bilder liegen

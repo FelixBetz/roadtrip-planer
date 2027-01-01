@@ -41,7 +41,7 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
 | Zwischenstände der Planung sichern und wiederherstellen | erledigt |
 | Handy: Karte und Routenplanung als zwei Ansichten zum Umschalten | erledigt |
 | Abfahrt und Pausen je Fahrtag, Ankunft daraus | erledigt, Test durch Felix offen |
-| Karte auf Satellit umschalten (Sentinel-2)      | erledigt, Test durch Felix offen |
+| Karte auf Satellit umschalten (Esri, sonst Sentinel-2) | erledigt, Schlüssel in Vercel und Test durch Felix offen |
 
 ## Entscheidungen
 
@@ -75,8 +75,8 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
   auch in der Tagesübersicht; Notizen zu einem Ort bleiben beim Ort. (Felix, 2026-12-30)
 - Notiztypen Text, Checkliste, Links und Kontakte, beim Anlegen zu wählen. (Felix, 2026-12-30)
 - Route auf der Karte standardmäßig gesperrt, Bearbeiten per Knopf einschalten. (Felix, 2027-01-01)
-- Satellit auf der Karte erst mit Sentinel-2 (EOxCloudless) ohne Konto; schärfer ginge Esri mit kostenlosem
-  ArcGIS-Konto und Schlüssel. (Vorschlag, 2027-01-01)
+- Satellit auf der Karte scharf von Esri mit Felix' ArcGIS-Schlüssel (`PUBLIC_ARCGIS_API_KEY`), ohne Schlüssel
+  Sentinel-2. (Felix, 2027-01-01)
 
 ## Offene Punkte
 

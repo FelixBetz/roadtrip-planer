@@ -9,6 +9,8 @@
   import { BOOKING_KIND_ICON } from "$lib/bookings.js";
   import { sightOrigin, distanceFrom } from "$lib/sights.js";
   import { detectLocationPlatform, locationHelp, type LocationHelp } from "$lib/locationHelp.js";
+  import { satelliteSource, esriAttribution } from "$lib/satellite.js";
+  import { env } from "$env/dynamic/public";
 
   interface Props {
     stops: Stop[];
@@ -89,8 +91,8 @@
     } catch { /* egal */ }
   }
 
-  // Hintergrund: Straßenkarte (OpenStreetMap) oder Satellit (EOxCloudless, Sentinel-2, frei ohne Schlüssel
-  // für nicht kommerzielle Nutzung, CC BY-NC-SA 4.0). Auswahl bleibt im Browser gespeichert.
+  // Hintergrund: Straßenkarte (OpenStreetMap) oder Satellit (Esri mit Schlüssel, sonst Sentinel-2, siehe
+  // satellite.ts). Auswahl bleibt im Browser gespeichert.
   type BaseLayer = "map" | "satellite";
   const BASE_PREF = "roadtrip.baseLayer";
   let baseLayer = $state<BaseLayer>("map");
@@ -256,6 +258,43 @@
     reroute = null;
   }
 
+  /** Satellitenbild als Ebenengruppe (bei Esri mit Ortsnamen darüber). Lädt bei Esri keine einzige Kachel
+   *  (Schlüssel falsch, abgelaufen oder ohne Recht), nimmt die Karte für diesen Besuch Sentinel-2. */
+  function satelliteLayer(key: string | undefined = env.PUBLIC_ARCGIS_API_KEY): any {
+    const src = satelliteSource(key);
+    const group = L.layerGroup();
+    const imagery = L.tileLayer(src.url, { attribution: src.attribution, maxNativeZoom: src.maxNativeZoom, maxZoom: 19 }).addTo(group);
+    if (src.labelsUrl) {
+      // Statische Kacheln von Esri sind 512 px groß
+      L.tileLayer(src.labelsUrl, { tileSize: 512, zoomOffset: -1, maxZoom: 19 }).addTo(group);
+    }
+    if (src.provider === "esri") {
+      let loaded = false, fetched = false;
+      imagery.on("tileload", () => { loaded = true; });
+      imagery.on("tileerror", () => {
+        if (loaded || !baseLayers || baseLayers.satellite !== group) return;
+        const on = map?.hasLayer(group);
+        if (on) map.removeLayer(group);
+        baseLayers.satellite = satelliteLayer("");
+        if (on) baseLayers.satellite.addTo(map);
+      });
+      // Aktuelle Quellenangabe der Daten, einmal beim ersten Einblenden
+      group.on("add", async () => {
+        if (fetched) return;
+        fetched = true;
+        const texts = await Promise.all(src.attributionUrls.map((u) =>
+          fetch(u).then((r) => (r.ok ? r.json() : null)).then((j) => j?.copyrightText as string | undefined).catch(() => undefined)));
+        const next = esriAttribution(texts);
+        const control = map?.attributionControl;
+        if (!control) return;
+        if (map.hasLayer(imagery)) control.removeAttribution(imagery.getAttribution());
+        imagery.options.attribution = next;
+        if (map.hasLayer(imagery)) control.addAttribution(next);
+      });
+    }
+    return group;
+  }
+
   onMount(async () => {
     try {
       showTolls = localStorage.getItem(TOLL_PREF) !== "0";
@@ -275,12 +314,7 @@
         crossOrigin: true,
         maxZoom: 19,
       }),
-      // Sentinel-2 hat 10 m je Pixel: ab Stufe 15 nur noch vergrößert, einzelne Häuser sieht man nicht
-      satellite: L.tileLayer("https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg", {
-        attribution: '<a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOxCloudless</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2024)',
-        maxNativeZoom: 15,
-        maxZoom: 19,
-      }),
+      satellite: satelliteLayer(),
     };
     baseLayers[baseLayer].addTo(map);
     layer = L.layerGroup().addTo(map);
@@ -317,7 +351,10 @@
     const want = baseLayer;
     if (!map || !baseLayers) return;
     for (const [k, l] of Object.entries(baseLayers)) {
-      if (k === want) { if (!map.hasLayer(l)) l.addTo(map).bringToBack(); }
+      if (k === want) {
+        // Kacheln liegen immer unter Strecke und Pins (eigene Ebenen von Leaflet)
+        if (!map.hasLayer(l)) l.addTo(map);
+      }
       else if (map.hasLayer(l)) map.removeLayer(l);
     }
   });
@@ -717,7 +754,7 @@
     class:solo={readonly}
     aria-pressed={baseLayer === "satellite"}
     aria-label={baseLayer === "satellite" ? "Straßenkarte zeigen" : "Satellitenbild zeigen"}
-    title={baseLayer === "satellite" ? "Zur Straßenkarte wechseln" : "Zum Satellitenbild wechseln (Sentinel-2, zeigt Landschaft, keine einzelnen Häuser)"}
+    title={baseLayer === "satellite" ? "Zur Straßenkarte wechseln" : "Zum Satellitenbild wechseln"}
     onclick={() => setBaseLayer(baseLayer === "satellite" ? "map" : "satellite")}
   >{baseLayer === "satellite" ? "🗺️" : "🛰️"}</button>
   {#if locateError}

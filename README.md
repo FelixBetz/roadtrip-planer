@@ -149,7 +149,7 @@ erlaubt der Hobby-Tarif nicht, deshalb ruft ein eigener Server `/api/cron/remind
 ## Deployment (Vercel)
 
 Wie beim Routenplaner: Repo in Vercel importieren und die Umgebungsvariablen `DATABASE_URL` und
-`ORS_API_KEY` setzen (optional `OCM_API_KEY`, für Tickets `BLOB_READ_WRITE_TOKEN` und `CRON_SECRET`, für Benachrichtigungen `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` und `CRON_SECRET`). `@sveltejs/adapter-vercel` ist bereits konfiguriert.
+`ORS_API_KEY` setzen (optional `OCM_API_KEY`, für Tickets `BLOB_READ_WRITE_TOKEN` und `CRON_SECRET`, für Benachrichtigungen `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` und `CRON_SECRET`, für scharfe Satellitenbilder von Esri `PUBLIC_ARCGIS_API_KEY`, sonst Sentinel-2). `@sveltejs/adapter-vercel` ist bereits konfiguriert.
 
 ## Projektstruktur
 

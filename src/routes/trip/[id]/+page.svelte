@@ -985,6 +985,7 @@
                     {#if s.kind === "stage" && s.rest_days > 0 && !isLast}· +{s.rest_days} Erkundungstag{s.rest_days > 1 ? "e" : ""}{/if}
                     {#if arrivalAt.has(s.id)}· an ca. {fmtClock(arrivalAt.get(s.id)!)}{/if}
                     {#if s.depart_time && !isLast && (isFirst || s.kind === "stage")}· ab {s.depart_time}{#if s.break_minutes}{" "}({fmtBreak(s.break_minutes)} Pause){/if}{/if}
+                    {#if s.kind === "poi" && s.visit_minutes > 0}· {fmtBreak(s.visit_minutes)} Besichtigung{/if}
                     {#if s.notes}· 📝{/if}
                     {#if countsAt(s.id).total}· 🎫 {countsAt(s.id).total}{/if}
                   </span>

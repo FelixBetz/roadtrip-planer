@@ -1986,7 +1986,8 @@
     .page {
       display: flex;
       flex-direction: column;
-      height: calc(100dvh - 56px - env(safe-area-inset-bottom));
+      /* bis zur Oberkante der Leiste unten (misst TripNav); 100dvh nur, bis gemessen ist */
+      height: var(--tabbar-top, calc(100dvh - 56px - env(safe-area-inset-bottom)));
       padding-bottom: 0;
       overflow: hidden;
     }

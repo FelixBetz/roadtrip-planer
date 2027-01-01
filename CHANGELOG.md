@@ -260,6 +260,8 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 - 2026-12-29: Die Zahl der Buchungen zählt die Hotels mit (jedes Etappenziel mit eingetragener Unterkunft):
   „3 Buchungen · 4 Hotels“ auf der Buchungsseite und am Ort in der Planung, die Summe im Badge am Ort. Mit dem
   Filter auf einen Ort passen Zahl und „offen“ zum Gefilterten.
+- 2027-01-01: Handy, Planung: Nach dem Neuladen lag das Ende der Ortsliste (das Ziel in der Gesamtstrecke)
+  manchmal unter der Leiste unten. Die Planung endet jetzt an der gemessenen Oberkante der Leiste statt an 100dvh.
 
 ## Siehe auch
 

@@ -8,6 +8,7 @@
 
   const items = $derived(tripNavItems(tripId, pathname, running));
   let typing = $state(false);
+  let nav = $state<HTMLElement>();
 
   onMount(() => {
     const vv = window.visualViewport;
@@ -21,16 +22,42 @@
     document.addEventListener("focusout", later);
     vv?.addEventListener("resize", update);
     document.documentElement.classList.add("has-tabbar");
+
+    // Oberkante der Leiste als --tabbar-top: die Planung endet genau dort. 100dvh allein stimmt am Handy
+    // direkt nach dem Laden nicht immer mit der Leiste überein, dann lag das Ende der Ortsliste darunter.
+    const root = document.documentElement;
+    // Aus Fensterhöhe und Höhe der Leiste statt aus ihrer Lage: so stört das Wegschieben beim Tippen nicht
+    const measure = () => {
+      const h = nav?.offsetHeight ?? 0;
+      if (h > 0 && window.innerHeight > h) root.style.setProperty("--tabbar-top", `${window.innerHeight - h}px`);
+    };
+    const measureSoon = () => requestAnimationFrame(measure);
+    measureSoon();
+    const ro = new ResizeObserver(measureSoon);
+    ro.observe(root);
+    if (nav) ro.observe(nav);
+    window.addEventListener("resize", measureSoon);
+    window.addEventListener("load", measureSoon);
+    window.addEventListener("pageshow", measureSoon);
+    vv?.addEventListener("resize", measureSoon);
+    const stopLate = setTimeout(measure, 600);
     return () => {
       document.removeEventListener("focusin", update);
       document.removeEventListener("focusout", later);
       vv?.removeEventListener("resize", update);
       document.documentElement.classList.remove("has-tabbar");
+      ro.disconnect();
+      window.removeEventListener("resize", measureSoon);
+      window.removeEventListener("load", measureSoon);
+      window.removeEventListener("pageshow", measureSoon);
+      vv?.removeEventListener("resize", measureSoon);
+      clearTimeout(stopLate);
+      root.style.removeProperty("--tabbar-top");
     };
   });
 </script>
 
-<nav class="tabbar" class:hidden={typing} class:many={items.length > 5} aria-label="Bereiche der Reise">
+<nav bind:this={nav} class="tabbar" class:hidden={typing} class:many={items.length > 5} aria-label="Bereiche der Reise">
   {#each items as item (item.href)}
     <a href={item.href} class:active={item.active} aria-current={item.active ? "page" : undefined}>
       <span class="icon" aria-hidden="true">{item.icon}</span>

@@ -20,6 +20,7 @@
   import { stopDeleteAsk } from "$lib/stopDelete.js";
   import { changedFields } from "$lib/draft.js";
   import { highlight } from "$lib/reveal.js";
+  import { pointMove } from "$lib/exactPoint.js";
     import { offerUndo } from "$lib/undoToast.svelte.js";
   import { restoreStops } from "$lib/undo.js";
   import { bookingsToRestore } from "$lib/bookings.js";
@@ -53,14 +54,66 @@
   function openStopSheet(s: Stop) {
     stopStart = $state.snapshot(s) as Stop;
     stopDraft = { ...stopStart };
+    resetExact();
     editStopId = s.id;
   }
+  /**
+   * Genauer Zielpunkt im Popup: Adresse suchen, Treffer merken, erst „Speichern“ verlegt den Punkt
+   * (wie Ziehen auf der Karte, mit neuer Route und „Rückgängig“). Name, Aufenthalt und Notizen bleiben.
+   */
+  let exactQuery = $state("");
+  let exactResults = $state<GeocodeResult[]>([]);
+  let exactSearching = $state(false);
+  let exactPoint = $state<GeocodeResult | null>(null);
+  let exactTimer: ReturnType<typeof setTimeout> | undefined;
+  let exactSeq = 0;
+  function resetExact() {
+    clearTimeout(exactTimer);
+    exactSeq++;
+    exactQuery = "";
+    exactResults = [];
+    exactSearching = false;
+    exactPoint = null;
+  }
+  function onExactInput() {
+    clearTimeout(exactTimer);
+    const q = exactQuery.trim();
+    const s = stopDraft;
+    const seq = ++exactSeq;
+    if (q.length < 2 || !s) {
+      exactResults = [];
+      exactSearching = false;
+      return;
+    }
+    exactTimer = setTimeout(async () => {
+      exactSearching = true;
+      try {
+        // Treffer in der Nähe des bisherigen Punkts zuerst
+        const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}&lat=${s.lat}&lon=${s.lon}`);
+        const list = res.ok ? ((await res.json()) as GeocodeResult[]) : [];
+        if (seq === exactSeq) exactResults = list;
+      } catch {
+        if (seq === exactSeq) exactResults = [];
+      } finally {
+        if (seq === exactSeq) exactSearching = false;
+      }
+    }, 300);
+  }
+  function pickExact(r: GeocodeResult) {
+    exactSeq++;
+    exactPoint = r;
+    exactQuery = "";
+    exactResults = [];
+    exactSearching = false;
+  }
+  const stopDirty = $derived(Object.keys(stopChanges).length > 0 || exactPoint !== null);
   const editStopDraft = (fields: Partial<Stop>) => { if (stopDraft) stopDraft = { ...stopDraft, ...fields }; };
   function closeStopSheet() {
     const id = editStopId;
     editStopId = null;
     stopError = null;
     stopStart = stopDraft = null;
+    resetExact();
     if (id !== null) tick().then(() => highlight(`stop-${id}`));
   }
   /** Fehler beim Speichern: steht im Popup, das Popup bleibt mit den Eingaben offen */
@@ -79,7 +132,25 @@
         return;
       }
       // neue Art: mit Unterkunft ändert sich die Route, also den ganzen Stand neu laden
-      if ("kind" in changes && s.lodging_lat !== null) await reloadState();
+      if ("kind" in changes && s.lodging_lat !== null && !exactPoint) await reloadState();
+    }
+    const p = exactPoint;
+    if (s && p) {
+      // wie Ziehen auf der Karte: ganze Liste mit dem neuen Punkt speichern, Route neu, „Rückgängig“
+      const index = stops.findIndex((x) => x.id === s.id);
+      if (index >= 0) {
+        savingStop = true;
+        stopError = null;
+        const list = currentDrafts();
+        list[index] = { ...list[index], lat: p.lat, lon: p.lon };
+        const ok = await saveWithUndo(list, s.id === selectedId ? index : null, `Zielpunkt von „${s.name}“ verlegt`);
+        savingStop = false;
+        // nicht gespeichert (keine Verbindung, oder jemand anderes hat gerade geändert): Popup bleibt offen
+        if (!ok) {
+          stopError = saveError ?? "Der neue Zielpunkt wurde nicht gespeichert. Versuch es bitte noch einmal.";
+          return;
+        }
+      }
     }
     closeStopSheet();
   }
@@ -285,11 +356,11 @@
   }
 
   /** Speichern und kurz „Rückgängig“ anbieten: stellt die Orte von vorher vollständig wieder her */
-  async function saveWithUndo(list: StopDraft[], selectIndex: number | null, text: string) {
+  async function saveWithUndo(list: StopDraft[], selectIndex: number | null, text: string): Promise<boolean> {
     const before = currentDrafts();
     const bookingsBefore = bookings;
     const ticketsBefore = tickets;
-    if (!(await saveStops(list, selectIndex))) return;
+    if (!(await saveStops(list, selectIndex))) return false;
     offerUndo(text, async () => {
       const stillThere = new Set(stops.map((s) => s.id));
       if (!(await saveStops(restoreStops(before, stillThere), null))) return;
@@ -321,7 +392,7 @@
           saveError = `Buchung „${body.title}“ konnte nicht wiederhergestellt werden: keine Verbindung.`;
         }
       }
-    });
+    });  return true;
   }
 
   // ── Buchungen (bearbeitet auf der Seite „Buchungen“; hier nur Rückgängig beim Löschen eines Orts) ──
@@ -1059,13 +1130,47 @@
   {@const ei = stops.findIndex((x) => x.id === editStop.id)}
   {@const isFirst = ei === 0}
   {@const isLast = ei === stops.length - 1 && stops.length > 1}
-  <EditSheet title="✏️ Du bearbeitest: {editStop.name || 'Ort'}" dirty={Object.keys(stopChanges).length > 0} askText="Änderungen verwerfen?" onClose={closeStopSheet} footer={stopFooter}>
+  <EditSheet title="✏️ Du bearbeitest: {editStop.name || 'Ort'}" dirty={stopDirty} askText="Änderungen verwerfen?" onClose={closeStopSheet} footer={stopFooter}>
     {#if stopError}<p class="sheet-error" role="alert">⚠️ {stopError}</p>{/if}
     <div class="stop-edit">
       <label>
         Name
         <input value={s.name} onchange={(e) => editStopDraft({ name: e.currentTarget.value })} />
       </label>
+      {#if s.kind !== "via"}
+        <div class="exact-point">
+          <label>
+            Genauer Zielpunkt (Adresse)
+            <input
+              type="search"
+              placeholder="Straße mit Hausnummer, Parkplatz, Sehenswürdigkeit…"
+              autocomplete="off"
+              bind:value={exactQuery}
+              oninput={onExactInput}
+            />
+          </label>
+          {#if exactResults.length || exactSearching}
+            <ul class="results exact-results">
+              {#if exactSearching && !exactResults.length}<li class="muted">Suche…</li>{/if}
+              {#each exactResults as r}
+                <li><button type="button" onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()} onclick={() => pickExact(r)}>{r.label}</button></li>
+              {/each}
+            </ul>
+          {:else if exactQuery.trim().length >= 2 && !exactSearching}
+            <p class="exact-hint">Nichts gefunden. Versuch es mit Straße und Ort.</p>
+          {/if}
+          {#if exactPoint}
+            {@const move = pointMove(editStop, exactPoint)}
+            <p class="exact-picked" class:far={move.far}>
+              <span>📍 Neu: <strong>{exactPoint.label}</strong><br /><small>{move.text}{move.far ? ". Ist das der richtige Ort?" : ""}</small></span>
+              <button type="button" class="time-clear" aria-label="Neuen Zielpunkt verwerfen" onclick={() => (exactPoint = null)}>✕</button>
+            </p>
+            <p class="exact-hint">Beim Speichern wird die Route dorthin neu berechnet. Der Name „{s.name}“ bleibt.</p>
+          {:else if !exactQuery.trim()}
+            <p class="exact-hint">Freiwillig. Sonst liegt der Punkt dort, wo du den Ort gesucht oder hingezogen hast.</p>
+          {/if}
+        </div>
+      {/if}
       {#if !isFirst && !isLast}
         <label>
           Art
@@ -1153,7 +1258,7 @@
 
 {#snippet stopFooter(close: () => void, typing: boolean)}
   <button type="button" class="foot-btn cancel" onclick={close}>Abbrechen</button>
-  <button type="button" class="foot-btn primary" disabled={(!Object.keys(stopChanges).length && !typing) || savingStop} onclick={saveStopSheet}>Speichern</button>
+  <button type="button" class="foot-btn primary" disabled={(!stopDirty && !typing) || savingStop} onclick={saveStopSheet}>Speichern</button>
 {/snippet}
 {#snippet optsFooter(close: () => void, typing: boolean)}
   <button type="button" class="foot-btn cancel" onclick={close}>Abbrechen</button>
@@ -1648,6 +1753,37 @@
   }
 
   /* im Popup (EditSheet), das selbst Abstand hat */
+  .exact-point {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+  .exact-results {
+    top: 4.2rem;
+    max-height: 16rem;
+    overflow-y: auto;
+  }
+  .exact-hint {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--faint);
+  }
+  .exact-picked {
+    margin: 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    justify-content: space-between;
+    padding: 0.45rem 0.6rem;
+    border-radius: var(--radius-sm);
+    background: var(--accent-soft);
+    font-size: 0.88rem;
+  }
+  .exact-picked.far small {
+    color: var(--danger, #b42318);
+    font-weight: 600;
+  }
   .stop-edit {
     display: flex;
     flex-direction: column;

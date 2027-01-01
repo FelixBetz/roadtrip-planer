@@ -10,6 +10,10 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 
 ### Hinzugefügt
 
+- 2027-01-01: Genauer Zielpunkt im Bearbeiten-Fenster eines Orts: Adresse suchen (Straße mit Hausnummer,
+  Parkplatz, Sehenswürdigkeit), Treffer in der Nähe zuerst. Beim Speichern liegt der Punkt dort und die Route wird neu
+  berechnet, mit „Rückgängig“. Name, Aufenthalt und Notizen bleiben; liegt der Treffer über 30 km weg, steht eine
+  Rückfrage dabei.
 - 2027-01-01: Pause steht überall in Klammern bei Abfahrt und Ankunft, z.B. „Abfahrt 06:00 · Ankunft ca. 16:50 (1 h
   Pause)“: Tagesübersicht, „Heute“, senkrechte Gesamtstrecke am Handy, Ortsliste („ab 06:00 (1 h Pause)“) und im
   Bearbeiten-Fenster neben dem Minutenfeld.

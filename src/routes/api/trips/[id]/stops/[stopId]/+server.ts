@@ -1,5 +1,5 @@
 import { json, error } from '@sveltejs/kit';
-import { updateStop, type StopUpdate } from '$lib/db.js';
+import { updateStop, dayTimesReady, type StopUpdate } from '$lib/db.js';
 import { requireTrip } from '$lib/server/trip.js';
 import { url, time, price, lodgingCoord, parkingKind } from '$lib/lodging.js';
 import type { StopKind } from '$lib/types.js';
@@ -45,6 +45,11 @@ export const PATCH: RequestHandler = async ({ locals, params, request }) => {
     if (typeof body.lodging_ztl_reported === 'boolean') data.lodging_ztl_reported = body.lodging_ztl_reported;
     if (body.rest_days !== undefined) data.rest_days = Math.min(30, Math.max(0, Math.round(Number(body.rest_days)) || 0));
     if (body.visit_minutes !== undefined) data.visit_minutes = Math.min(1440, Math.max(0, Math.round(Number(body.visit_minutes)) || 0));
+    if (typeof body.depart_time === 'string') data.depart_time = time(body.depart_time);
+    if (body.break_minutes !== undefined) data.break_minutes = Math.min(1440, Math.max(0, Math.round(Number(body.break_minutes)) || 0));
+    if (('depart_time' in data || 'break_minutes' in data) && !(await dayTimesReady())) {
+        error(503, 'Abfahrt und Pausen gehen erst nach einem Update der Datenbank.');
+    }
 
     const stop = await updateStop(trip.id, stopId, data, locals.user!.id);
     if (!stop) error(404, 'Dieser Ort wurde inzwischen von jemand anderem gelöscht.');

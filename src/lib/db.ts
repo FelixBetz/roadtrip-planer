@@ -243,7 +243,21 @@ export async function replaceStops(tripId: number, baseVersion: number, stops: S
     }
 }
 
-export type StopUpdate = Partial<Pick<Stop, 'name' | 'notes' | 'kind' | 'rest_days' | 'rest_notes' | 'visit_minutes' | LodgingField>>;
+export type StopUpdate = Partial<Pick<Stop, 'name' | 'notes' | 'kind' | 'rest_days' | 'rest_notes' | 'visit_minutes' | LodgingField | 'depart_time' | 'break_minutes'>>;
+
+// Abfahrt und Pausen je Fahrtag (seit 2027-01-01). Ohne `npm run setup-db` fehlen die Spalten:
+// dann liefern die Abfragen sie nicht mit und die Eingabe ist aus.
+let dayTimesChecked: { ok: boolean; at: number } | null = null;
+
+/** Hat die Datenbank schon trip_stops.depart_time? (gemerkt; „nein“ nur eine Minute) */
+export async function dayTimesReady(): Promise<boolean> {
+    if (dayTimesChecked && (dayTimesChecked.ok || Date.now() - dayTimesChecked.at < 60_000)) return dayTimesChecked.ok;
+    const rows = await sql`
+        SELECT 1 FROM information_schema.columns WHERE table_name = 'trip_stops' AND column_name = 'depart_time'
+    `;
+    dayTimesChecked = { ok: rows.length > 0, at: Date.now() };
+    return dayTimesChecked.ok;
+}
 
 export type LodgingField = 'lodging_name' | 'lodging_address' | 'lodging_url' | 'lodging_checkin' | 'lodging_checkout'
     | 'lodging_price' | 'lodging_booking_ref' | 'lodging_phone' | 'lodging_lat' | 'lodging_lon'
@@ -271,7 +285,8 @@ export async function updateStop(tripId: number, id: number, data: StopUpdate, u
     const newAddress = data.lodging_address ?? null;
     const setParkingCoords = 'parking_lat' in data;
     const newParkingAddress = data.parking_address ?? null;
-    const [rows] = await sql.transaction([
+    const setTimes = ('depart_time' in data || 'break_minutes' in data) && (await dayTimesReady());
+    const results = await sql.transaction([
         sql`
             UPDATE trip_stops
             SET name          = COALESCE(${data.name ?? null}, name),
@@ -309,13 +324,20 @@ export async function updateStop(tripId: number, id: number, data: StopUpdate, u
             WHERE id = ${id} AND trip_id = ${tripId}
             RETURNING *
         `,
+        ...(setTimes ? [sql`
+            UPDATE trip_stops
+            SET depart_time   = COALESCE(${data.depart_time ?? null}, depart_time),
+                break_minutes = COALESCE(${data.break_minutes ?? null}::INTEGER, break_minutes)
+            WHERE id = ${id} AND trip_id = ${tripId}
+            RETURNING *
+        `] : []),
         sql`
             UPDATE trips
             SET version = version + 1, updated_by = ${userId}, updated_at = NOW()::TEXT
             WHERE id = ${tripId} AND EXISTS (SELECT 1 FROM trip_stops WHERE id = ${id} AND trip_id = ${tripId})
         `,
     ]);
-    const s = (rows as Stop[])[0];
+    const s = (results[setTimes ? 1 : 0] as Stop[])[0];
     return s ? normalizeStop(s) : null;
 }
 

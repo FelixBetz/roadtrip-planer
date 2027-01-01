@@ -31,6 +31,12 @@ export interface DriveDay {
     /** Indizes in route.legs, die zu diesem Tag gehören */
     legIndices: number[];
     colorIndex: number;
+    /** Abfahrt am Start des Tags, „08:30“ oder '' (nicht eingetragen) */
+    departTime: string;
+    /** ungefähre Pausen unterwegs in Minuten */
+    breakMinutes: number;
+    /** voraussichtliche Ankunft in Minuten ab Mitternacht des Fahrtags (über 1440 = nächster Tag); null ohne Abfahrt oder Route */
+    arrival: number | null;
 }
 
 export interface RestDay {
@@ -100,12 +106,17 @@ export function buildPlan(stops: Stop[], route: RouteData | null, startDate: str
 
         dayNumber++;
         stage++;
+        const departTime = clockMinutes(stops[dayStart].depart_time) === null ? '' : stops[dayStart].depart_time!;
+        const breakMinutes = Math.max(0, stops[dayStart].break_minutes || 0);
+        const departAt = clockMinutes(departTime);
         days.push({
             type: 'drive', dayNumber, date: dateFor(dayNumber), stageNumber: stage,
             from: stops[dayStart], to: stops[end], pois,
             lastLegDistance: fromPrevD, lastLegDuration: fromPrevT,
             distance: cumD, duration: cumT, visitMinutes: visit,
             legIndices, colorIndex: stage - 1,
+            departTime, breakMinutes,
+            arrival: departAt !== null && legs ? arrivalMinutes(departAt, cumT, visit, breakMinutes) : null,
         });
 
         const rest = Math.max(0, stops[end].rest_days || 0);
@@ -130,6 +141,30 @@ export function buildPlan(stops: Stop[], route: RouteData | null, startDate: str
         duration: drive.reduce((a, d) => a + d.duration, 0),
         legColor,
     };
+}
+
+// -- Uhrzeiten ----------------------------------------------------
+
+/** „08:30“ → 510; alles andere (auch '') → null */
+export function clockMinutes(t: string | undefined | null): number | null {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(t ?? '');
+    if (!m) return null;
+    const h = Number(m[1]), min = Number(m[2]);
+    return h < 24 && min < 60 ? h * 60 + min : null;
+}
+
+/** Ankunft = Abfahrt + Fahrzeit + Aufenthalte an Zwischenzielen + Pausen, auf 5 Minuten gerundet */
+export function arrivalMinutes(departAt: number, driveSeconds: number, visitMinutes: number, breakMinutes: number): number {
+    const raw = departAt + driveSeconds / 60 + visitMinutes + breakMinutes;
+    return Math.round(raw / 5) * 5;
+}
+
+/** 1035 → „17:15“; über Mitternacht mit „(+1 Tag)“ */
+export function fmtClock(minutes: number): string {
+    const days = Math.floor(minutes / 1440);
+    const m = minutes - days * 1440;
+    const text = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    return days > 0 ? `${text} (+${days} ${days === 1 ? 'Tag' : 'Tage'})` : text;
 }
 
 // -- Formatierung --------------------------------------------------

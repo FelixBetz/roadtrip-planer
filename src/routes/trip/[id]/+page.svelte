@@ -5,7 +5,7 @@
   import { isReadonly } from "$lib/offline.svelte.js";
   import type { PageData } from "./$types.js";
   import type { GeocodeResult, RouteData, Stop, StopKind, Trip, TripMember } from "$lib/types.js";
-  import { buildPlan, fmtKm, fmtDuration, KIND_LABEL } from "$lib/plan.js";
+  import { buildPlan, fmtKm, fmtDuration, KIND_LABEL, clockMinutes, arrivalMinutes, fmtClock, type DriveDay } from "$lib/plan.js";
   import { SESSION_COLORS } from "$lib/colors.js";
   import { estimateTolls, tollsForLegs, fmtEuro } from "$lib/tolls.js";
   import { lodgingNavUrl } from "$lib/gmaps.js";
@@ -115,6 +115,8 @@
   let mapRef: TripMap | undefined = $state();
 
   const plan = $derived(buildPlan(stops, route, trip.start_date));
+  /** voraussichtliche Ankunft je Etappenziel (nur Fahrtage mit Abfahrt) */
+  const arrivalAt = $derived(new Map(plan.days.flatMap((d) => (d.type === "drive" && d.arrival !== null ? [[d.to.id, d.arrival] as const] : []))));
   const tollCost = $derived(estimateTolls(route?.tolls));
   const tollTitle = $derived(
     tollCost
@@ -885,6 +887,8 @@
                     {isFirst ? "Start" : isLast ? "Ziel" : KIND_LABEL[s.kind]}
                     {#if s.kind === "stage" && !isFirst}· {dayLabelFor(s)}{/if}
                     {#if s.kind === "stage" && s.rest_days > 0 && !isLast}· +{s.rest_days} Erkundungstag{s.rest_days > 1 ? "e" : ""}{/if}
+                    {#if arrivalAt.has(s.id)}· an ca. {fmtClock(arrivalAt.get(s.id)!)}{/if}
+                    {#if s.depart_time && !isLast && (isFirst || s.kind === "stage")}· ab {s.depart_time}{/if}
                     {#if s.notes}· 📝{/if}
                     {#if countsAt(s.id).total}· 🎫 {countsAt(s.id).total}{/if}
                   </span>
@@ -1083,6 +1087,37 @@
             ></textarea>
           </label>
         {/if}
+      {/if}
+      {#if "depart_time" in s && (isFirst || (s.kind === "stage" && !isLast))}
+        {@const driveDay = plan.days.find((d): d is DriveDay => d.type === "drive" && d.from.id === editStop.id)}
+        {@const departAt = clockMinutes(s.depart_time)}
+        <div class="day-times">
+          <label>
+            {s.kind === "stage" && s.rest_days > 0 && !isFirst ? "Abfahrt nach den Erkundungstagen" : "Abfahrt hier"}
+            <span class="time-row">
+              <input type="time" value={s.depart_time ?? ""} onchange={(e) => editStopDraft({ depart_time: e.currentTarget.value })} />
+              {#if s.depart_time}
+                <button type="button" class="time-clear" aria-label="Abfahrt entfernen" onclick={() => editStopDraft({ depart_time: "" })}>✕</button>
+              {/if}
+            </span>
+          </label>
+          <label>
+            Pausen unterwegs (Minuten, ungefähr)
+            <input
+              type="number" min="0" step="15" inputmode="numeric"
+              value={s.break_minutes ?? 0}
+              onchange={(e) => editStopDraft({ break_minutes: Number(e.currentTarget.value) })}
+            />
+          </label>
+          {#if departAt !== null && driveDay && route}
+            <p class="arrival-hint">
+              🏁 Ankunft in {driveDay.to.name} ca. <strong>{fmtClock(arrivalMinutes(departAt, driveDay.duration, driveDay.visitMinutes, Math.max(0, s.break_minutes || 0)))}</strong>
+              <br /><small>{fmtDuration(driveDay.duration)} Fahrt{#if driveDay.visitMinutes}{" + "}{fmtDuration(driveDay.visitMinutes * 60)} Aufenthalt{/if}{#if s.break_minutes}{" + "}{fmtDuration(s.break_minutes * 60)} Pause{/if}</small>
+            </p>
+          {:else}
+            <p class="arrival-hint muted-hint">Freiwillig. Mit Abfahrt zeigt die Tagesübersicht die ungefähre Ankunft am Abend.</p>
+          {/if}
+        </div>
       {/if}
     </div>
   </EditSheet>
@@ -1627,6 +1662,43 @@
       padding: 0 1rem;
       font-size: 0.95rem;
     }
+  }
+  .day-times {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--border);
+  }
+  .time-row {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+  }
+  .time-row input {
+    flex: 1;
+  }
+  .time-clear {
+    min-width: var(--tap, 44px);
+    min-height: var(--tap, 44px);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    cursor: pointer;
+  }
+  .arrival-hint {
+    margin: 0;
+    font-size: 0.88rem;
+    color: var(--text);
+  }
+  .arrival-hint small {
+    color: var(--muted);
+  }
+  .muted-hint {
+    font-size: 0.78rem;
+    color: var(--muted);
   }
   .stop-edit label {
     display: flex;

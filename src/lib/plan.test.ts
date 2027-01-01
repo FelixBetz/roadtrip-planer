@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPlan, fmtKm, fmtDuration, fmtDayDate, isToday, type DriveDay, type RestDay } from './plan.js';
+import { buildPlan, fmtKm, fmtDuration, fmtDayDate, isToday, clockMinutes, fmtClock, type DriveDay, type RestDay } from './plan.js';
 import type { RouteData, Stop, StopKind } from './types.js';
 
 let nextId = 1;
@@ -157,4 +157,42 @@ test('heute nach dem lokalen Datum des Geräts', () => {
     assert.equal(isToday(new Date(now.getFullYear(), now.getMonth(), now.getDate())), true);
     assert.equal(isToday(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)), false);
     assert.equal(isToday(null), false);
+});
+
+test('Abfahrt und Pausen: Ankunft = Abfahrt + Fahrzeit + Aufenthalte + Pausen, nur an Tagen mit Abfahrt', () => {
+    const ulm = stop('Ulm', 'stage', { depart_time: '08:30', break_minutes: 45 });
+    const bozen = stop('Bozen', 'stage', { rest_days: 1, depart_time: '10:00' });
+    const verona = stop('Verona', 'poi', { visit_minutes: 120 });
+    const bologna = stop('Bologna', 'stage');
+    const rimini = stop('Rimini', 'stage');
+    // 4:00 h, dann 1:30 h + 1:23 h (mit 2 h Verona), dann 1:10 h ohne Abfahrt
+    const plan = buildPlan([ulm, bozen, verona, bologna, rimini], route([[1, 14_400], [1, 5_400], [1, 5_000], [1, 4_200]]), '');
+    const [d1, d2, d3] = drives(plan.days);
+
+    assert.equal(d1.departTime, '08:30');
+    assert.equal(d1.breakMinutes, 45);
+    assert.equal(fmtClock(d1.arrival!), '13:15'); // 8:30 + 4:00 + 0:45
+
+    assert.equal(d2.departTime, '10:00'); // Abfahrt nach dem Erkundungstag
+    assert.equal(fmtClock(d2.arrival!), '14:55'); // 10:00 + 2:53 h Fahrt + 2 h Verona, auf 5 min gerundet
+
+    assert.equal(d3.departTime, '');
+    assert.equal(d3.arrival, null);
+});
+
+test('Ankunft: ohne Route keine Uhrzeit, über Mitternacht mit Hinweis, ungültige Zeit zählt nicht', () => {
+    const a = stop('A', 'stage', { depart_time: '20:00' });
+    const b = stop('B', 'stage');
+    assert.equal(drives(buildPlan([a, b], null, '').days)[0].arrival, null);
+
+    const late = drives(buildPlan([a, b], route([[1, 6 * 3600]]), '').days)[0];
+    assert.equal(fmtClock(late.arrival!), '02:00 (+1 Tag)');
+
+    const bad = drives(buildPlan([stop('C', 'stage', { depart_time: '25:00' }), stop('D', 'stage')], route([[1, 60]]), '').days)[0];
+    assert.equal(bad.departTime, '');
+    assert.equal(bad.arrival, null);
+
+    assert.equal(clockMinutes('07:05'), 425);
+    assert.equal(clockMinutes(''), null);
+    assert.equal(clockMinutes(undefined), null);
 });

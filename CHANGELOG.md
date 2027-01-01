@@ -22,6 +22,12 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
   ist die Karte wieder gesperrt.
 - 2027-01-01: Der Bearbeiten-Knopf auf der Karte zeigt nur noch das Symbol: ✏️ gesperrt, ✓ (gefüllt) beim
   Bearbeiten.
+- 2027-01-01: Abfahrt und Pausen je Fahrtag, freiwillig: beim Start und bei jedem Etappenziel im Popup
+  „Bearbeiten“ „Abfahrt hier“ (bei Erkundungstagen „Abfahrt nach den Erkundungstagen“) und „Pausen unterwegs
+  (Minuten, ungefähr)“. Daraus die ungefähre Ankunft am Etappenziel (Abfahrt + Fahrzeit + Aufenthalte an
+  Zwischenzielen + Pausen, auf 5 Minuten gerundet), im Popup, in der Ortsliste („an ca. 17:15 · ab 09:30“), in der
+  Tagesübersicht und in „Heute“. Tage ohne Abfahrt bleiben wie bisher. Braucht `npm run setup-db` (Spalten
+  `trip_stops.depart_time` und `trip_stops.break_minutes`); vorher ist die Eingabe aus.
 - 2026-12-31: Löschen eines Etappenziels, Zwischenziels, Starts oder Ziels in der Planung fragt erst nach
   („„Bozen“ löschen?“, mit Unterkunft, Notizen und Buchungen, die daran hängen). Gezogene Wegpunkte gehen weiter
   ohne Rückfrage; Rückgängig bleibt.

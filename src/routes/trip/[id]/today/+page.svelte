@@ -2,7 +2,7 @@
   // „Heute“ während der Reise: alles für den Tag auf einen Blick, mit einer Hand bedienbar.
   import { onMount } from "svelte";
   import type { PageData } from "./$types.js";
-  import { buildPlan, fmtKm, fmtDuration, fmtDate, type PlanDay } from "$lib/plan.js";
+  import { buildPlan, fmtKm, fmtDuration, fmtDate, type PlanDay, fmtClock } from "$lib/plan.js";
   import { googleMapsUrl, lodgingNavUrl } from "$lib/gmaps.js";
   import { addressUrl, nights, parkingText } from "$lib/lodging.js";
   import { localIso, todayInPlan, tripRange, addDays } from "$lib/today.js";
@@ -81,7 +81,11 @@
           <p class="stats">
             <strong>{fmtKm(day.distance)}</strong> · 🚗 <strong>{fmtDuration(day.duration)}</strong>
             {#if day.visitMinutes > 0}<span class="muted"> + {fmtDuration(day.visitMinutes * 60)} Besichtigung</span>{/if}
+            {#if day.breakMinutes > 0}<span class="muted"> + {fmtDuration(day.breakMinutes * 60)} Pause</span>{/if}
           </p>
+        {/if}
+        {#if day.departTime}
+          <p class="stats">🕗 Abfahrt <strong>{day.departTime}</strong>{#if day.arrival !== null}{" · "}Ankunft ca. <strong>{fmtClock(day.arrival)}</strong>{/if}</p>
         {/if}
         {#if day.pois.length}
           <ul class="pois">

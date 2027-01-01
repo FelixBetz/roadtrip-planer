@@ -40,6 +40,7 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
 | Unterkünfte auf der Buchungsseite (Branch `feat/lodging-bookings`) | entwickelt, Test durch Felix offen; Bestätigungen brauchen `setup-db` (nur mit Felix' OK) |
 | Zwischenstände der Planung sichern und wiederherstellen | erledigt |
 | Handy: Karte und Routenplanung als zwei Ansichten zum Umschalten | erledigt |
+| Abfahrt und Pausen je Fahrtag, Ankunft daraus | entwickelt, braucht `setup-db` (nur mit Felix' OK) |
 
 ## Entscheidungen
 
@@ -55,7 +56,9 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
   oder als bezahlt markieren nur mit Netz. (Felix, 2026-12-29)
 - Braucht eine Änderung eine neue Spalte, läuft `npm run setup-db` immer vor dem Push, und nur mit Felix'
   ausdrücklichem OK. (Felix, 2026-12-29)
-- Keine Abfahrtszeit je Fahrtag und keine Warnung bei später Ankunft. (Felix, 2026-12-29)
+- ~~Keine Abfahrtszeit je Fahrtag und keine Warnung bei später Ankunft. (Felix, 2026-12-29)~~ Doch eine Abfahrtszeit
+  an manchen Tagen, freiwillig, mit ungefährer Pausenzeit; daraus die Ankunft am Abend. Weiter keine Warnung bei
+  später Ankunft. (Felix, 2027-01-01)
 - Maut nicht als Ausgabe übernehmen, die Werte sind nur geschätzt. (Felix, 2026-12-29)
 - Jeder darf sich registrieren. (Felix, 2026-12-29)
 - Passwort vergessen: keine E-Mail; ein Admin setzt ein vorläufiges Passwort. (Felix, 2026-12-29)

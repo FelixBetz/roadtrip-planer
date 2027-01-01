@@ -113,6 +113,9 @@ await sql`ALTER TABLE trip_stops ADD COLUMN IF NOT EXISTS parking_notes   TEXT N
 // Unterkunft in einer ZTL (Zufahrtsverbot in italienischen Altstädten) und Kennzeichen ans Hotel gemeldet
 await sql`ALTER TABLE trip_stops ADD COLUMN IF NOT EXISTS lodging_ztl          BOOLEAN NOT NULL DEFAULT FALSE`;
 await sql`ALTER TABLE trip_stops ADD COLUMN IF NOT EXISTS lodging_ztl_reported BOOLEAN NOT NULL DEFAULT FALSE`;
+// Abfahrt und ungefähre Pausen für den Fahrtag, der an diesem Ort beginnt (daraus die Ankunft am Etappenziel)
+await sql`ALTER TABLE trip_stops ADD COLUMN IF NOT EXISTS depart_time   TEXT    NOT NULL DEFAULT ''`;
+await sql`ALTER TABLE trip_stops ADD COLUMN IF NOT EXISTS break_minutes INTEGER NOT NULL DEFAULT 0`;
 
 // Mit wem eine Reise geteilt ist (der Besitzer steht in trips.user_id)
 await sql`

@@ -70,6 +70,10 @@ export interface Stop {
     parking_notes: string;
     lodging_ztl: boolean;          // Unterkunft liegt in einer Zone mit Zufahrtsverbot (ZTL)
     lodging_ztl_reported: boolean; // Kennzeichen ans Hotel gemeldet
+    /** Abfahrt hier am Beginn des Fahrtags, „08:30“ oder ''; fehlt, solange setup-db die Spalte nicht angelegt hat */
+    depart_time?: string;
+    /** ungefähre Pausen unterwegs an diesem Fahrtag in Minuten; fehlt wie depart_time */
+    break_minutes?: number;
 }
 
 /** '' = unbekannt */

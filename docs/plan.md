@@ -40,7 +40,7 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
 | Unterkünfte auf der Buchungsseite (Branch `feat/lodging-bookings`) | entwickelt, Test durch Felix offen; Bestätigungen brauchen `setup-db` (nur mit Felix' OK) |
 | Zwischenstände der Planung sichern und wiederherstellen | erledigt |
 | Handy: Karte und Routenplanung als zwei Ansichten zum Umschalten | erledigt |
-| Abfahrt und Pausen je Fahrtag, Ankunft daraus | entwickelt, braucht `setup-db` (nur mit Felix' OK) |
+| Abfahrt und Pausen je Fahrtag, Ankunft daraus | erledigt, Test durch Felix offen |
 
 ## Entscheidungen
 

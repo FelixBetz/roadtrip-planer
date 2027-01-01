@@ -10,6 +10,11 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 
 ### Hinzugefügt
 
+- 2027-01-01: Standort „nicht erlaubt“: Es öffnet sich ein Fenster mit den Schritten zum Freigeben für das
+  eigene Gerät (iPhone Safari, iPhone Chrome, Android im Browser, Android als App, PC) und „Nochmal versuchen“.
+  Ein direkter Link in die Einstellungen geht nicht, das lassen Handy und Browser nicht zu. Der Hinweis auf der
+  Karte hat dazu „Wie freigeben?“. Wird die Freigabe in den Einstellungen erteilt, startet der Standort beim
+  Zurückkommen von selbst (wo der Browser das meldet).
 - 2027-01-01: Auch die Ortsliste der Planung ist standardmäßig gesperrt: ohne „✏️ Route bearbeiten“ keine
   Griffe zum Ziehen, keine ↑ ↓ ✕ und kein „Zurück zum Start“ oder „Wegpunkte entfernen“. Der Schalter über der
   Liste und der Stift auf der Karte sind ein gemeinsamer Schalter. Ansehen, Ort antippen und „✏️ Bearbeiten“ eines

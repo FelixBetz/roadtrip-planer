@@ -7,6 +7,7 @@
   import { routePoint } from "$lib/lodging.js";
   import { lodgingNavUrl, navUrl } from "$lib/gmaps.js";
   import { BOOKING_KIND_ICON } from "$lib/bookings.js";
+  import { detectLocationPlatform, locationHelp, type LocationHelp } from "$lib/locationHelp.js";
 
   interface Props {
     stops: Stop[];
@@ -80,6 +81,21 @@
   let locCircle: any = null;
   let lastPos: [number, number] | null = null;
   let centerOnFix = false;
+  /** Anleitung nach „nicht erlaubt“ (offen = Fenster sichtbar) */
+  let locateHelp = $state<LocationHelp | null>(null);
+  let locateDenied = $state(false);
+
+  function openLocateHelp() {
+    const standalone = matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+    locateHelp = locationHelp(detectLocationPlatform(navigator.userAgent, { standalone, touchMac: navigator.maxTouchPoints > 1 }));
+  }
+
+  function retryLocate() {
+    locateHelp = null;
+    locateDenied = false;
+    setLocatePref(true);
+    startLocate(true);
+  }
 
   function startLocate(center: boolean) {
     if (!("geolocation" in navigator)) { locateError = "Standort wird von diesem Gerät nicht unterstützt"; return; }
@@ -107,6 +123,8 @@
   function onPosition(p: GeolocationPosition) {
     if (!map || !L) return;
     locateError = null;
+    locateDenied = false;
+    locateHelp = null;
     const ll: [number, number] = [p.coords.latitude, p.coords.longitude];
     lastPos = ll;
     const acc = Math.min(p.coords.accuracy, 5000);
@@ -132,7 +150,9 @@
     if (e.code === e.PERMISSION_DENIED) {
       stopLocate();
       setLocatePref(false);
-      locateError = "Standort nicht erlaubt – in den Browser-Einstellungen freigeben";
+      locateError = "Standort nicht erlaubt";
+      locateDenied = true;
+      openLocateHelp();
     } else if (!lastPos) {
       // Kein Fix (Tunnel, GPS aus): weiter versuchen, nur Hinweis zeigen
       locateError = e.code === e.TIMEOUT ? "Warte auf GPS …" : "Standort gerade nicht verfügbar";
@@ -153,11 +173,14 @@
   }
 
   async function autoLocate() {
-    try { if (localStorage.getItem(LOCATE_PREF) === "0") return; } catch { /* egal */ }
+    let off = false;
+    try { off = localStorage.getItem(LOCATE_PREF) === "0"; } catch { /* egal */ }
     try {
       const st = await navigator.permissions?.query({ name: "geolocation" as PermissionName });
       // Ohne Nachfrage nur, wenn schon erlaubt; sonst erst auf Knopfdruck
-      if (st?.state === "granted") startLocate(false);
+      if (st?.state === "granted" && !off) startLocate(false);
+      // In den Einstellungen freigegeben und zurück in die App: gleich weitermachen
+      if (st) st.onchange = () => { if (st.state === "granted" && (locateDenied || locateHelp)) retryLocate(); };
     } catch { /* Permissions-API fehlt (ältere Safari): erst auf Knopfdruck */ }
   }
 
@@ -607,7 +630,26 @@
     onclick={toggleLocate}
   ><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" stroke-width="2"/></svg></button>
   {#if locateError}
-    <div class="locate-error" class:solo={readonly} role="status">{locateError}</div>
+    <div class="locate-error" class:solo={readonly} role="status">
+      {locateError}
+      {#if locateDenied}<button type="button" class="link-btn" onclick={openLocateHelp}>Wie freigeben?</button>{/if}
+    </div>
+  {/if}
+  {#if locateHelp}
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+    <div class="locate-backdrop" onclick={(e) => { if (e.target === e.currentTarget) locateHelp = null; }}>
+      <div class="locate-help" role="dialog" aria-modal="true" aria-labelledby="locate-help-title">
+        <h3 id="locate-help-title">📍 {locateHelp.title}</h3>
+        <p class="muted">Der Standort ist für diese Seite gesperrt. Einen direkten Link in die Einstellungen erlauben Handy und Browser leider nicht, deshalb hier die Schritte:</p>
+        <ol>
+          {#each locateHelp.steps as step}<li>{step}</li>{/each}
+        </ol>
+        <div class="locate-help-actions">
+          <button type="button" class="secondary" onclick={() => (locateHelp = null)}>Schließen</button>
+          <button type="button" class="primary" onclick={retryLocate}>Nochmal versuchen</button>
+        </div>
+      </div>
+    </div>
   {/if}
   {#if busy}
     <div class="busy-badge">Route wird berechnet…</div>
@@ -720,6 +762,77 @@
   }
   .locate-error.solo {
     top: 52px;
+  }
+  .link-btn {
+    border: none;
+    background: none;
+    padding: 0 0 0 0.3rem;
+    font: inherit;
+    font-weight: 600;
+    color: var(--accent);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .locate-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 5000;
+    background: rgba(15, 23, 42, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+  }
+  .locate-help {
+    background: var(--surface);
+    color: var(--text);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    padding: 1rem 1.1rem;
+    max-width: 28rem;
+    max-height: calc(100vh - 2rem);
+    overflow: auto;
+  }
+  .locate-help h3 {
+    margin: 0 0 0.4rem;
+    color: var(--heading);
+    font-size: 1.05rem;
+  }
+  .locate-help .muted {
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin: 0 0 0.6rem;
+  }
+  .locate-help ol {
+    margin: 0 0 0.9rem;
+    padding-left: 1.3rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    font-size: 0.92rem;
+  }
+  .locate-help-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+  .locate-help-actions button {
+    min-height: 44px;
+    padding: 0 1rem;
+    border-radius: var(--radius);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .locate-help-actions .secondary {
+    border: 1px solid var(--border-strong);
+    background: var(--surface-2);
+    color: var(--text);
+  }
+  .locate-help-actions .primary {
+    border: none;
+    background: var(--brand);
+    color: var(--on-accent);
   }
   @media (pointer: coarse) {
     .locate-toggle {

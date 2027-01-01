@@ -2,8 +2,8 @@
  * Sehenswürdigkeiten je Ort (Etappenziel, Zwischenziel, Start): Prüfen der Eingaben (Server),
  * Reihenfolge und Anzeige. Sie liegen nur auf der Karte und zum Abhaken da, die Route bleibt, wie sie ist.
  */
-import type { GeocodeResult, Sight } from './types.js';
-import { lodgingCoord } from './lodging.js';
+import type { GeocodeResult, Sight, Stop } from './types.js';
+import { lodgingCoord, distanceKm, type LatLon } from './lodging.js';
 
 export const MAX_SIGHTS_PER_STOP = 100;
 export const MAX_SIGHT_TITLE = 200;
@@ -62,3 +62,22 @@ export function sightTitle(r: GeocodeResult): string {
 
 /** Nach dem Löschen wieder anlegen (Rückgängig) */
 export const restoreSightBody = (s: Sight) => ({ stop_id: s.stop_id, title: s.title, address: s.address, lat: s.lat, lon: s.lon, done: s.done });
+
+/**
+ * Ausgangspunkt für die Entfernung: die Unterkunft eines Etappenziels, wenn sie Koordinaten hat
+ * (von dort läuft man los), sonst der Punkt des Orts.
+ */
+export function sightOrigin(s: Pick<Stop, 'kind' | 'name' | 'lat' | 'lon' | 'lodging_lat' | 'lodging_lon' | 'lodging_name'>): { at: LatLon; label: string } {
+    const lodging = s.kind === 'stage' ? lodgingCoord(s.lodging_lat, s.lodging_lon) : null;
+    if (lodging) return { at: lodging, label: s.lodging_name?.trim() || 'Unterkunft' };
+    return { at: { lat: s.lat, lon: s.lon }, label: s.name || 'Ort' };
+}
+
+/** Luftlinie kurz: „350 m“, „1,2 km“, „14 km“ */
+export function fmtDistance(km: number): string {
+    if (km < 1) return `${Math.max(10, Math.round(km * 100) * 10)} m`;
+    return `${(km < 10 ? Math.round(km * 10) / 10 : Math.round(km)).toLocaleString('de-DE')} km`;
+}
+
+/** Entfernung eines Punkts vom Ausgangspunkt des Orts, als kurzer Text */
+export const distanceFrom = (origin: LatLon, p: LatLon) => fmtDistance(distanceKm(origin, p));

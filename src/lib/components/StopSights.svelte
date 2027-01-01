@@ -5,7 +5,7 @@
    * Änderungen gehen sofort an den Server; die Liste hält der Aufrufer (onSaved, onRemoved).
    */
   import type { GeocodeResult, Sight, Stop } from "$lib/types.js";
-  import { sightsOf, sightsProgress, sightTitle, restoreSightBody } from "$lib/sights.js";
+  import { sightsOf, sightsProgress, sightTitle, restoreSightBody, sightOrigin, distanceFrom } from "$lib/sights.js";
   import { navUrl } from "$lib/gmaps.js";
   import { offerUndo } from "$lib/undoToast.svelte.js";
 
@@ -27,6 +27,8 @@
   let { tripId, stop, sights, readonly = false, big = false, onSaved, onRemoved, onPickOnMap, onShow }: Props = $props();
 
   const list = $derived(sightsOf(sights, stop.id));
+  /** Von hier aus wird die Entfernung gerechnet (Unterkunft, sonst der Ort) */
+  const origin = $derived(sightOrigin(stop));
   let error = $state<string | null>(null);
   let adding = $state(false);
   let query = $state("");
@@ -129,6 +131,7 @@
     <span class="title">👀 Sehenswürdigkeiten</span>
     {#if list.length}<span class="progress">{sightsProgress(list)}</span>{/if}
   </div>
+  {#if list.length || adding}<p class="origin">📏 Luftlinie ab {origin.label}</p>{/if}
 
   {#if list.length}
     <ul class="list">
@@ -145,7 +148,7 @@
               <input type="checkbox" checked={s.done} disabled={readonly} onchange={() => toggle(s)} />
               <span class="text">
                 <span class="name">{s.title}</span>
-                {#if s.address && s.address !== s.title}<small>{s.address}</small>{/if}
+                <small><span class="dist">{distanceFrom(origin.at, s)}</span>{#if s.address && s.address !== s.title}{" · "}{s.address}{/if}</small>
               </span>
             </label>
           {/if}
@@ -181,7 +184,7 @@
           <ul class="results">
             {#if searching && !results.length}<li class="muted">Suche…</li>{/if}
             {#each results as r}
-              <li><button type="button" onpointerdown={(e) => e.preventDefault()} onclick={() => add(r)}>{r.label}</button></li>
+              <li><button type="button" onpointerdown={(e) => e.preventDefault()} onclick={() => add(r)}>{r.label} <span class="dist">· {distanceFrom(origin.at, r)}</span></button></li>
             {/each}
           </ul>
         {:else if query.trim().length >= 2}
@@ -224,6 +227,16 @@
   .muted {
     color: var(--text-2);
     font-size: 0.82rem;
+  }
+  .origin {
+    margin: 0.1rem 0 0;
+    color: var(--text-2);
+    font-size: 0.8rem;
+  }
+  .dist {
+    color: var(--text-2);
+    font-weight: 600;
+    white-space: nowrap;
   }
   .list {
     list-style: none;

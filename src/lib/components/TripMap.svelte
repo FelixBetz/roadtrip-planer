@@ -7,6 +7,7 @@
   import { routePoint } from "$lib/lodging.js";
   import { lodgingNavUrl, navUrl } from "$lib/gmaps.js";
   import { BOOKING_KIND_ICON } from "$lib/bookings.js";
+  import { sightOrigin, distanceFrom } from "$lib/sights.js";
   import { detectLocationPlatform, locationHelp, type LocationHelp } from "$lib/locationHelp.js";
 
   interface Props {
@@ -602,7 +603,7 @@
       sm.bindPopup(
         `<strong>👀 ${escapeHtml(sg.title)}</strong>` +
           (sg.address && sg.address !== sg.title ? `<br>${escapeHtml(sg.address)}` : "") +
-          (at ? `<br><small>${escapeHtml(at.name)}</small>` : "") +
+          (at ? `<br><small>📏 ${distanceFrom(sightOrigin(at).at, sg)} Luftlinie ab ${escapeHtml(sightOrigin(at).label)}</small>` : "") +
           (nav ? `<br><a class="nav-link" href="${escapeHtml(nav)}" target="_blank" rel="noopener">🚘 Navigieren</a>` : "") +
           (onToggleSight && !readonly ? popupButtons([["toggle", sg.done ? "↺ Wieder offen" : "✓ Abhaken"]]) : ""),
         { maxWidth: 240 },

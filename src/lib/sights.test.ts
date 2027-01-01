@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSight, sightsOf, sightsProgress, sightTitle, restoreSightBody } from './sights.js';
+import { parseSight, sightsOf, sightsProgress, sightTitle, restoreSightBody, fmtDistance, sightOrigin, distanceFrom } from './sights.js';
 import type { Sight } from './types.js';
 
 const sight = (id: number, stop_id: number, done = false): Sight => ({
@@ -46,4 +46,24 @@ test('restoreSightBody: alles zum Wiederanlegen', () => {
     const s = { ...sight(1, 7, true), address: 'Via X' };
     assert.deepEqual(restoreSightBody(s), { stop_id: 7, title: 'S1', address: 'Via X', lat: 43.77, lon: 11.25, done: true });
     assert.ok(!('error' in parseSight(restoreSightBody(s), false)));
+});
+
+test('fmtDistance: Meter unter 1 km, darüber km', () => {
+    assert.equal(fmtDistance(0.349), '350 m');
+    assert.equal(fmtDistance(0.001), '10 m');
+    assert.equal(fmtDistance(1.24), '1,2 km');
+    assert.equal(fmtDistance(14.6), '15 km');
+});
+
+test('sightOrigin: Unterkunft mit Koordinaten, sonst der Ort', () => {
+    const base = { kind: 'stage' as const, name: 'Bozen', lat: 46.5, lon: 11.35, lodging_lat: null, lodging_lon: null, lodging_name: '' };
+    assert.deepEqual(sightOrigin(base), { at: { lat: 46.5, lon: 11.35 }, label: 'Bozen' });
+    assert.deepEqual(sightOrigin({ ...base, lodging_lat: 46.49, lodging_lon: 11.353, lodging_name: 'Hotel Laurin' }),
+        { at: { lat: 46.49, lon: 11.353 }, label: 'Hotel Laurin' });
+    assert.equal(sightOrigin({ ...base, lodging_lat: 46.49, lodging_lon: 11.353 }).label, 'Unterkunft');
+    assert.equal(sightOrigin({ ...base, kind: 'poi', lodging_lat: 46.49, lodging_lon: 11.353 }).label, 'Bozen');
+});
+
+test('distanceFrom: Luftlinie als Text', () => {
+    assert.equal(distanceFrom({ lat: 46.4983, lon: 11.3548 }, { lat: 46.4995, lon: 11.349 }), '460 m');
 });

@@ -8,6 +8,7 @@
   import EditSheet from "./EditSheet.svelte";
   import SightFiles from "./SightFiles.svelte";
   import { filesOf } from "$lib/tickets.js";
+  import { linkParts } from "$lib/notes.js";
   import { sightsOf, sightsProgress, sightTitle, restoreSightBody, sightOrigin, distanceFrom } from "$lib/sights.js";
   import { navUrl } from "$lib/gmaps.js";
   import { offerUndo } from "$lib/undoToast.svelte.js";
@@ -47,6 +48,9 @@
   /** Sehenswürdigkeit im Popup (Name, Notiz, Bilder) */
   const open = $derived(openId === null ? undefined : sights.find((x) => x.id === openId && x.stop_id === stop.id));
   const imagesOf = (id: number) => filesOf(files, { sightId: id });
+  /** Fenster erst nur zum Ansehen; ✏️ schaltet Name, Notiz und Bilder zum Bearbeiten frei */
+  let editing = $state(false);
+  $effect(() => { void openId; editing = false; });
   async function saveField(s: Sight, field: "title" | "notes", value: string) {
     const v = field === "title" ? value.trim() : value;
     if (field === "title" && !v) return;
@@ -217,29 +221,45 @@
   {@const s = open}
   <EditSheet title="👀 {s.title}" closeLabel="✓ Fertig" onClose={() => { openId = null; onDetailClosed?.(); }}>
     <div class="detail">
-      <label class="check-big">
-        <input type="checkbox" checked={s.done} disabled={readonly} onchange={() => toggle(s)} />
-        {s.done ? "Angeschaut" : "Noch nicht angeschaut"}
-      </label>
-      <p class="meta">📏 {distanceFrom(origin.at, s)} Luftlinie ab {origin.label}{#if s.address && s.address !== s.title}<br />{s.address}{/if}</p>
-      <label class="field">
-        Name
-        <input value={s.title} disabled={readonly} onchange={(e) => saveField(s, "title", e.currentTarget.value)} />
-      </label>
-      {#if extrasOn}
-        <label class="field">
-          Notiz
-          <textarea rows="5" disabled={readonly} placeholder="Öffnungszeiten, Eintritt, was man nicht verpassen sollte…"
-            value={s.notes} onchange={(e) => saveField(s, "notes", e.currentTarget.value)}></textarea>
+      <div class="detail-top">
+        <label class="check-big">
+          <input type="checkbox" checked={s.done} disabled={readonly} onchange={() => toggle(s)} />
+          {s.done ? "Angeschaut" : "Noch nicht angeschaut"}
         </label>
-        {#if filesOn}
-          <SightFiles {tripId} sightId={s.id} title={s.title} files={imagesOf(s.id)} {readonly}
+        {#if !readonly}
+          <button type="button" class="edit-toggle" class:on={editing} aria-pressed={editing}
+            title={editing ? "Bearbeiten beenden" : "Name, Notiz und Bilder bearbeiten"}
+            onclick={() => { if (editing && document.activeElement instanceof HTMLElement) document.activeElement.blur(); editing = !editing; }}>
+            {editing ? "🔒 Bearbeiten beenden" : "✏️ Bearbeiten"}
+          </button>
+        {/if}
+      </div>
+      <p class="meta">📏 {distanceFrom(origin.at, s)} Luftlinie ab {origin.label}{#if s.address && s.address !== s.title}<br />{s.address}{/if}</p>
+      {#if editing}
+        <label class="field">
+          Name
+          <input value={s.title} onchange={(e) => saveField(s, "title", e.currentTarget.value)} />
+        </label>
+      {/if}
+      {#if extrasOn}
+        {#if editing}
+          <label class="field">
+            Notiz
+            <textarea rows="5" placeholder="Öffnungszeiten, Eintritt, was man nicht verpassen sollte…"
+              value={s.notes} onchange={(e) => saveField(s, "notes", e.currentTarget.value)}></textarea>
+          </label>
+        {:else if s.notes}
+          <p class="notes-view">{#each linkParts(s.notes) as p}{#if p.href}<a href={p.href} target={p.kind === "web" ? "_blank" : undefined} rel="noopener">{p.kind === "tel" ? "📞 " : ""}{p.label}</a>{:else}{p.text}{/if}{/each}</p>
+        {/if}
+        {#if filesOn && (editing || imagesOf(s.id).length)}
+          <SightFiles {tripId} sightId={s.id} title={s.title} files={imagesOf(s.id)} readonly={readonly || !editing}
             onAdded={(f) => onFileAdded?.(f)} onRemoved={(id) => onFileRemoved?.(id)} />
-        {:else}
+        {:else if editing && !filesOn}
           <p class="meta">Bilder gehen erst, wenn der private Speicher eingerichtet ist.</p>
         {/if}
-      {:else}
-        <p class="meta">Notiz und Bilder kommen mit dem nächsten Datenbank-Update.</p>
+        {#if !editing && !s.notes && !imagesOf(s.id).length && !readonly}
+          <p class="meta">Noch keine Notiz und keine Bilder. Tipp auf ✏️ Bearbeiten, um etwas hinzuzufügen.</p>
+        {/if}
       {/if}
       {#if error}<p class="error" role="alert">⚠️ {error}</p>{/if}
       <div class="detail-actions">
@@ -334,6 +354,34 @@
     display: flex;
     flex-direction: column;
     gap: 0.7rem;
+  }
+  .detail-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .edit-toggle {
+    min-height: var(--tap, 44px);
+    padding: 0 0.9rem;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .edit-toggle.on {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .notes-view {
+    margin: 0;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
   }
   .check-big {
     display: flex;

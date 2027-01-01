@@ -231,3 +231,31 @@ export function splitLabel(e: Expense, people: Person[]): string {
     const forWhom = all ? 'alle' : e.shares.map((s) => nameOf(s.person_id)).join(', ');
     return e.split_mode === 'amounts' ? `${forWhom}, feste Beträge` : forWhom;
 }
+/** Sortierung der Ausgabenliste */
+export type ExpenseSort = 'date' | 'added' | 'paid_by' | 'amount';
+export const EXPENSE_SORTS: { key: ExpenseSort; label: string }[] = [
+    { key: 'date', label: 'Datum' },
+    { key: 'added', label: 'Hinzugefügt' },
+    { key: 'paid_by', label: 'Ausgelegt von' },
+    { key: 'amount', label: 'Betrag' },
+];
+export const isExpenseSort = (s: unknown): s is ExpenseSort => EXPENSE_SORTS.some((x) => x.key === s);
+
+/**
+ * Sortiert eine Kopie der Ausgaben. desc = absteigend (neueste/größte zuerst; bei „Ausgelegt von“ Z–A).
+ * Ausgaben ohne Datum stehen bei „Datum“ immer am Ende. Gleichstand: neueste Ausgabe (höchste id) zuerst.
+ * „Hinzugefügt“ geht über die id: sie wird beim Anlegen fortlaufend vergeben.
+ */
+export function sortExpenses(list: Expense[], by: ExpenseSort, desc: boolean, nameOf: (id: number) => string): Expense[] {
+    const dir = desc ? -1 : 1;
+    const cmp = (a: Expense, b: Expense): number => {
+        if (by === 'date') {
+            if (!a.date !== !b.date) return a.date ? -1 : 1;
+            return dir * a.date.localeCompare(b.date);
+        }
+        if (by === 'amount') return dir * (a.amount_cents - b.amount_cents);
+        if (by === 'paid_by') return dir * nameOf(a.paid_by).localeCompare(nameOf(b.paid_by), 'de', { sensitivity: 'base' });
+        return dir * (a.id - b.id);
+    };
+    return [...list].sort((a, b) => cmp(a, b) || b.id - a.id);
+}

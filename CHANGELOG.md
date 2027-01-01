@@ -10,6 +10,8 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 
 ### Hinzugefügt
 
+- 2027-01-01: Kosten: Ausgabenliste sortierbar nach Datum, Hinzugefügt, Ausgelegt von oder Betrag, mit Knopf zum
+  Umdrehen der Reihenfolge. Die Wahl merkt sich jedes Gerät. Keine Datenbankänderung nötig.
 - 2027-01-01: Satellitenbild scharf von Esri (World Imagery mit Ortsnamen darüber), sobald in Vercel
   `PUBLIC_ARCGIS_API_KEY` gesetzt ist. Ohne Schlüssel, oder wenn Esri keine Kachel liefert (Schlüssel falsch oder
   abgelaufen), bleibt es bei Sentinel-2. Quellenangabe „Powered by Esri“ und die Datenquellen vom Dienst.

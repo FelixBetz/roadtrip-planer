@@ -8,7 +8,8 @@
   import {
     balances, settle, shareCents, sharePercents, validateExpense, parseEuro, parsePercent, evenPercents,
     fmtCents, fmtPercent, centsToInput, percentToInput, FULL_PERCENT,
-    splitLabel as splitCostLabel, type Expense, type SplitMode,
+    splitLabel as splitCostLabel, sortExpenses, isExpenseSort, EXPENSE_SORTS,
+    type Expense, type SplitMode, type ExpenseSort,
   } from "$lib/costs.js";
   import { fmtDate, buildPlan } from "$lib/plan.js";
   import PrintDialog from "$lib/components/PrintDialog.svelte";
@@ -37,6 +38,26 @@
 
   const bal = $derived(balances(people, expenses));
   const transfers = $derived(settle(bal));
+  // Sortierung der Ausgabenliste, je Gerät gemerkt
+  const SORT_KEY = "roadtrip.costs.sort";
+  let sortBy = $state<ExpenseSort>("date");
+  let sortDesc = $state(true);
+  const sortedExpenses = $derived(sortExpenses(expenses, sortBy, sortDesc, nameOf));
+  function saveSort() {
+    try { localStorage.setItem(SORT_KEY, JSON.stringify({ by: sortBy, desc: sortDesc })); } catch { /* egal */ }
+  }
+  function setSort(by: ExpenseSort) {
+    // Name von A–Z ist der natürliche Start, sonst neueste/größte zuerst
+    if (by !== sortBy) sortDesc = by !== "paid_by";
+    sortBy = by;
+    saveSort();
+  }
+  const sortDirLabel = $derived(
+    sortBy === "paid_by" ? (sortDesc ? "Z–A" : "A–Z")
+      : sortBy === "amount" ? (sortDesc ? "größte zuerst" : "kleinste zuerst")
+      : sortDesc ? "neueste zuerst" : "älteste zuerst",
+  );
+
   const totalSpent = $derived(expenses.filter((e) => e.kind === "expense").reduce((a, e) => a + e.amount_cents, 0));
 
   let error = $state<string | null>(null);
@@ -190,6 +211,10 @@
 
   onMount(() => {
     loadOutbox();
+    try {
+      const saved = JSON.parse(localStorage.getItem(SORT_KEY) ?? "null");
+      if (saved && isExpenseSort(saved.by)) { sortBy = saved.by; sortDesc = !!saved.desc; }
+    } catch { /* egal */ }
     try { hiddenStops = new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? "[]")); } catch { /* egal */ }
     try { hiddenBookings = new Set(JSON.parse(localStorage.getItem(HIDDEN_BOOKINGS_KEY) ?? "[]")); } catch { /* egal */ }
     syncOutbox();
@@ -678,9 +703,19 @@
 
   {#if expenses.length}
     <section class="card no-print">
-      <h2>🧾 Ausgaben</h2>
+      <div class="card-head">
+        <h2>🧾 Ausgaben</h2>
+        <div class="sort">
+          <select aria-label="Sortieren nach" value={sortBy} onchange={(ev) => setSort((ev.currentTarget as HTMLSelectElement).value as ExpenseSort)}>
+            {#each EXPENSE_SORTS as o (o.key)}<option value={o.key}>{o.label}</option>{/each}
+          </select>
+          <button class="sort-dir" title="Reihenfolge umdrehen" aria-label="Reihenfolge umdrehen, jetzt {sortDirLabel}" onclick={() => { sortDesc = !sortDesc; saveSort(); }}>
+            {sortDesc ? "↓" : "↑"} <span class="sort-dir-label">{sortDirLabel}</span>
+          </button>
+        </div>
+      </div>
       <ul class="list no-print">
-        {#each expenses as e (e.id)}
+        {#each sortedExpenses as e (e.id)}
           <li id="expense-{e.id}" class:transfer={e.kind === "transfer"}>
             <div class="line">
               <span class="what">{e.kind === "transfer" ? `↔ ${nameOf(e.paid_by)} → ${nameOf(e.shares[0]?.person_id)}` : e.title}</span>
@@ -760,6 +795,29 @@
   }
   .card-head h2 {
     margin: 0;
+  }
+  .sort {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin-left: auto;
+  }
+  .sort select {
+    padding: 0.2rem 0.35rem;
+  }
+  .sort-dir {
+    font: inherit;
+    font-size: 0.82rem;
+    white-space: nowrap;
+    background: none;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    color: var(--text-2);
+    padding: 0.25rem 0.45rem;
+    cursor: pointer;
+  }
+  @media (max-width: 420px) {
+    .sort-dir-label { display: none; }
   }
   .total {
     color: var(--text-2);

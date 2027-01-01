@@ -147,3 +147,22 @@ test('who an expense is for, in words', () => {
     assert.equal(splitLabel(exp({ amount_cents: 100, paid_by: 1, split_mode: 'amounts', shares: both }), two), 'alle, feste Beträge');
     assert.equal(splitLabel(exp({ amount_cents: 100, paid_by: 1, split_mode: 'percent', shares: [{ person_id: 1, value: 7000 }, { person_id: 2, value: 3000 }] }), two), 'Felix 70 %, Anna 30 %');
 });
+test('sortExpenses: Datum, Hinzugefügt, Ausgelegt von, Betrag', async () => {
+    const { sortExpenses } = await import('./costs.js');
+    const list = [
+        exp({ id: 1, date: '2026-07-14', amount_cents: 500, paid_by: 3, shares: all() }),
+        exp({ id: 2, date: '', amount_cents: 9000, paid_by: 1, shares: all() }),
+        exp({ id: 3, date: '2026-07-16', amount_cents: 1200, paid_by: 2, shares: all() }),
+        exp({ id: 4, date: '2026-07-14', amount_cents: 1200, paid_by: 1, shares: all() }),
+    ];
+    const name = (id: number) => people.find((p) => p.id === id)!.name;
+    const ids = (by: Parameters<typeof sortExpenses>[1], desc: boolean) => sortExpenses(list, by, desc, name).map((e) => e.id);
+    assert.deepEqual(ids('date', true), [3, 4, 1, 2]);
+    assert.deepEqual(ids('date', false), [4, 1, 3, 2]); // ohne Datum bleibt am Ende
+    assert.deepEqual(ids('added', true), [4, 3, 2, 1]);
+    assert.deepEqual(ids('added', false), [1, 2, 3, 4]);
+    assert.deepEqual(ids('amount', true), [2, 4, 3, 1]);
+    assert.deepEqual(ids('amount', false), [1, 4, 3, 2]);
+    assert.deepEqual(ids('paid_by', false), [3, 4, 2, 1]); // Anna, Felix (4 vor 2), Tom
+    assert.deepEqual(list.map((e) => e.id), [1, 2, 3, 4]); // Original unverändert
+});

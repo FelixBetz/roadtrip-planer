@@ -10,6 +10,9 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 
 ### Hinzugefügt
 
+- 2027-01-01: Planung am Handy: Karte und Routenplanung sind zwei eigene Ansichten. Oben schaltet „📋 Route“ /
+  „🗺️ Karte“ um, beide nutzen den ganzen Bildschirm. Das Blatt mit den Orten über der Karte entfällt. Bei einem
+  ausgewählten Ort springt „🗺️ Auf der Karte“ zur Karte und zeigt ihn dort. Am PC bleibt alles nebeneinander.
 - 2027-01-01: Datenbank aktualisieren ohne PC: GitHub-Actions-Workflow „Datenbank aktualisieren“ führt
   `npm run setup-db` von Hand gestartet aus, wahlweise von einem Feature-Branch vor dem Merge. `setup-db` zeigt am
   Ende, welche Tabellen und Spalten neu angelegt wurden.

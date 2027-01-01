@@ -20,8 +20,7 @@
   import { stopDeleteAsk } from "$lib/stopDelete.js";
   import { changedFields } from "$lib/draft.js";
   import { highlight } from "$lib/reveal.js";
-  import { nextSheet, stepSheet, snapSheet, type Sheet } from "$lib/sheet.js";
-  import { offerUndo } from "$lib/undoToast.svelte.js";
+    import { offerUndo } from "$lib/undoToast.svelte.js";
   import { restoreStops } from "$lib/undo.js";
   import { bookingsToRestore } from "$lib/bookings.js";
   import { ticketRestores } from "$lib/tickets.js";
@@ -588,70 +587,32 @@
     saveWithUndo(currentDrafts().filter((s) => s.kind !== "via"), null, "Gezogene Wegpunkte entfernt");
   }
 
-  // ── Handy: Ortsliste als Blatt über der großen Karte ───────
+  // ── Handy: Karte und Routenplanung als zwei eigene Ansichten ───────
 
-  /** Höhe je Stufe, bezogen auf die Höhe des Kartenbereichs */
-  const SHEET_HEIGHT: Record<Sheet, string> = { peek: "7.5rem", half: "50%", full: "calc(100% - 3.5rem)" };
-  let sheet = $state<Sheet>("half");
+  /** Handy: welche Ansicht gerade zu sehen ist (am PC stehen beide nebeneinander) */
+  let mobileView = $state<"route" | "map">("route");
   /** Handy: Startdatum, Autobahn/Maut und Summen aufgeklappt */
   let optsOpen = $state(false);
-  /** Höhe in px, solange am Griff gezogen wird */
-  let sheetDragH = $state<number | null>(null);
-  let sheetStart = { y: 0, h: 0, moved: false };
 
-  function sheetDown(e: PointerEvent) {
-    const aside = (e.currentTarget as HTMLElement).closest("aside")!;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    sheetStart = { y: e.clientY, h: aside.getBoundingClientRect().height, moved: false };
-  }
-  function sheetMove(e: PointerEvent) {
-    if (!(e.currentTarget as HTMLElement).hasPointerCapture(e.pointerId)) return;
-    const dy = sheetStart.y - e.clientY;
-    if (Math.abs(dy) > 6) sheetStart.moved = true;
-    if (!sheetStart.moved) return;
-    const area = (e.currentTarget as HTMLElement).closest(".main")!.getBoundingClientRect().height;
-    sheetDragH = Math.min(area - 40, Math.max(80, sheetStart.h + dy));
-  }
-  function sheetUp(e: PointerEvent) {
-    const el = e.currentTarget as HTMLElement;
-    if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
-    if (!sheetStart.moved || sheetDragH === null) {
-      // Tippen (auch Enter/Leertaste lösen click aus): eine Stufe weiter, nach ganz oben wieder klein
-      if (e.type === "pointerup") sheet = nextSheet(sheet);
-      sheetDragH = null;
-      return;
-    }
-    // Auf die nächste Stufe einrasten
-    const area = el.closest(".main")!.getBoundingClientRect().height;
-    const ratio = sheetDragH / area;
-    sheet = snapSheet(ratio);
-    sheetDragH = null;
-  }
-  function sheetKey(e: KeyboardEvent) {
-    if (e.key === "ArrowUp") sheet = stepSheet(sheet, 1);
-    else if (e.key === "ArrowDown") sheet = stepSheet(sheet, -1);
-    else if (e.key === "Enter" || e.key === " ") sheet = nextSheet(sheet);
-    else return;
-    e.preventDefault();
+  /** Handy: zur Karte wechseln und den Ort dort zeigen */
+  function showOnMap(id: number) {
+    mobileView = "map";
+    if (selectedId !== id) selectedId = id;
+    requestAnimationFrame(() => mapRef?.focusStop(id));
   }
 
   /** Von „Was fehlt noch?“: Ort auswählen (Karte und Liste springen hin) */
   function jumpTo(id: number) {
+    mobileView = "route";
     if (selectedId !== id) select(id);
     else document.getElementById(`stop-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
   function select(id: number) {
     selectedId = selectedId === id ? null : id;
-    // Handy: Blatt aufziehen, damit der ausgewählte Ort in der Liste zu sehen ist; erst danach hinscrollen
-    const grow = !!selectedId && sheet === "peek";
-    if (grow) sheet = "half";
     if (selectedId) {
       mapRef?.focusStop(id);
-      setTimeout(
-        () => document.getElementById(`stop-${id}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" }),
-        grow ? 260 : 16,
-      );
+      setTimeout(() => document.getElementById(`stop-${id}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 16);
     }
   }
 
@@ -846,21 +807,19 @@
     <p class="alert info">{notice}</p>
   {/if}
 
-  <div class="main no-print" class:dragging={sheetDragH !== null} style:--sheet-h={sheetDragH !== null ? `${sheetDragH}px` : SHEET_HEIGHT[sheet]}>
+  <!-- Handy: zwischen Routenplanung und Karte umschalten -->
+  <div class="view-switch no-print" role="tablist" aria-label="Ansicht">
+    <button type="button" role="tab" aria-selected={mobileView === "route"} class:active={mobileView === "route"} onclick={() => (mobileView = "route")}>
+      📋 Route <span class="view-count">{visibleIdx.length} Orte</span>
+    </button>
+    <button type="button" role="tab" aria-selected={mobileView === "map"} class:active={mobileView === "map"} onclick={() => (mobileView = "map")}>
+      🗺️ Karte
+    </button>
+  </div>
+
+  <div class="main no-print" class:show-map={mobileView === "map"}>
     <!-- ── Stopp-Liste ───────────────────────────── -->
     <aside class="sidebar">
-      <!-- Handy: Ortsliste als Blatt über der Karte; ziehen oder tippen zum Vergrößern -->
-      <button
-        type="button"
-        class="sheet-handle"
-        aria-expanded={sheet !== "peek"}
-        aria-label={sheet === "full" ? "Ortsliste verkleinern" : "Ortsliste vergrößern"}
-        onpointerdown={sheetDown}
-        onpointermove={sheetMove}
-        onpointerup={sheetUp}
-        onpointercancel={sheetUp}
-        onkeydown={sheetKey}
-      ><span class="grip"></span><span class="sheet-title">{visibleIdx.length} Orte</span></button>
       <GapsCard tripId={trip.id} {stops} {plan} {bookings} startDate={trip.start_date} onJump={jumpTo} />
       <div class="search">
         <input
@@ -868,7 +827,6 @@
           placeholder={stops.length === 0 ? "Startort suchen, z.B. Ulm" : "Nächsten Ort hinzufügen…"}
           bind:value={query}
           oninput={onSearchInput}
-          onfocus={() => (sheet = "full")}
           disabled={busy}
         />
         {#if results.length || searching}
@@ -960,6 +918,7 @@
                     <a class="bookings-link" href="/trip/{trip.id}/bookings{countsAt(s.id).total ? `?stop=${s.id}` : ''}">
                       🎫 {bookingCountLabel(countsAt(s.id)) || "Buchungen"} →
                     </a>
+                    <button type="button" class="map-only-btn" onclick={() => showOnMap(s.id)}>🗺️ Auf der Karte</button>
                     <button type="button" class="edit-stop-btn" disabled={isReadonly()} onclick={() => openStopSheet(s)}>✏️ Bearbeiten</button>
                   </div>
                 </div>
@@ -990,7 +949,7 @@
           <button onclick={() => mapRef?.fitAll()}>Ganze Strecke zeigen</button>
         {/if}
       </div>
-      <!-- Handy: Gesamtstrecke am Ende der Ortsliste (die Karte steht oben) -->
+      <!-- Handy: Gesamtstrecke am Ende der Ortsliste -->
       {#if stops.length > 1}
         <section class="sheet-only sheet-strip">
           <h2>Gesamtstrecke</h2>
@@ -1845,8 +1804,9 @@
       font-size: 0.95rem;
     }
   }
-  /* ── Handy: große Karte, Ortsliste als Blatt darüber ── */
-  .sheet-handle,
+  /* ── Handy: Routenplanung und Karte als zwei Ansichten zum Umschalten ── */
+  .view-switch,
+  .map-only-btn,
   .sheet-only,
   .opts-toggle {
     display: none;
@@ -1859,6 +1819,53 @@
       padding-bottom: 0;
       overflow: hidden;
     }
+    .view-switch {
+      display: flex;
+      gap: 0.25rem;
+      margin: 0 0 0.4rem;
+      padding: 0.2rem;
+      border-radius: var(--radius);
+      background: var(--border);
+    }
+    .view-switch button {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      min-height: var(--tap);
+      border: none;
+      border-radius: calc(var(--radius) - 2px);
+      background: transparent;
+      color: var(--text-2);
+      font: inherit;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .view-switch button.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+    }
+    .view-count {
+      font-size: 0.8rem;
+      font-weight: 400;
+      color: var(--text-2);
+    }
+    .map-only-btn {
+      display: inline-flex;
+      align-items: center;
+      min-height: var(--tap);
+      padding: 0 0.8rem;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
     .main {
       position: relative;
       display: block;
@@ -1867,64 +1874,32 @@
       min-height: 0;
       margin: 0 -0.6rem;
     }
-    .map-col {
+    /* Beide Ansichten füllen den Bereich; die andere ist unsichtbar, behält aber ihre Größe (Karte bleibt richtig gezeichnet) */
+    .map-col,
+    .sidebar {
       position: absolute;
       inset: 0;
       height: auto;
-      z-index: 0;
+    }
+    .map-col {
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .main.show-map .map-col {
+      visibility: visible;
+      pointer-events: auto;
+    }
+    .main.show-map .sidebar {
+      visibility: hidden;
+      pointer-events: none;
     }
     .map-col :global(.map) {
       min-height: 0;
       border-radius: 0;
     }
-    /* Bedienelemente unten auf der Karte bleiben über dem Blatt */
-    .map-col :global(.leaflet-bottom) {
-      bottom: var(--sheet-h);
-      transition: bottom 0.2s ease;
-    }
     .sidebar {
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      z-index: 1;
-      height: var(--sheet-h);
-      padding-top: 0;
-      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-      box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.18);
+      border-radius: 0;
       overscroll-behavior: contain;
-      transition: height 0.2s ease;
-    }
-    .dragging .sidebar,
-    .dragging .map-col :global(.leaflet-bottom) {
-      transition: none;
-    }
-    .sheet-handle {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 0.2rem;
-      position: sticky;
-      top: 0;
-      z-index: 2;
-      width: calc(100% + 1.5rem);
-      min-height: var(--tap);
-      margin: 0 -0.75rem 0.4rem;
-      padding: 0.4rem 0 0.3rem;
-      border: none;
-      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-      background: var(--surface);
-      color: var(--text-2);
-      font: inherit;
-      font-size: 0.8rem;
-      cursor: grab;
-      touch-action: none;
-    }
-    .grip {
-      width: 2.6rem;
-      height: 0.3rem;
-      border-radius: 999px;
-      background: var(--border-strong);
     }
     .sheet-only {
       display: block;
@@ -1968,10 +1943,6 @@
     }
     .options:not(.in-sheet) {
       display: none;
-    }
-    /* nicht unter den Griff scrollen */
-    .sidebar :global(li.stop) {
-      scroll-margin-top: 3.5rem;
     }
     .sheet-strip h2 {
       font-size: 0.95rem;

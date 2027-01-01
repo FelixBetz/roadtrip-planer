@@ -39,9 +39,12 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
 | Push-Benachrichtigungen (morgens Tagesüberblick, abends offene Punkte) | entwickelt, Test durch Felix offen; braucht VAPID-Variablen in Vercel |
 | Unterkünfte auf der Buchungsseite (Branch `feat/lodging-bookings`) | entwickelt, Test durch Felix offen; Bestätigungen brauchen `setup-db` (nur mit Felix' OK) |
 | Zwischenstände der Planung sichern und wiederherstellen | erledigt |
+| Handy: Karte und Routenplanung als zwei Ansichten zum Umschalten | erledigt |
 
 ## Entscheidungen
 
+- Planung am Handy: Karte und Routenplanung getrennt, zum Umschalten statt übereinander oder geteilt
+  („sonst ist es zu klein“). (Felix, 2027-01-01)
 - Grundsatz: Bedienbarkeit immer vor Aussehen. (Felix, 2026-12-29)
 - Nach jedem Commit gleich pushen. (Felix, 2026-12-09)
 - Bei den Kosten nur Mitglieder der Reise mit Login, keine frei eingetragenen Namen. (Felix, 2026-12-27)

@@ -11,6 +11,8 @@ export const TICKET_ACCEPT = 'application/pdf,image/png,image/jpeg,.pdf,.png,.jp
 const MB = 1024 * 1024;
 export const MAX_FILE_BYTES = 10 * MB;
 export const MAX_FILES_PER_BOOKING = 5;
+/** Bilder, Screenshots und PDFs je Sehenswürdigkeit */
+export const MAX_FILES_PER_SIGHT = 10;
 export const MAX_TRIP_BYTES = 100 * MB;
 /** alle Reisen eines Besitzers zusammen (jeder kann sich registrieren, deshalb eine Grenze je Konto) */
 export const MAX_OWNER_BYTES = 200 * MB;
@@ -29,11 +31,11 @@ export interface Usage {
 }
 
 /** null = erlaubt, sonst die Meldung für den Nutzer */
-export function checkUpload(f: { mime: string; size: number }, u: Usage): string | null {
+export function checkUpload(f: { mime: string; size: number }, u: Usage, max = MAX_FILES_PER_BOOKING, per = 'Tickets je Buchung'): string | null {
     if (!(TICKET_TYPES as readonly string[]).includes(f.mime)) return 'Nur PDF, JPG oder PNG möglich.';
     if (!(f.size > 0)) return 'Die Datei ist leer.';
     if (f.size > MAX_FILE_BYTES) return 'Die Datei ist zu groß: höchstens 10 MB.';
-    if (u.bookingFiles >= MAX_FILES_PER_BOOKING) return `Höchstens ${MAX_FILES_PER_BOOKING} Tickets je Buchung.`;
+    if (u.bookingFiles >= max) return `Höchstens ${max} ${per}.`;
     if (u.tripBytes + f.size > MAX_TRIP_BYTES) return 'Kein Platz mehr: Tickets einer Reise zusammen höchstens 100 MB.';
     if (u.ownerBytes + f.size > MAX_OWNER_BYTES) return 'Kein Platz mehr: Tickets aller Reisen des Besitzers zusammen höchstens 200 MB.';
     return null;
@@ -68,16 +70,33 @@ export function parseLodgingTicketPath(path: string): { tripId: number; stopId: 
     return m ? { tripId: Number(m[1]), stopId: Number(m[2]) } : null;
 }
 
-/** Wohin eine Datei gehört: zu einer Buchung oder zur Unterkunft eines Orts */
-export type TicketTarget = { bookingId: number } | { stopId: number };
+/** Bild oder Screenshot zu einer Sehenswürdigkeit (trip_booking_files.sight_id) */
+export const sightTicketPath = (tripId: number, sightId: number, uuid: string, name: string) =>
+    `trips/${tripId}/sights/${sightId}/${uuid}-${blobName(name)}`;
+
+const SIGHT_PATH = new RegExp(`^trips/(\\d+)/sights/(\\d+)/${UUID}-[A-Za-z0-9._-]{1,84}$`);
+
+/** Reise und Sehenswürdigkeit aus einem Pfad, wenn er genau dem Muster von sightTicketPath folgt */
+export function parseSightTicketPath(path: string): { tripId: number; sightId: number } | null {
+    const m = SIGHT_PATH.exec(path);
+    return m ? { tripId: Number(m[1]), sightId: Number(m[2]) } : null;
+}
+
+/** Wohin eine Datei gehört: zu einer Buchung, zur Unterkunft eines Orts oder zu einer Sehenswürdigkeit */
+export type TicketTarget = { bookingId: number } | { stopId: number } | { sightId: number };
+
+/** Höchstzahl Dateien und Wortlaut der Meldung je Ziel */
+export const filesLimit = (t: TicketTarget): [number, string] =>
+    'sightId' in t ? [MAX_FILES_PER_SIGHT, 'Dateien je Sehenswürdigkeit'] : [MAX_FILES_PER_BOOKING, 'Tickets je Buchung'];
 
 /** API der Dateien eines Ziels (Upload-Token unter …/token) */
 export const filesBase = (tripId: number, t: TicketTarget) =>
-    'stopId' in t ? `/api/trips/${tripId}/stops/${t.stopId}/files` : `/api/trips/${tripId}/bookings/${t.bookingId}/files`;
+    'sightId' in t ? `/api/trips/${tripId}/sights/${t.sightId}/files`
+        : 'stopId' in t ? `/api/trips/${tripId}/stops/${t.stopId}/files` : `/api/trips/${tripId}/bookings/${t.bookingId}/files`;
 
 /** Dateien eines Ziels aus allen Tickets der Reise */
-export const filesOf = <F extends { booking_id: number | null; stop_id?: number | null }>(files: F[], t: TicketTarget): F[] =>
-    files.filter((f) => ('stopId' in t ? f.stop_id === t.stopId : f.booking_id === t.bookingId));
+export const filesOf = <F extends { booking_id: number | null; stop_id?: number | null; sight_id?: number | null }>(files: F[], t: TicketTarget): F[] =>
+    files.filter((f) => ('sightId' in t ? f.sight_id === t.sightId : 'stopId' in t ? f.stop_id === t.stopId : f.booking_id === t.bookingId));
 
 /** Reise und Buchung aus einem Pfad, wenn er genau dem Muster von ticketPath folgt */
 export function parseTicketPath(path: string): { tripId: number; bookingId: number } | null {

@@ -571,7 +571,20 @@ export async function lodgingFilesReady(): Promise<boolean> {
     return lodgingFilesChecked.ok;
 }
 
-const withStop = (rows: unknown[]) => (rows as BookingFile[]).map((f) => ({ ...f, stop_id: f.stop_id ?? null }));
+const withStop = (rows: unknown[]) => (rows as BookingFile[]).map((f) => ({ ...f, stop_id: f.stop_id ?? null, sight_id: f.sight_id ?? null }));
+
+let sightExtrasChecked: { ok: boolean; at: number } | null = null;
+
+/** Hat die Datenbank schon Notiz und Bilder zu Sehenswürdigkeiten (trip_sights.notes, trip_booking_files.sight_id)? */
+export async function sightExtrasReady(): Promise<boolean> {
+    if (sightExtrasChecked && (sightExtrasChecked.ok || Date.now() - sightExtrasChecked.at < 60_000)) return sightExtrasChecked.ok;
+    const rows = await sql`
+        SELECT 1 FROM information_schema.columns
+        WHERE (table_name = 'trip_booking_files' AND column_name = 'sight_id') OR (table_name = 'trip_sights' AND column_name = 'notes')
+    `;
+    sightExtrasChecked = { ok: rows.length === 2, at: Date.now() };
+    return sightExtrasChecked.ok;
+}
 
 /** Alle Tickets der Reise (Buchungen und Unterkünfte), älteste zuerst */
 export async function getBookingFiles(tripId: number): Promise<BookingFile[]> {
@@ -582,18 +595,36 @@ export async function getBookingFiles(tripId: number): Promise<BookingFile[]> {
             ORDER BY f.id
         `);
     }
-    return await sql`
+    if (await sightExtrasReady()) {
+        return withStop(await sql`
+            SELECT f.* FROM trip_booking_files f
+            LEFT JOIN trip_bookings b ON b.id = f.booking_id
+            LEFT JOIN trip_stops s ON s.id = f.stop_id
+            LEFT JOIN trip_sights g ON g.id = f.sight_id
+            WHERE COALESCE(b.trip_id, s.trip_id, g.trip_id) = ${tripId}
+            ORDER BY f.id
+        `);
+    }
+    return withStop(await sql`
         SELECT f.* FROM trip_booking_files f
         LEFT JOIN trip_bookings b ON b.id = f.booking_id
         LEFT JOIN trip_stops s ON s.id = f.stop_id
         WHERE COALESCE(b.trip_id, s.trip_id) = ${tripId}
         ORDER BY f.id
-    ` as BookingFile[];
+    `);
 }
 
 /** Ein Ticket, nur wenn es zu einer Buchung oder Unterkunft dieser Reise gehört */
 export async function getBookingFile(tripId: number, fileId: number): Promise<BookingFile | null> {
-    const rows = (await lodgingFilesReady())
+    const rows = (await sightExtrasReady())
+        ? await sql`
+            SELECT f.* FROM trip_booking_files f
+            LEFT JOIN trip_bookings b ON b.id = f.booking_id
+            LEFT JOIN trip_stops s ON s.id = f.stop_id
+            LEFT JOIN trip_sights g ON g.id = f.sight_id
+            WHERE f.id = ${fileId} AND COALESCE(b.trip_id, s.trip_id, g.trip_id) = ${tripId}
+        `
+        : (await lodgingFilesReady())
         ? await sql`
             SELECT f.* FROM trip_booking_files f
             LEFT JOIN trip_bookings b ON b.id = f.booking_id
@@ -611,9 +642,27 @@ export async function getBookingFile(tripId: number, fileId: number): Promise<Bo
  * Belegung für die Kontingente: Dateien der Buchung bzw. Unterkunft (bookingFiles), Bytes der Reise
  * und aller Reisen ihres Besitzers.
  */
-export async function getTicketUsage(tripId: number, target: { bookingId: number } | { stopId: number }): Promise<{ bookingFiles: number; tripBytes: number; ownerBytes: number }> {
+export async function getTicketUsage(tripId: number, target: { bookingId: number } | { stopId: number } | { sightId: number }): Promise<{ bookingFiles: number; tripBytes: number; ownerBytes: number }> {
     let rows;
-    if (!(await lodgingFilesReady())) {
+    if (await sightExtrasReady()) {
+        const bookingId = 'bookingId' in target ? target.bookingId : null;
+        const stopId = 'stopId' in target ? target.stopId : null;
+        const sightId = 'sightId' in target ? target.sightId : null;
+        rows = await sql`
+            WITH files AS (
+                SELECT f.booking_id, f.stop_id, f.sight_id, f.size_bytes, COALESCE(b.trip_id, s.trip_id, g.trip_id) AS trip_id
+                FROM trip_booking_files f
+                LEFT JOIN trip_bookings b ON b.id = f.booking_id
+                LEFT JOIN trip_stops s ON s.id = f.stop_id
+                LEFT JOIN trip_sights g ON g.id = f.sight_id
+            )
+            SELECT
+                (SELECT COUNT(*) FROM files WHERE booking_id = ${bookingId}::INTEGER OR stop_id = ${stopId}::INTEGER OR sight_id = ${sightId}::INTEGER)::INTEGER AS "bookingFiles",
+                (SELECT COALESCE(SUM(size_bytes), 0) FROM files WHERE trip_id = ${tripId})::BIGINT AS "tripBytes",
+                (SELECT COALESCE(SUM(f.size_bytes), 0) FROM files f JOIN trips t ON t.id = f.trip_id
+                 WHERE t.user_id = (SELECT user_id FROM trips WHERE id = ${tripId}))::BIGINT AS "ownerBytes"
+        `;
+    } else if (!(await lodgingFilesReady())) {
         const bookingId = 'bookingId' in target ? target.bookingId : -1;
         rows = await sql`
             SELECT
@@ -696,6 +745,28 @@ export async function addLodgingFile(
         `,
     ]);
     return (rows as BookingFile[])[0] ?? null;
+}
+
+/** Bild zu einer Sehenswürdigkeit eintragen (braucht setup-db). null = gibt es in dieser Reise nicht (mehr) oder Blob schon eingetragen. */
+export async function addSightFile(
+    tripId: number, sightId: number, f: Pick<BookingFile, 'blob_path' | 'filename' | 'mime' | 'size_bytes'>, userId: number,
+): Promise<BookingFile | null> {
+    const [, rows] = await sql.transaction([
+        sql`
+            UPDATE trips SET version = version + 1, updated_by = ${userId}, updated_at = NOW()::TEXT
+            WHERE id = ${tripId}
+              AND EXISTS (SELECT 1 FROM trip_sights WHERE id = ${sightId} AND trip_id = ${tripId})
+              AND NOT EXISTS (SELECT 1 FROM trip_booking_files WHERE blob_path = ${f.blob_path})
+        `,
+        sql`
+            INSERT INTO trip_booking_files (sight_id, blob_path, filename, mime, size_bytes)
+            SELECT ${sightId}::INTEGER, ${f.blob_path}, ${f.filename}, ${f.mime}, ${f.size_bytes}::INTEGER
+            WHERE EXISTS (SELECT 1 FROM trip_sights WHERE id = ${sightId} AND trip_id = ${tripId})
+              AND NOT EXISTS (SELECT 1 FROM trip_booking_files WHERE blob_path = ${f.blob_path})
+            RETURNING *
+        `,
+    ]);
+    return withStop(rows as unknown[])[0] ?? null;
 }
 
 /** Ticket löschen; liefert den Pfad des Blobs (zum Löschen im Speicher) oder null, wenn es das Ticket nicht gab */
@@ -847,12 +918,20 @@ export async function sightsReady(): Promise<boolean> {
 }
 
 const SIGHT_COLS = 'id, trip_id, stop_id, title, address, lat, lon, done, created_by, updated_at';
-const normalizeSight = (s: Sight): Sight => ({ ...s, lat: Number(s.lat), lon: Number(s.lon), done: Boolean(s.done) });
+const normalizeSight = (s: Sight): Sight => ({ ...s, lat: Number(s.lat), lon: Number(s.lon), done: Boolean(s.done), notes: s.notes ?? '' });
+
+/** Eine Sehenswürdigkeit dieser Reise (mit Notiz, sobald die Spalte da ist) */
+export async function getSight(tripId: number, id: number): Promise<Sight | null> {
+    const cols = (await sightExtrasReady()) ? `${SIGHT_COLS}, notes` : SIGHT_COLS;
+    const rows = await sql(`SELECT ${cols} FROM trip_sights WHERE id = $1 AND trip_id = $2`, [id, tripId]) as Sight[];
+    return rows[0] ? normalizeSight(rows[0]) : null;
+}
 
 /** Alle Sehenswürdigkeiten der Reise; leer, solange die Tabelle fehlt */
 export async function getSights(tripId: number): Promise<Sight[]> {
     if (!(await sightsReady())) return [];
-    const rows = await sql(`SELECT ${SIGHT_COLS} FROM trip_sights WHERE trip_id = $1 ORDER BY id`, [tripId]) as Sight[];
+    const cols = (await sightExtrasReady()) ? `${SIGHT_COLS}, notes` : SIGHT_COLS;
+    const rows = await sql(`SELECT ${cols} FROM trip_sights WHERE trip_id = $1 ORDER BY id`, [tripId]) as Sight[];
     return rows.map(normalizeSight);
 }
 
@@ -862,7 +941,7 @@ export async function countSights(tripId: number, stopId: number): Promise<numbe
 }
 
 /** Neue Sehenswürdigkeit; null, wenn der Ort nicht (mehr) zur Reise gehört */
-export async function createSight(tripId: number, d: Required<SightInput>, userId: number): Promise<Sight | null> {
+export async function createSight(tripId: number, d: Required<Omit<SightInput, 'notes'>> & { notes?: string }, userId: number): Promise<Sight | null> {
     const [rows] = await sql.transaction([
         sql`
             INSERT INTO trip_sights (trip_id, stop_id, title, address, lat, lon, done, created_by)
@@ -876,7 +955,9 @@ export async function createSight(tripId: number, d: Required<SightInput>, userI
         `,
     ]);
     const row = (rows as Sight[])[0];
-    return row ? normalizeSight(row) : null;
+    if (!row) return null;
+    if (d.notes && (await sightExtrasReady())) await sql`UPDATE trip_sights SET notes = ${d.notes} WHERE id = ${row.id}`;
+    return getSight(tripId, row.id);
 }
 
 /** Ändert nur die übergebenen Felder. null = die Sehenswürdigkeit gibt es (in dieser Reise) nicht (mehr). */
@@ -895,11 +976,13 @@ export async function updateSight(tripId: number, id: number, d: SightInput, use
                 done    = COALESCE(${d.done ?? null}::BOOLEAN, done),
                 updated_at = NOW()::TEXT
             WHERE id = ${id} AND trip_id = ${tripId}
-            RETURNING id, trip_id, stop_id, title, address, lat, lon, done, created_by, updated_at
+            RETURNING id
         `,
+        ...(d.notes !== undefined && (await sightExtrasReady())
+            ? [sql`UPDATE trip_sights SET notes = ${d.notes} WHERE id = ${id} AND trip_id = ${tripId}`]
+            : []),
     ]);
-    const row = (rows as Sight[])[0];
-    return row ? normalizeSight(row) : null;
+    return (rows as unknown[]).length ? getSight(tripId, id) : null;
 }
 
 export async function deleteSight(tripId: number, id: number, userId: number): Promise<boolean> {

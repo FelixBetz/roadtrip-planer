@@ -8,6 +8,7 @@ import { lodgingCoord, distanceKm, type LatLon } from './lodging.js';
 export const MAX_SIGHTS_PER_STOP = 100;
 export const MAX_SIGHT_TITLE = 200;
 export const MAX_SIGHT_ADDRESS = 300;
+export const MAX_SIGHT_NOTES = 5_000;
 
 export interface SightInput {
     stop_id?: number;
@@ -16,6 +17,7 @@ export interface SightInput {
     lat?: number;
     lon?: number;
     done?: boolean;
+    notes?: string;
 }
 
 /** Eingaben einer Sehenswürdigkeit; partial = nur die übergebenen Felder (Ändern) */
@@ -40,6 +42,7 @@ export function parseSight(body: Record<string, unknown>, partial: boolean): Sig
         out.lon = c.lon;
     }
     if (has('done')) out.done = body.done === true;
+    if (has('notes')) out.notes = typeof body.notes === 'string' ? body.notes.slice(0, MAX_SIGHT_NOTES) : '';
     return out;
 }
 
@@ -61,7 +64,7 @@ export function sightTitle(r: GeocodeResult): string {
 }
 
 /** Nach dem Löschen wieder anlegen (Rückgängig) */
-export const restoreSightBody = (s: Sight) => ({ stop_id: s.stop_id, title: s.title, address: s.address, lat: s.lat, lon: s.lon, done: s.done });
+export const restoreSightBody = (s: Sight) => ({ stop_id: s.stop_id, title: s.title, address: s.address, lat: s.lat, lon: s.lon, done: s.done, notes: s.notes });
 
 /**
  * Ausgangspunkt für die Entfernung: die Unterkunft eines Etappenziels, wenn sie Koordinaten hat

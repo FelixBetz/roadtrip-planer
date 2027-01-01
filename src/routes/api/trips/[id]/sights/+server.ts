@@ -22,7 +22,7 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
     if ('error' in d) error(400, d.error);
     if ((await countSights(trip.id, d.stop_id!)) >= MAX_SIGHTS_PER_STOP) error(400, `Maximal ${MAX_SIGHTS_PER_STOP} Sehenswürdigkeiten pro Ort.`);
     const sight = await createSight(trip.id, {
-        stop_id: d.stop_id!, title: d.title!, address: d.address ?? '', lat: d.lat!, lon: d.lon!, done: d.done ?? false,
+        stop_id: d.stop_id!, title: d.title!, address: d.address ?? '', lat: d.lat!, lon: d.lon!, done: d.done ?? false, notes: d.notes ?? '',
     }, locals.user!.id);
     if (!sight) error(404, 'Diesen Ort gibt es nicht mehr.');
     return json(sight, { status: 201 });

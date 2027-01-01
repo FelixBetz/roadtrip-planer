@@ -42,6 +42,8 @@
   let tickets = $state<BookingFile[]>(initial.tickets);
   let sights = $state<Sight[]>(initial.sights ?? []);
   const sightsOn = initial.sightsOn;
+  const sightExtrasOn = initial.sightExtrasOn ?? false;
+  const sightFilesOn = sightExtrasOn && initial.ticketsOn;
   let route = $state<RouteData | null>(initial.route);
   let routeError = $state<string | null>(initial.routeError);
   let busy = $state(false);
@@ -230,7 +232,9 @@
     bookings = (s.bookings ?? bookings).filter((b) => ids.has(b.stop_id));
     const bids = new Set(bookings.map((b) => b.id));
     // Tickets der Buchungen und Bestätigungen der Unterkünfte, solange es Buchung bzw. Ort gibt
-    tickets = (s.tickets ?? tickets).filter((f) => (f.booking_id !== null ? bids.has(f.booking_id) : ids.has(f.stop_id!)));
+    const sids = new Set(sights.map((x) => x.id));
+    tickets = (s.tickets ?? tickets).filter((f) =>
+      f.booking_id !== null ? bids.has(f.booking_id) : f.sight_id != null ? sids.has(f.sight_id) : ids.has(f.stop_id!));
     // Sehenswürdigkeiten gelöschter Orte löscht der Server mit
     sights = (s.sights ?? sights).filter((x) => ids.has(x.stop_id));
     route = s.route;
@@ -718,7 +722,7 @@
         return;
       }
       sightSaved((await res.json()) as Sight);
-      showNotice(p.title ? `👀 „${p.title}“ gesetzt` : "👀 Sehenswürdigkeit gesetzt. Tipp in der Liste auf ✏️, um ihr einen Namen zu geben.");
+      showNotice(p.title ? `👀 „${p.title}“ gesetzt` : "👀 Sehenswürdigkeit gesetzt. Tipp in der Liste auf den Namen, um ihn zu ändern.");
     } catch {
       showNotice("⚠️ Keine Verbindung. Bitte später nochmal versuchen.");
     }
@@ -1087,7 +1091,9 @@
                   {/if}
                   {#if sightsOn && s.kind !== "via"}
                     <StopSights tripId={trip.id} stop={s} {sights} readonly={isReadonly()}
-                      onSaved={sightSaved} onRemoved={sightRemoved} onPickOnMap={(t) => startSightPick(s.id, t)} onShow={showSight} />
+                      onSaved={sightSaved} onRemoved={sightRemoved} onPickOnMap={(t) => startSightPick(s.id, t)} onShow={showSight}
+                      extrasOn={sightExtrasOn} filesOn={sightFilesOn} files={tickets} onFileAdded={ticketAdded}
+                      onFileRemoved={(id) => { localSeq++; tickets = tickets.filter((x) => x.id !== id); }} />
                   {/if}
                   <div class="stop-view-actions">
                     <a class="bookings-link" href="/trip/{trip.id}/bookings{countsAt(s.id).total ? `?stop=${s.id}` : ''}">

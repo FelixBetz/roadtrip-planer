@@ -100,3 +100,26 @@ test('Upload-Ziel: Buchung oder Unterkunft eines Orts', () => {
     assert.deepEqual(filesOf(files, { stopId: 12 }).map((f) => f.id), [2]);
     assert.deepEqual(filesOf(files, { bookingId: 12 }).map((f) => f.id), [1]);
 });
+
+test('Bilder zu Sehenswürdigkeiten: eigener Pfad, eigene Grenze, eigenes Ziel', async () => {
+    const { sightTicketPath, parseSightTicketPath, filesLimit, MAX_FILES_PER_SIGHT } = await import('./tickets.js');
+    const uuid = '123e4567-e89b-12d3-a456-426614174000';
+    const p = sightTicketPath(7, 42, uuid, 'Screenshot 2027-01-01 Uffizien.png');
+    assert.equal(p, `trips/7/sights/42/${uuid}-Screenshot-2027-01-01-Uffizien.png`);
+    assert.deepEqual(parseSightTicketPath(p), { tripId: 7, sightId: 42 });
+    assert.equal(parseSightTicketPath(`trips/7/lodging/42/${uuid}-a.png`), null);
+    assert.equal(parseTicketPath(p), null);
+    assert.equal(filesBase(7, { sightId: 42 }), '/api/trips/7/sights/42/files');
+    const files = [
+        { id: 1, booking_id: 3, stop_id: null, sight_id: null },
+        { id: 2, booking_id: null, stop_id: 42, sight_id: null },
+        { id: 3, booking_id: null, stop_id: null, sight_id: 42 },
+    ];
+    assert.deepEqual(filesOf(files, { sightId: 42 }).map((f) => f.id), [3]);
+    assert.deepEqual(filesOf(files, { stopId: 42 }).map((f) => f.id), [2]);
+    const [max, per] = filesLimit({ sightId: 42 });
+    assert.equal(max, MAX_FILES_PER_SIGHT);
+    const empty = { bookingFiles: 0, tripBytes: 0, ownerBytes: 0 };
+    assert.equal(checkUpload({ mime: 'image/png', size: 1 }, { ...empty, bookingFiles: 5 }, max, per), null);
+    assert.match(checkUpload({ mime: 'image/png', size: 1 }, { ...empty, bookingFiles: max }, max, per)!, /10 Dateien je Sehenswürdigkeit/);
+});

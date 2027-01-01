@@ -311,6 +311,16 @@ await sql`
     )
 `;
 await sql`CREATE INDEX IF NOT EXISTS trip_sights_trip ON trip_sights (trip_id)`;
+// Notiz und Bilder zu einer Sehenswürdigkeit (Felix, 2027-01-01). Bilder liegen wie Tickets im privaten Speicher,
+// die Zeile in trip_booking_files bekommt dann sight_id; genau eins von booking_id, stop_id und sight_id ist gesetzt.
+await sql`ALTER TABLE trip_sights ADD COLUMN IF NOT EXISTS notes TEXT NOT NULL DEFAULT ''`;
+await sql`ALTER TABLE trip_booking_files ADD COLUMN IF NOT EXISTS sight_id INTEGER REFERENCES trip_sights(id) ON DELETE CASCADE`;
+await sql`CREATE INDEX IF NOT EXISTS trip_booking_files_sight_id ON trip_booking_files (sight_id)`;
+await sql`ALTER TABLE trip_booking_files DROP CONSTRAINT IF EXISTS trip_booking_files_one_owner`;
+await sql`
+    ALTER TABLE trip_booking_files ADD CONSTRAINT trip_booking_files_one_owner
+        CHECK (num_nonnulls(booking_id, stop_id, sight_id) = 1)
+`;
 
 // Push-Benachrichtigungen, seit 2026-12-30: ein Abo je Gerät (endpoint des Push-Dienstes) mit den Schaltern
 // für den Tagesüberblick morgens und die offenen Punkte abends.

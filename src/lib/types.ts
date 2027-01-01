@@ -126,6 +126,8 @@ export interface BookingFile {
     booking_id: number | null;
     /** Etappenziel, dessen Unterkunft die Datei gehört; null bei Buchungen (und mit alter Datenbank) */
     stop_id: number | null;
+    /** Sehenswürdigkeit, zu der das Bild gehört; null sonst (und mit alter Datenbank) */
+    sight_id?: number | null;
     blob_path: string;
     filename: string;
     mime: string;
@@ -245,6 +247,8 @@ export interface Sight {
     lat: number;
     lon: number;
     done: boolean;
+    /** eigene Notiz, z.B. Öffnungszeiten; '' solange setup-db die Spalte nicht angelegt hat */
+    notes: string;
     created_by: number | null;
     updated_at: string;
 }

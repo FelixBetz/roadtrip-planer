@@ -4,7 +4,7 @@ import { parseSight, sightsOf, sightsProgress, sightTitle, restoreSightBody, fmt
 import type { Sight } from './types.js';
 
 const sight = (id: number, stop_id: number, done = false): Sight => ({
-    id, trip_id: 1, stop_id, title: `S${id}`, address: '', lat: 43.77, lon: 11.25, done, created_by: 1, updated_at: '',
+    id, trip_id: 1, stop_id, title: `S${id}`, address: '', lat: 43.77, lon: 11.25, done, notes: '', created_by: 1, updated_at: '',
 });
 
 test('parseSight: neu braucht Ort, Namen und Punkt', () => {
@@ -44,7 +44,7 @@ test('sightTitle: Name des Treffers, sonst erster Teil der Adresse', () => {
 
 test('restoreSightBody: alles zum Wiederanlegen', () => {
     const s = { ...sight(1, 7, true), address: 'Via X' };
-    assert.deepEqual(restoreSightBody(s), { stop_id: 7, title: 'S1', address: 'Via X', lat: 43.77, lon: 11.25, done: true });
+    assert.deepEqual(restoreSightBody(s), { stop_id: 7, title: 'S1', address: 'Via X', lat: 43.77, lon: 11.25, done: true, notes: '' });
     assert.ok(!('error' in parseSight(restoreSightBody(s), false)));
 });
 

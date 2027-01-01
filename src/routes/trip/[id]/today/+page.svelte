@@ -7,7 +7,7 @@
   import { addressUrl, nights, parkingText } from "$lib/lodging.js";
   import { localIso, todayInPlan, tripRange, addDays } from "$lib/today.js";
   import { fmtEuro } from "$lib/tolls.js";
-  import type { Sight, Stop } from "$lib/types.js";
+  import type { BookingFile, Sight, Stop } from "$lib/types.js";
   import StopSights from "$lib/components/StopSights.svelte";
   import { sightsOf } from "$lib/sights.js";
   import { isReadonly } from "$lib/offline.svelte.js";
@@ -54,6 +54,8 @@
     sights = i < 0 ? [...sights, x] : sights.map((y) => (y.id === x.id ? x : y));
   };
   const sightRemoved = (id: number) => (sights = sights.filter((y) => y.id !== id));
+  let files = $state<BookingFile[]>(untrack(() => data.tickets));
+  $effect(() => { files = data.tickets; });
   /** Orte des Tages für die Sehenswürdigkeiten: Ziel bzw. Ort des Erkundungstags immer, die übrigen nur mit Einträgen */
   const sightPlaces = (d: PlanDay): Stop[] => {
     if (d.type === "rest") return [d.at];
@@ -154,7 +156,10 @@
         <h2>👀 Heute anschauen</h2>
         {#each places as p (p.id)}
           {#if places.length > 1}<h3 class="sight-place">{p.name}</h3>{/if}
-          <StopSights tripId={trip.id} stop={p} {sights} readonly={isReadonly()} big onSaved={sightSaved} onRemoved={sightRemoved} />
+          <StopSights tripId={trip.id} stop={p} {sights} readonly={isReadonly()} big onSaved={sightSaved} onRemoved={sightRemoved}
+            extrasOn={data.sightExtrasOn} filesOn={data.sightExtrasOn && data.ticketsOn} {files}
+            onFileAdded={(f) => (files = [...files.filter((x) => x.id !== f.id), f])}
+            onFileRemoved={(id) => (files = files.filter((x) => x.id !== id))} />
         {/each}
       </section>
     {/if}

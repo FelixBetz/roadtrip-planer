@@ -4,7 +4,10 @@
    * oder, wenn onPickOnMap da ist, durch Tippen auf die Karte. Die Route ändern sie nicht.
    * Änderungen gehen sofort an den Server; die Liste hält der Aufrufer (onSaved, onRemoved).
    */
-  import type { GeocodeResult, Sight, Stop } from "$lib/types.js";
+  import type { BookingFile, GeocodeResult, Sight, Stop } from "$lib/types.js";
+  import EditSheet from "./EditSheet.svelte";
+  import SightFiles from "./SightFiles.svelte";
+  import { filesOf } from "$lib/tickets.js";
   import { sightsOf, sightsProgress, sightTitle, restoreSightBody, sightOrigin, distanceFrom } from "$lib/sights.js";
   import { navUrl } from "$lib/gmaps.js";
   import { offerUndo } from "$lib/undoToast.svelte.js";
@@ -23,8 +26,30 @@
     onPickOnMap?: (title: string) => void;
     /** Ort mit dieser Sehenswürdigkeit auf der Karte zeigen */
     onShow?: (s: Sight) => void;
+    /** Datenbank kann Notiz und Bilder (setup-db); filesOn: dazu der private Speicher */
+    extrasOn?: boolean;
+    filesOn?: boolean;
+    /** alle Dateien der Reise (gefiltert wird hier) */
+    files?: BookingFile[];
+    onFileAdded?: (f: BookingFile) => void;
+    onFileRemoved?: (id: number) => void;
   }
-  let { tripId, stop, sights, readonly = false, big = false, onSaved, onRemoved, onPickOnMap, onShow }: Props = $props();
+  let {
+    tripId, stop, sights, readonly = false, big = false, onSaved, onRemoved, onPickOnMap, onShow,
+    extrasOn = false, filesOn = false, files = [], onFileAdded, onFileRemoved,
+  }: Props = $props();
+
+  /** Sehenswürdigkeit im Popup (Name, Notiz, Bilder) */
+  let openId = $state<number | null>(null);
+  const open = $derived(openId === null ? undefined : sights.find((x) => x.id === openId));
+  const imagesOf = (id: number) => filesOf(files, { sightId: id });
+  async function saveField(s: Sight, field: "title" | "notes", value: string) {
+    const v = field === "title" ? value.trim() : value;
+    if (field === "title" && !v) return;
+    if (v === s[field]) return;
+    const res = await call("PATCH", `/${s.id}`, { [field]: v });
+    if (res) onSaved((await res.json()) as Sight);
+  }
 
   const list = $derived(sightsOf(sights, stop.id));
   /** Von hier aus wird die Entfernung gerechnet (Unterkunft, sonst der Ort) */
@@ -61,16 +86,6 @@
     const res = await call("PATCH", `/${s.id}`, { done: !s.done });
     if (res) onSaved((await res.json()) as Sight);
     else onSaved(s);
-  }
-
-  /** Sehenswürdigkeit, deren Name gerade geändert wird */
-  let renaming = $state<number | null>(null);
-  async function rename(s: Sight, value: string) {
-    renaming = null;
-    const title = value.trim();
-    if (!title || title === s.title) return;
-    const res = await call("PATCH", `/${s.id}`, { title });
-    if (res) onSaved((await res.json()) as Sight);
   }
 
   async function remove(s: Sight) {
@@ -137,21 +152,13 @@
     <ul class="list">
       {#each list as s (s.id)}
         {@const nav = navUrl(s.address, s.lat, s.lon)}
+        {@const n = imagesOf(s.id).length}
         <li class:done={s.done}>
-          {#if renaming === s.id}
-            <!-- svelte-ignore a11y_autofocus -->
-            <input class="rename" value={s.title} aria-label="Name" autofocus
-              onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } else if (e.key === "Escape") renaming = null; }}
-              onblur={(e) => rename(s, e.currentTarget.value)} />
-          {:else}
-            <label class="check">
-              <input type="checkbox" checked={s.done} disabled={readonly} onchange={() => toggle(s)} />
-              <span class="text">
-                <span class="name">{s.title}</span>
-                <small><span class="dist">{distanceFrom(origin.at, s)}</span>{#if s.address && s.address !== s.title}{" · "}{s.address}{/if}</small>
-              </span>
-            </label>
-          {/if}
+          <input class="box" type="checkbox" checked={s.done} disabled={readonly} aria-label="„{s.title}“ angeschaut" onchange={() => toggle(s)} />
+          <button type="button" class="open" title="Notiz und Bilder" onclick={() => (openId = s.id)}>
+            <span class="name">{s.title}</span>
+            <small><span class="dist">{distanceFrom(origin.at, s)}</span>{#if s.notes}{" · 📝"}{/if}{#if n}{" · 🖼️ "}{n}{/if}{#if s.address && s.address !== s.title}{" · "}{s.address}{/if}</small>
+          </button>
           {#if onShow}
             <button type="button" class="icon" title="Auf der Karte zeigen" aria-label="„{s.title}“ auf der Karte zeigen" onclick={() => onShow(s)}>🗺️</button>
           {/if}
@@ -159,7 +166,6 @@
             <a class="icon" href={nav} target="_blank" rel="noopener" title="Google Maps: Route dorthin" aria-label="Zu „{s.title}“ navigieren">🚘</a>
           {/if}
           {#if !readonly}
-            <button type="button" class="icon" title="Umbenennen" aria-label="„{s.title}“ umbenennen" onclick={() => (renaming = s.id)}>✏️</button>
             <button type="button" class="icon del" title="Löschen" aria-label="„{s.title}“ löschen" onclick={() => remove(s)}>✕</button>
           {/if}
         </li>
@@ -202,6 +208,43 @@
     {/if}
   {/if}
 </div>
+
+{#if open}
+  {@const s = open}
+  <EditSheet title="👀 {s.title}" closeLabel="✓ Fertig" onClose={() => (openId = null)}>
+    <div class="detail">
+      <label class="check-big">
+        <input type="checkbox" checked={s.done} disabled={readonly} onchange={() => toggle(s)} />
+        {s.done ? "Angeschaut" : "Noch nicht angeschaut"}
+      </label>
+      <p class="meta">📏 {distanceFrom(origin.at, s)} Luftlinie ab {origin.label}{#if s.address && s.address !== s.title}<br />{s.address}{/if}</p>
+      <label class="field">
+        Name
+        <input value={s.title} disabled={readonly} onchange={(e) => saveField(s, "title", e.currentTarget.value)} />
+      </label>
+      {#if extrasOn}
+        <label class="field">
+          Notiz
+          <textarea rows="5" disabled={readonly} placeholder="Öffnungszeiten, Eintritt, was man nicht verpassen sollte…"
+            value={s.notes} onchange={(e) => saveField(s, "notes", e.currentTarget.value)}></textarea>
+        </label>
+        {#if filesOn}
+          <SightFiles {tripId} sightId={s.id} title={s.title} files={imagesOf(s.id)} {readonly}
+            onAdded={(f) => onFileAdded?.(f)} onRemoved={(id) => onFileRemoved?.(id)} />
+        {:else}
+          <p class="meta">Bilder gehen erst, wenn der private Speicher eingerichtet ist.</p>
+        {/if}
+      {:else}
+        <p class="meta">Notiz und Bilder kommen mit dem nächsten Datenbank-Update.</p>
+      {/if}
+      {#if error}<p class="error" role="alert">⚠️ {error}</p>{/if}
+      <div class="detail-actions">
+        {#if onShow}<button type="button" class="pick" onclick={() => { openId = null; onShow(s); }}>🗺️ Auf der Karte</button>{/if}
+        {#if navUrl(s.address, s.lat, s.lon)}<a class="pick" href={navUrl(s.address, s.lat, s.lon)} target="_blank" rel="noopener">🚘 Navigieren</a>{/if}
+      </div>
+    </div>
+  </EditSheet>
+{/if}
 
 <style>
   .sights {
@@ -252,33 +295,88 @@
   .list li:first-child {
     border-top: none;
   }
-  .check {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-height: 40px;
-    cursor: pointer;
-  }
-  .check input {
+  .box {
     flex: none;
     width: 1.2rem;
     height: 1.2rem;
+    margin: 0 0.3rem 0 0.1rem;
     accent-color: var(--accent);
+    cursor: pointer;
   }
-  .big .check input {
+  .big .box {
     width: 1.5rem;
     height: 1.5rem;
   }
-  .big .check {
-    min-height: var(--tap, 44px);
-  }
-  .text {
+  .open {
+    flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
-    min-width: 0;
+    align-items: flex-start;
+    min-height: 40px;
+    padding: 0.2rem 0.2rem;
+    border: none;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
     overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .big .open {
+    min-height: var(--tap, 44px);
+  }
+  .detail {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+  }
+  .check-big {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: var(--tap, 44px);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .check-big input {
+    width: 1.5rem;
+    height: 1.5rem;
+    accent-color: var(--accent);
+  }
+  .meta {
+    margin: 0;
+    color: var(--text-2);
+    font-size: 0.85rem;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-2);
+  }
+  .field input,
+  .field textarea {
+    min-height: 40px;
+    padding: 0.4rem 0.5rem;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-weight: 400;
+  }
+  .detail-actions {
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+  .detail-actions a.pick {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
   }
   li.done .name {
     text-decoration: line-through;
@@ -313,17 +411,6 @@
     display: flex;
     flex-direction: column;
     gap: 0.35rem;
-  }
-  .rename {
-    flex: 1;
-    min-width: 0;
-    min-height: 40px;
-    padding: 0.3rem 0.5rem;
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-sm);
-    background: var(--surface);
-    color: var(--text);
-    font: inherit;
   }
   .add input {
     width: 100%;

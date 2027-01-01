@@ -10,6 +10,10 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 
 ### Hinzugefügt
 
+- 2027-01-01: Route auf der Karte ist standardmäßig gesperrt, damit beim Verschieben der Karte am Handy keine
+  Orte oder Wegpunkte mehr versehentlich wandern. Der Knopf „✏️ Route bearbeiten“ oben rechts auf der Karte schaltet
+  Verschieben, Strecke ziehen, Wegpunkte entfernen und Orte einfügen frei, „✓ Fertig“ sperrt wieder. Nach dem Neuladen
+  ist die Karte wieder gesperrt.
 - 2026-12-31: Löschen eines Etappenziels, Zwischenziels, Starts oder Ziels in der Planung fragt erst nach
   („„Bozen“ löschen?“, mit Unterkunft, Notizen und Buchungen, die daran hängen). Gezogene Wegpunkte gehen weiter
   ohne Rückfrage; Rückgängig bleibt.

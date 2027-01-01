@@ -36,8 +36,10 @@
     onSelect, onMoveStop, onInsertVia, onInsertStop, onAppendStop, onRemoveVia,
   }: Props = $props();
 
-  /** Bearbeiten gesperrt: während der Berechnung oder ohne Netz */
-  const locked = $derived(busy || readonly);
+  /** Route auf der Karte bearbeiten: standardmäßig aus, damit Verschieben der Karte keine Punkte verschiebt */
+  let editing = $state(false);
+  /** Bearbeiten gesperrt: nicht eingeschaltet, während der Berechnung oder ohne Netz */
+  const locked = $derived(!editing || busy || readonly);
 
   let mapEl: HTMLDivElement;
   let map: any = null;
@@ -483,6 +485,16 @@
 
 <div class="map-wrap" class:busy>
   <div bind:this={mapEl} class="map"></div>
+  {#if !readonly}
+    <button
+      type="button"
+      class="edit-toggle"
+      class:on={editing}
+      aria-pressed={editing}
+      title={editing ? "Bearbeiten beenden: Route auf der Karte wieder sperren" : "Route auf der Karte bearbeiten (Punkte verschieben, Strecke ziehen, Orte einfügen)"}
+      onclick={() => { editing = !editing; if (!editing) { cancelReroute(); map?.closePopup(); } }}
+    >{editing ? "✓ Fertig" : "✏️ Route bearbeiten"}</button>
+  {/if}
   {#if busy}
     <div class="busy-badge">Route wird berechnet…</div>
   {:else if reroute}
@@ -524,9 +536,36 @@
     min-height: 360px;
     border-radius: var(--radius-lg);
   }
-  .busy-badge {
+  .edit-toggle {
     position: absolute;
     top: 10px;
+    right: 10px;
+    z-index: 1001;
+    min-height: 36px;
+    border: 2px solid var(--brand);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--heading);
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 0 0.8rem;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    cursor: pointer;
+  }
+  .edit-toggle.on {
+    background: var(--brand);
+    color: var(--on-accent);
+  }
+  @media (pointer: coarse) {
+    .edit-toggle {
+      min-height: 44px;
+      font-size: 1rem;
+    }
+  }
+  .busy-badge {
+    position: absolute;
+    top: 58px; /* unter dem Bearbeiten-Knopf */
     left: 50%;
     transform: translateX(-50%);
     z-index: 1000;
@@ -540,7 +579,7 @@
 
   .reroute-bar {
     position: absolute;
-    top: 10px;
+    top: 58px; /* unter dem Bearbeiten-Knopf */
     left: 56px; /* rechts neben den Zoom-Knöpfen */
     right: 10px;
     z-index: 1000;

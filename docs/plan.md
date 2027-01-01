@@ -67,6 +67,7 @@ Bisher ohne Schrittnummern entwickelt; die Änderungen stehen im [CHANGELOG](../
 - Allgemeine Notizen pro Reise auf einer eigenen Seite: mehrere kurze Notizen mit Abhaken und Anpinnen, angepinnte
   auch in der Tagesübersicht; Notizen zu einem Ort bleiben beim Ort. (Felix, 2026-12-30)
 - Notiztypen Text, Checkliste, Links und Kontakte, beim Anlegen zu wählen. (Felix, 2026-12-30)
+- Route auf der Karte standardmäßig gesperrt, Bearbeiten per Knopf einschalten. (Felix, 2027-01-01)
 
 ## Offene Punkte
 

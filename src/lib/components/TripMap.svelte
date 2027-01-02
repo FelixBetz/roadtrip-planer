@@ -11,6 +11,7 @@
   import { detectLocationPlatform, locationHelp, type LocationHelp } from "$lib/locationHelp.js";
   import { satelliteSource, esriAttribution } from "$lib/satellite.js";
   import { env } from "$env/dynamic/public";
+  import { gpsCourse, headingFromOrientation, smoothHeading } from "$lib/heading.js";
 
   interface Props {
     stops: Stop[];
@@ -134,6 +135,7 @@
     centerOnFix = center;
     if (watchId !== null) return;
     locating = true;
+    startOrientation();
     watchId = navigator.geolocation.watchPosition(onPosition, onPositionError, {
       enableHighAccuracy: true,
       maximumAge: 10_000,
@@ -146,6 +148,8 @@
     watchId = null;
     locating = false;
     lastPos = null;
+    stopOrientation();
+    if (headingUp) { headingUp = false; map?.stopHeadingUp(); }
     if (locMarker) map?.removeLayer(locMarker);
     if (locCircle) map?.removeLayer(locCircle);
     locMarker = locCircle = null;
@@ -161,16 +165,30 @@
     const acc = Math.min(p.coords.accuracy, 5000);
     if (!locMarker) {
       locCircle = L.circle(ll, { radius: acc, color: "#2563eb", weight: 1, opacity: 0.5, fillColor: "#3b82f6", fillOpacity: 0.12, interactive: false }).addTo(map);
+      // Der Kegel zeigt die Blickrichtung; er dreht mit der Karte mit (rotateWithView), damit er
+      // auch auf gedrehter Karte in die echte Himmelsrichtung zeigt
       locMarker = L.marker(ll, {
         zIndexOffset: 3000,
         interactive: false,
         keyboard: false,
-        icon: L.divIcon({ className: "", html: `<div class="loc-dot"></div>`, iconSize: [20, 20], iconAnchor: [10, 10] }),
+        rotateWithView: true,
+        rotation: 0,
+        icon: L.divIcon({
+          className: "",
+          html: `<div class="loc-wrap no-heading"><div class="loc-cone"></div><div class="loc-dot"></div></div>`,
+          iconSize: [96, 96],
+          iconAnchor: [48, 48],
+        }),
       }).addTo(map);
+      shownHeading = undefined;
     } else {
       locMarker.setLatLng(ll);
       locCircle.setLatLng(ll).setRadius(acc);
     }
+    const course = gpsCourse(p.coords.heading, p.coords.speed);
+    if (course !== null) { gpsHeading = course; gpsAt = Date.now(); }
+    else if (p.coords.speed !== null && p.coords.speed < 1) gpsHeading = null; // angehalten: wieder Kompass
+    scheduleHeading();
     if (centerOnFix) {
       centerOnFix = false;
       map.setView(ll, Math.max(map.getZoom(), 13));
@@ -196,7 +214,7 @@
 
   /** Knopf: aus → an und hinzoomen; an, aber Standort nicht im Bild → hinzoomen; sonst aus */
   function toggleLocate() {
-    if (!locating) { setLocatePref(true); startLocate(true); return; }
+    if (!locating) { void requestOrientationPermission(); setLocatePref(true); startLocate(true); return; }
     if (lastPos && !map.getBounds().contains(lastPos)) { map.setView(lastPos, Math.max(map.getZoom(), 13)); return; }
     setLocatePref(false);
     stopLocate();
@@ -214,6 +232,109 @@
       if (st) st.onchange = () => { if (st.state === "granted" && (locateDenied || locateHelp)) retryLocate(); };
     } catch { /* Permissions-API fehlt (ältere Safari): erst auf Knopfdruck */ }
   }
+
+  // Blickrichtung (Kompass im Handy, beim Fahren die GPS-Fahrtrichtung) und gedrehte Karte.
+  // Drehen: zwei Finger drehen, am Rechner rechte Maustaste ziehen oder Umschalt + Mausrad.
+  // Kompass-Knopf: gedreht → nach Norden; genordet mit Standort → Karte folgt der Blickrichtung.
+  let bearing = $state(0);
+  let headingUp = $state(false);
+  let heading = $state<number | null>(null);
+  let compassHeading: number | null = null;
+  let gpsHeading: number | null = null;
+  let gpsAt = 0;
+  let orientationEvent: string | null = null;
+  let headingFrame = 0;
+  let shownHeading: number | null | undefined = undefined;
+  const GPS_HEADING_MAX_AGE = 8000;
+
+  function screenAngle(): number {
+    return screen.orientation?.angle ?? (typeof window.orientation === "number" ? window.orientation : 0);
+  }
+
+  function onOrientation(e: Event) {
+    const o = e as DeviceOrientationEvent & { webkitCompassHeading?: number };
+    const h = headingFromOrientation({ alpha: o.alpha, absolute: o.absolute || e.type === "deviceorientationabsolute", webkitCompassHeading: o.webkitCompassHeading }, screenAngle());
+    if (h === null) return;
+    compassHeading = smoothHeading(compassHeading, h);
+    scheduleHeading();
+  }
+
+  function startOrientation() {
+    if (orientationEvent || typeof window === "undefined") return;
+    // Android/Chrome: eigenes Ereignis mit Bezug zu Norden; Safari: webkitCompassHeading im normalen
+    orientationEvent = "ondeviceorientationabsolute" in window ? "deviceorientationabsolute" : "deviceorientation";
+    window.addEventListener(orientationEvent, onOrientation);
+  }
+
+  function stopOrientation() {
+    if (orientationEvent) window.removeEventListener(orientationEvent, onOrientation);
+    orientationEvent = null;
+    compassHeading = gpsHeading = null;
+    heading = null;
+    if (headingFrame) cancelAnimationFrame(headingFrame);
+    headingFrame = 0;
+  }
+
+  /** iPhone/iPad fragen vor dem ersten Kompasswert nach Erlaubnis, und nur nach einem Tippen */
+  async function requestOrientationPermission() {
+    const D = (window as { DeviceOrientationEvent?: { requestPermission?: () => Promise<string> } }).DeviceOrientationEvent;
+    if (typeof D?.requestPermission !== "function") return;
+    try { await D.requestPermission(); } catch { /* abgelehnt: dann eben ohne Blickrichtung */ }
+  }
+
+  function scheduleHeading() {
+    if (headingFrame) return;
+    headingFrame = requestAnimationFrame(applyHeading);
+  }
+
+  function applyHeading() {
+    headingFrame = 0;
+    const gpsFresh = gpsHeading !== null && Date.now() - gpsAt < GPS_HEADING_MAX_AGE;
+    const h = gpsFresh ? gpsHeading : compassHeading;
+    heading = h;
+    if (locMarker) {
+      const el: HTMLElement | undefined = locMarker.getElement()?.firstElementChild;
+      if (h === null) {
+        if (shownHeading !== null) el?.classList.add("no-heading");
+      } else {
+        if (shownHeading === null || shownHeading === undefined) el?.classList.remove("no-heading");
+        if (shownHeading === undefined || shownHeading === null || Math.abs(h - shownHeading) > 0.5) {
+          locMarker.options.rotation = h;
+          locMarker.update();
+        }
+      }
+      shownHeading = h;
+    }
+    if (headingUp && h !== null && map) map.setHeading(h);
+  }
+
+  /** Karte sanft nach Norden drehen */
+  function resetNorth() {
+    headingUp = false;
+    if (!map) return;
+    map.setHeading(0); // weiches Zurückdrehen; danach kommen keine Richtungen mehr nach
+  }
+
+  function compassClick() {
+    if (!map) return;
+    if (headingUp || Math.abs(normBearing(bearing)) > 0.5) { resetNorth(); return; }
+    if (!locating) return;
+    void requestOrientationPermission();
+    headingUp = true;
+    if (lastPos) map.setView(lastPos, Math.max(map.getZoom(), 15));
+    if (heading !== null) map.setHeading(heading);
+  }
+
+  function normBearing(b: number): number {
+    return ((b % 360) + 540) % 360 - 180;
+  }
+
+  const showCompass = $derived(headingUp || Math.abs(normBearing(bearing)) > 0.5 || (locating && heading !== null));
+  const compassLabel = $derived(
+    headingUp ? "Karte wieder nach Norden ausrichten"
+      : Math.abs(normBearing(bearing)) > 0.5 ? "Karte nach Norden drehen"
+      : "Karte nach Blickrichtung ausrichten",
+  );
 
   // Drag-auf-der-Strecke-Zustand
   let pending: { legIndex: number; start: any } | null = null;
@@ -306,7 +427,19 @@
     } catch { /* z.B. privater Modus */ }
     coarse = matchMedia("(pointer: coarse)").matches;
     L = (await import("leaflet")).default;
-    map = L.map(mapEl, { doubleClickZoom: false }).setView([46.5, 11], 6);
+    await import("@tomickigrzegorz/leaflet-rotate");
+    map = L.map(mapEl, {
+      doubleClickZoom: false,
+      // Drehen: zwei Finger, rechte Maustaste ziehen, Umschalt + Mausrad; Norden-Knopf ist unser eigener
+      rotate: true,
+      touchRotate: true,
+      dragRotate: true,
+      shiftKeyRotate: true,
+      rotateControl: false,
+    }).setView([46.5, 11], 6);
+    map.on("rotate", () => { bearing = map.getBearing(); });
+    // Selbst gedreht: Karte folgt nicht mehr der Blickrichtung
+    map.on("rotatestart", () => { headingUp = false; });
     baseLayers = {
       map: L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
@@ -343,6 +476,7 @@
 
   onDestroy(() => {
     if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+    stopOrientation();
     map?.remove();
   });
 
@@ -757,8 +891,20 @@
     title={baseLayer === "satellite" ? "Zur Straßenkarte wechseln" : "Zum Satellitenbild wechseln"}
     onclick={() => setBaseLayer(baseLayer === "satellite" ? "map" : "satellite")}
   >{baseLayer === "satellite" ? "🗺️" : "🛰️"}</button>
+  {#if showCompass}
+    <button
+      type="button"
+      class="compass-toggle"
+      class:on={headingUp}
+      class:solo={readonly}
+      aria-pressed={headingUp}
+      aria-label={compassLabel}
+      title={compassLabel}
+      onclick={compassClick}
+    ><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style="transform: rotate({bearing}deg)"><path d="M12 2 16 12H8Z" fill="#dc2626"/><path d="M12 22 8 12h8Z" fill="currentColor" opacity="0.55"/><circle cx="12" cy="12" r="1.6" fill="var(--surface)"/></svg></button>
+  {/if}
   {#if locateError}
-    <div class="locate-error" class:solo={readonly} role="status">
+    <div class="locate-error" class:solo={readonly} class:compass={showCompass} role="status">
       {locateError}
       {#if locateDenied}<button type="button" class="link-btn" onclick={openLocateHelp}>Wie freigeben?</button>{/if}
     </div>
@@ -914,6 +1060,40 @@
   .base-toggle.on {
     border-color: var(--brand);
   }
+  .compass-toggle {
+    position: absolute;
+    top: 142px; /* unter dem Satelliten-Knopf */
+    right: 10px;
+    z-index: 1001;
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--border-strong);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--heading);
+    padding: 0;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    cursor: pointer;
+  }
+  .compass-toggle.solo {
+    top: 98px;
+  }
+  .compass-toggle.on {
+    border-color: #2563eb;
+    background: #dbeafe;
+  }
+  .compass-toggle svg {
+    transition: transform 0.08s linear;
+  }
+  .locate-error.compass {
+    top: 184px;
+  }
+  .locate-error.compass.solo {
+    top: 140px;
+  }
   .locate-error {
     position: absolute;
     top: 140px; /* unter den drei Knöpfen */
@@ -1025,6 +1205,44 @@
     .locate-error.solo {
       top: 114px;
     }
+    .compass-toggle {
+      top: 166px;
+      width: 44px;
+      height: 44px;
+    }
+    .compass-toggle.solo {
+      top: 114px;
+    }
+    .locate-error.compass {
+      top: 218px;
+    }
+    .locate-error.compass.solo {
+      top: 166px;
+    }
+  }
+  :global(.loc-wrap) {
+    position: relative;
+    width: 96px;
+    height: 96px;
+  }
+  :global(.loc-cone) {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: 72px;
+    height: 48px;
+    transform: translateX(-50%);
+    /* Lichtkegel wie bei Karten-Apps: vom Punkt aus nach oben (Norden), dreht mit der Blickrichtung */
+    background: radial-gradient(circle at 50% 100%, rgba(37, 99, 235, 0.75), rgba(37, 99, 235, 0.1) 75%, rgba(37, 99, 235, 0) 95%);
+    clip-path: polygon(50% 100%, 0 0, 100% 0);
+  }
+  :global(.loc-wrap.no-heading .loc-cone) {
+    display: none;
+  }
+  :global(.loc-wrap .loc-dot) {
+    position: absolute;
+    left: 38px;
+    top: 38px;
   }
   :global(.loc-dot) {
     width: 20px;

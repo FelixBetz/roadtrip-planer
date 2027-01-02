@@ -10,6 +10,11 @@ Bisher gibt es keine Version mit Tag; alles steht unter `Unreleased`, die Eintr�
 
 ### Hinzugefügt
 
+- 2027-01-02: Karte drehen und Blickrichtung: Die Karte lässt sich mit zwei Fingern drehen (am PC rechte Maustaste
+  ziehen oder Umschalt + Mausrad). Am eigenen Standort zeigt ein blauer Lichtkegel, wohin das Handy zeigt (Kompass;
+  beim Fahren ab etwa 9 km/h die GPS-Fahrtrichtung). Neuer Kompass-Knopf unter dem Satelliten-Knopf: gedreht →
+  zurück nach Norden; genordet mit Standort → Karte dreht sich mit der Blickrichtung mit, bis man selbst dreht oder
+  wieder tippt. Drehen über `@tomickigrzegorz/leaflet-rotate` (MIT). Keine Datenbankänderung nötig.
 - 2027-01-01: Kosten: Ausgabenliste sortierbar nach Datum, Hinzugefügt, Ausgelegt von oder Betrag, mit Knopf zum
   Umdrehen der Reihenfolge. Die Wahl merkt sich jedes Gerät. Keine Datenbankänderung nötig.
 - 2027-01-01: Satellitenbild scharf von Esri (World Imagery mit Ortsnamen darüber), sobald in Vercel
